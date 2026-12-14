@@ -1,4 +1,4 @@
-fx_version '10.0.0'
+fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
 name 'eisenach_maps'

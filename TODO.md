@@ -20,3 +20,4 @@ diese Liste aktualisiert: Erledigtes löschen, Neues eintragen.
 | Mittel | v15-Balance nach Live-Test feinjustieren (Aufträge, Versicherung, Miete, Leasing, Heist-Beute, Events in SQL) | Offen, v15 gebaut |
 | Mittel | v16: Live-Test-Ergebnisse aus `/livetest` auswerten und Balance/Fehler danach feinjustieren | Offen, v16 gebaut |
 | Mittel | v17: Menü-Balance nach Live-Test (Kategorien, Favoriten, Verlauf, Target-Orte in SQL) | Offen, v17 gebaut |
+| Mittel | v18: Tutorial-/Bonus-Balance nach Live-Test (Belohnungen, Tagesbonus, Spielzeit-Meilensteine in SQL) | Offen, v18 gebaut |

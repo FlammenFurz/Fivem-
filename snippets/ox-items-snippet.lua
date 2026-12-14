@@ -136,3 +136,8 @@
 ['turnierpokal'] = { label = 'Turnierpokal', weight = 1000, stack = true, close = true },
 ['gartengeraet'] = { label = 'Gartengeraet', weight = 1500, stack = false, close = true },
 ['auftragszettel'] = { label = 'Auftragszettel', weight = 20, stack = true, close = true },
+
+-- v18 Start & Hilfe
+['stadtplan_eisenach'] = { label = 'Stadtplan Eisenach', weight = 50, stack = true, close = true, description = 'Plan von Eisenach und Gotha.', client = { image = 'stadtplan_eisenach.svg' } },
+['willkommensheft'] = { label = 'Willkommensheft', weight = 100, stack = true, close = true, description = 'Erste Schritte in Eisenach RP.', client = { image = 'willkommensheft.svg' } },
+['spielzeit_medaille'] = { label = 'Spielzeit-Medaille', weight = 100, stack = true, close = true, description = 'Meilenstein fuer Spielzeit.', client = { image = 'spielzeit_medaille.svg' } },

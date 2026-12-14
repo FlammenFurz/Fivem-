@@ -260,3 +260,14 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] ★ setzt Favorit, `/favoriten` zeigt ihn; `/menueverlauf` zeigt Zuletzt genutzt
 - [ ] `/polizeimenu`, `/feuerwehrmenu`, `/jobmenu`, `/bankmenu`, `/hausmenu` öffnen Bereiche
 - [ ] Am Polizei-/Klinikum-/Rathaus-Ort: ox_target oder [E] öffnet Bereichs-Menü
+
+## v18-Checks (Start & Hilfe)
+
+- [ ] `/startmenu` zeigt Willkommen, Tutorial-Stand, Hilfe, Bonus, Einstellungen
+- [ ] `/tutorial` Schritte der Reihe nach, falsche Reihenfolge wird abgelehnt, Belohnung nur einmal aufs Konto
+- [ ] `/hilfecenter` und `/hilfecenter job` finden Artikel
+- [ ] `/einstellungen` zeigt Werte, `/einstellungen hud aus` geht, falscher Wert wird abgelehnt
+- [ ] `/feedback Test` und `/bugmelden Test` gehen, Stunden-Limit greift, Team sieht `/feedbackliste`, Admin `/feedbackfertig ID`
+- [ ] `/tagesbonus` einmal pro Tag, zweiter Versuch am selben Tag abgelehnt, Streak steigt am Folgetag
+- [ ] `/spielzeit` zählt Minuten, `/spielzeit abholen` nur bei erreichtem Meilenstein und nur einmal
+- [ ] Alle 51 fxmanifests `fx_version 'cerulean'`, Server startet ohne Manifest-Fehler

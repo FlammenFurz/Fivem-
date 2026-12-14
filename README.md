@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v17
+# Eisenach RP – SQL-Neuaufbau v18
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,36 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v18 Start & Hilfe: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter.“
+Selbst gefundene Lücke: Es gab noch kein Onboarding, Hilfe-Center,
+Spieler-Einstellungen oder Feedback-System. Neue eigene Resource
+`start_hilfe` (`resources/[spieler]/start_hilfe`), alles SQL in der einen
+Datei `sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz/orange:
+
+- **Startmenü** `/startmenu`: Willkommen, Tutorial-Stand, Hilfe, F1,
+  Tagesbonus, Spielzeit, Einstellungen, Feedback an einem Ort.
+- **Tutorial Erste Schritte** `/tutorial` / `/ersteschritte`: 10 Schritte
+  der Reihe nach (Willkommen, Charakter, Handy/SIM, Konto/EC, Jobcenter,
+  erste Schicht, Stadt, Haus, Notruf, F1-Menü), Belohnung nur einmal
+  als Spielgeld aufs Konto, Fortschritt in SQL.
+- **Hilfe-Center** `/hilfecenter [SUCHE]`: 18 Artikel aus SQL (Start, Job,
+  Handy, Notruf, Bank/Schufa, Haus, Auto, Polizei, Feuerwehr, Gotha,
+  Crime, Mining, Feedback, Bonus, Einstellungen).
+- **Spieler-Einstellungen** `/einstellungen [KEY WERT]`: HUD, Hinweise,
+  Sounds, Menü-Farbe, HUD-Größe, Chat – nur erlaubte Werte aus SQL.
+- **Feedback/Bugmelden** `/feedback TEXT`, `/bugmelden TEXT` mit
+  Stunden-Limit aus SQL; Team `/feedbackliste`, Admin `/feedbackfertig ID`.
+- **Spielzeit** `/spielzeit` / `/spielzeit abholen`: Minuten serverseitig
+  gezählt, Meilensteine 1–100 Stunden, Bonus nur einmal, nur Spielgeld.
+- **Tagesbonus** `/tagesbonus`: einmal pro Tag, Streak-Bonus mit Cap aus SQL.
+- 3 neue Items mit Bildern (Stadtplan Eisenach, Willkommensheft,
+  Spielzeit-Medaille), Handy-Apps Hilfe/Erste Schritte, Menüpunkte im F1.
+- **Bugfix selbst gefunden:** 4 fxmanifests hatten `fx_version '10.0.0'`
+  statt `cerulean` (ki_assistent, animationen, menues, eisenach_maps) –
+  repariert, alle 51 Resources jetzt `cerulean`.
 
 ## v17 Menüs überall: alle Funktionen per Menü
 

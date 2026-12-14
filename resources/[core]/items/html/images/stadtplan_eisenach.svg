@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Stadtplan Eisenach">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<rect x="42" y="52" width="172" height="152" rx="14" fill="#16202E"/><path d="M42 110h172M96 52v152M160 52v152M42 162h172" stroke="#F97316" stroke-width="7"/><circle cx="128" cy="128" r="16" fill="#E85D04"/><path d="M128 96l14 22-14 34-14-34z" fill="#ffffff"/>
+</svg>

@@ -4580,6 +4580,98 @@ ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),descri
 INSERT INTO rp_migrations (`version`) VALUES ('22_v17_menues_ueberall')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
+-- v18 Start & Hilfe: Tutorial, Hilfe-Center, Einstellungen, Feedback, Spielzeit/Tagesbonus
+-- Selbst gefundene Luecke: kein Onboarding/Hilfe-Center/Einstellungen/Feedback vorhanden.
+CREATE TABLE IF NOT EXISTS `rp_tutorial_steps` (`step_key` VARCHAR(64) NOT NULL, `title` VARCHAR(128) NOT NULL, `description` VARCHAR(255) NOT NULL DEFAULT '', `command_hint` VARCHAR(128) NOT NULL DEFAULT '', `reward` INT NOT NULL DEFAULT 0, `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`step_key`), KEY `idx_tutorial_sort` (`active`,`sort_order`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_tutorial_progress` (`citizenid` VARCHAR(32) NOT NULL, `step_key` VARCHAR(64) NOT NULL, `completed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`citizenid`,`step_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_help_articles` (`article_key` VARCHAR(64) NOT NULL, `category` VARCHAR(64) NOT NULL, `title` VARCHAR(128) NOT NULL, `body` VARCHAR(500) NOT NULL, `command_hint` VARCHAR(128) NOT NULL DEFAULT '', `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`article_key`), KEY `idx_help_cat` (`category`,`active`,`sort_order`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_player_setting_defs` (`setting_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `default_value` VARCHAR(64) NOT NULL, `allowed_values` VARCHAR(255) NOT NULL, `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`setting_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_player_settings` (`citizenid` VARCHAR(32) NOT NULL, `setting_key` VARCHAR(64) NOT NULL, `value` VARCHAR(64) NOT NULL, `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`citizenid`,`setting_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_feedback` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `category` VARCHAR(32) NOT NULL DEFAULT 'feedback', `message` VARCHAR(500) NOT NULL, `status` VARCHAR(16) NOT NULL DEFAULT 'offen', `handled_by` VARCHAR(32) NULL, `handled_at` TIMESTAMP NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_feedback_status` (`status`,`created_at`), KEY `idx_feedback_cid` (`citizenid`,`created_at`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_playtime_rewards` (`reward_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `minutes_required` INT NOT NULL DEFAULT 0, `reward` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`reward_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_playtime_claims` (`citizenid` VARCHAR(32) NOT NULL, `reward_key` VARCHAR(64) NOT NULL, `claimed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`citizenid`,`reward_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_daily_bonus` (`citizenid` VARCHAR(32) NOT NULL, `last_claim` DATE NOT NULL, `streak` INT NOT NULL DEFAULT 1, `total_claims` INT NOT NULL DEFAULT 1, PRIMARY KEY (`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_tutorial_steps (step_key,title,description,command_hint,reward,sort_order) VALUES
+('willkommen','Willkommen in Eisenach','Startmenue oeffnen und Stadt kennenlernen','/startmenu',50,1),
+('charakter','Charakter ansehen','Profil, Ausweis und Schufa pruefen','/charakter',50,2),
+('handy','Handy und SIM','Handy mit Taste I, SIM im Handyladen kaufen','/handyladen',75,3),
+('konto','Konto und EC-Karte','Sparkasse: Konto, EC-Karte mit PIN','/konto',75,4),
+('jobcenter','Job finden','Jobcenter-Job direkt annehmen oder Fraktion bewerben','/jobcenter',100,5),
+('dienst','Erste Schicht','Dienst starten und Aufgabe machen','/dienst',100,6),
+('stadt','Stadt erkunden','Eisenach und Gotha, Orte und Verbindungen','/stadt',75,7),
+('haus','Haus ansehen','Alle Haeuser kaufbar, Liste ansehen','/haeuserliste',75,8),
+('notruf','Notruf kennen','110 Polizei, 112 Rettung/Feuerwehr, NPC-Zeugen rufen auch an','/notruf',50,9),
+('menue','Hauptmenue F1','Alle Funktionen mit Suche und Favoriten','F1',50,10)
+ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),command_hint=VALUES(command_hint),reward=VALUES(reward),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_help_articles (article_key,category,title,body,command_hint,sort_order) VALUES
+('start','start','Erste Schritte','Tutorial der Reihe nach machen, jede Stufe gibt Spielgeld aufs Konto.','/tutorial',1),
+('menue','start','Hauptmenue F1','Alle Funktionen per Menue: Suche, Favoriten mit Stern, Verlauf, Direkt-Menues je Bereich.','F1',2),
+('job','job','Job bekommen','Jobcenter-Jobs direkt annehmen. Polizei, Rettung, Feuerwehr, Gericht, Makler und Presse nur per Bewerbung.','/jobcenter /fraktion',3),
+('gehalt','job','Gehalt und Dienst','Dienst starten, Aufgaben machen, Gehalt alle 15 Minuten aufs Konto.','/dienst /arbeit',4),
+('handy','handy','Handy und SIM','Handy Taste I. Ohne SIM keine Anrufe/SMS, Notruf 110/112 geht immer. Prepaid oder Vertrag im Handyladen.','/handyladen /sim',5),
+('notruf','notruf','Notruf 110/112','110 Polizei-Leitstelle, 112 Rettung und Feuerwehr. Spieler als Leitstelle erhalten Anrufe, NPC-Zeugen melden Straftaten.','/notruf /sos',6),
+('bank','bank','Bank und Bezahlen','EC-Karte mit PIN, Kreditkarte, PayPal und Klarna nur Ingame-Konten, kein echtes Geld.','/konto /eckarte',7),
+('schufa','bank','Schulden und Schufa','Score 0-1000. Schlechter Score blockiert Klarna, Kredit, Handyvertrag und Hausfinanzierung.','/schufa /schulden',8),
+('haus','haus','Haus kaufen','Alle 120 Haeuser kaufbar, auch Kaufanfrage an jedem Wohnhaus. Lager, Kleiderschrank, Moebel, Mitbewohner.','/haeuserliste /hauskauf',9),
+('auto','fahrzeug','Auto und Garage','Autohaus kaufen, Garage, Schluessel teilen, Tuning nur Mechaniker im Dienst, TUEV und Versicherung.','/fahrzeugmenu',10),
+('polizei','fraktion','Polizei','Leitstelle 110, MDT-Akte, Kontrolle, Festnahme, Beweise, Gericht.','/polizeimenu /mdt',11),
+('feuerwehr','fraktion','Feuerwehr und Rettung','E57-Sirene nur Feuerwehr in ganzer Stadt, Divera-Melder fuer Feuerwehr und Rettung.','/feuerwehrmenu /melder',12),
+('gotha','stadt','Gotha und Orte','Zweite Stadt Gotha plus Waltershausen, Bad Salzungen, Ruhla, Wutha-Farnroda. Bus, Taxi und Bahn.','/stadt /verbindung',13),
+('crime','crime','Crime und Zeugen','Bank-/Juwelenraub und mehr nur Spielgeld. NPC-Zeugen rufen die Polizei, Maske hilft etwas.','/crimemenu',14),
+('mining','job','Mining nur Spielgeld','Wartburg-Coin ist fiktiv. Kein echtes Bitcoin, kein Mining auf Spieler-PCs.','/mining',15),
+('feedback','start','Feedback und Bugs','Feedback oder Bug ans Team melden, Team sieht die Liste.','/feedback TEXT /bugmelden TEXT',16),
+('bonus','start','Tages- und Spielzeitbonus','Einmal pro Tag Tagesbonus, Spielzeit-Meilensteine einmal abholen, nur Spielgeld.','/tagesbonus /spielzeit',17),
+('einstellungen','start','Einstellungen','HUD, Hinweise, Sounds und Menue-Farbe selbst einstellen.','/einstellungen',18)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),body=VALUES(body),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_player_setting_defs (setting_key,label,default_value,allowed_values,sort_order) VALUES
+('hud','HUD anzeigen','an','an,aus',1),
+('hinweise','Hinweise anzeigen','an','an,aus',2),
+('sounds','Sounds','an','an,aus',3),
+('menue_farbe','Menue-Farbe','orange','orange,gruen,gold,blau',4),
+('hud_groesse','HUD-Groesse','klein','klein,mittel,gross',5),
+('chat','Chat anzeigen','an','an,aus',6)
+ON DUPLICATE KEY UPDATE label=VALUES(label),default_value=VALUES(default_value),allowed_values=VALUES(allowed_values),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_playtime_rewards (reward_key,label,minutes_required,reward) VALUES
+('spielzeit_1h','1 Stunde Eisenach RP',60,100),
+('spielzeit_5h','5 Stunden Eisenach RP',300,300),
+('spielzeit_10h','10 Stunden Eisenach RP',600,600),
+('spielzeit_25h','25 Stunden Eisenach RP',1500,1500),
+('spielzeit_50h','50 Stunden Eisenach RP',3000,3000),
+('spielzeit_100h','100 Stunden Eisenach RP',7500,7500)
+ON DUPLICATE KEY UPDATE label=VALUES(label),minutes_required=VALUES(minutes_required),reward=VALUES(reward),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('feedback_per_hour','3','number','Feedback/Bug Meldungen pro Spieler und Stunde'),
+('daily_bonus_base','100','number','Tagesbonus Grundbetrag Spielgeld'),
+('daily_bonus_per_streak_day','10','number','Tagesbonus extra je Streak-Tag Spielgeld'),
+('daily_bonus_cap','300','number','Tagesbonus Maximum Spielgeld'),
+('tutorial_enabled','1','number','Tutorial Erste Schritte aktiv 1/0')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('stadtplan_eisenach','Stadtplan Eisenach','Plan von Eisenach und Gotha, Orte mit /stadt.','stadt',50,15,5,'stadtplan_eisenach.svg',1,1),
+('willkommensheft','Willkommensheft','Erste Schritte in Eisenach RP, /tutorial.','stadt',100,0,0,'willkommensheft.svg',1,1),
+('spielzeit_medaille','Spielzeit-Medaille','Meilenstein fuer Spielzeit in Eisenach RP.','freizeit',100,0,50,'spielzeit_medaille.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('hilfe','Hilfe-Center','fa-solid fa-circle-question','/hilfecenter',16),
+('start','Erste Schritte','fa-solid fa-flag','/tutorial',17)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v18_haupt_1','haupt','Startmenue','Willkommen, Tutorial, Bonus','S','startmenu',201),
+('v18_haupt_2','haupt','Erste Schritte','Tutorial mit Belohnung','E','tutorial',202),
+('v18_haupt_3','haupt','Hilfe-Center','Anleitungen und Suche','H','hilfecenter',203),
+('v18_haupt_4','haupt','Tagesbonus','Einmal pro Tag Spielgeld','T','tagesbonus',204),
+('v18_haupt_5','haupt','Spielzeit','Meilensteine und Bonus','S','spielzeit',205),
+('v18_charakter_1','charakter','Einstellungen','HUD, Sounds, Menue-Farbe','E','einstellungen',201),
+('v18_haupt_6','haupt','Feedback','Feedback ans Team','F','feedback',206),
+('v18_haupt_7','haupt','Bug melden','Bug ans Team melden','B','bugmelden',207),
+('v18_admin_1','admin','Feedback-Liste','Offene Meldungen Team','F','feedbackliste',201)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('spieler','start_hilfe','resources/[spieler]/start_hilfe',51)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('23_v18_start_hilfe')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.
