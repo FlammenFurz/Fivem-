@@ -201,3 +201,46 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
 - [ ] Polizei im Dienst: `/polizei`, `/leitstelle110`, `/streife start`
 - [ ] `/kontrolle ID GRUND`, `/festnahme ID GRUND`, `/durchsuchen ID`, `/entfesseln ID`
 - [ ] `/akte NAME`, `/asservat liste`, `/kamera liste`, `/panik`
+
+## v15 Grosse Runde: alle offenen Funktionen (ohne Live-Test)
+
+Daniel: „Baue alles Funktionen“. Alle TODO-Punkte, die ohne Live-Test
+möglich sind, wurden gebaut, danach neue sinnvolle Funktionen ergänzt.
+10 neue eigene Resources, alles SQL in der einen Datei
+`sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz mit Orange,
+100% Selfmade, kein echtes Geld/Krypto:
+
+- **Admin Plus** (`admin_plus`): `/adminplus`, `/spielersuche`,
+  `/spielerakte`, `/wirtschaftsaudit`, `/wartung`, `/teamnotiz`
+- **Feuerwehr/Rettung Plus** (`einsatz_plus`): `/feuerwehrplus`,
+  `/rettungplus`, `/brandherd`, `/wasserstelle`, `/triage`,
+  `/patientenakte`, `/krankenhaus`, `/einsatzplan` (E57 nur Feuerwehr,
+  Divera Feuerwehr+Rettung bleibt)
+- **Jobs Plus** (`jobs_plus`): `/karriere`, `/auftragsbrett`,
+  `/craftingbaum`, `/firmenvertrag`, `/dienstplan`, `/befoerderung`
+  (Aufstieg bis Leitung/Inhaber, Crafting-Tech-Tree, Firmenverträge)
+- **Handy Plus** (`handy_plus`): `/gruppenchat`, `/kalender`,
+  `/erinnerung`, `/lautsprecher`, `/sos`, `/kontaktteilen`
+- **Wirtschaft/Bank Plus** (`wirtschaft_plus`): `/dauerauftrag`,
+  `/sparkonto`, `/versicherung`, `/steuer`, `/steuerzahlen`,
+  `/kreditrechner`, `/versteigerung`
+- **Häuser Plus** (`haeuser_plus`): `/hausplus`, `/vermieten`, `/mieten`,
+  `/mitbewohner`, `/hausausbau`, `/gebaeudeversicherung`,
+  `/zwangsversteigerung` (alle Häuser weiter kaufbar)
+- **Fahrzeuge Plus** (`fahrzeuge_plus`): `/autovermietung`, `/leasing`,
+  `/fahrzeugversicherung`, `/kilometerstand`, `/abschleppauktion`
+- **Crime Plus** (`crime_plus`): `/heistplan`, `/bauplan`,
+  `/territoriumskrieg`, `/hehlerplus`, `/fluchtplan`, `/gangsteuer`
+  (Heists mit Bauplänen, nur Spielgeld, NPC-Zeugen/Polizei aktiv)
+- **Stadtleben Plus** (`stadtleben_plus`): `/veranstaltung`,
+  `/tourismus`, `/hotel`, `/gerichtstermin`, `/anwalt`,
+  `/fuehrerscheinklassen`, `/saison`
+- **Freizeit Plus** (`freizeit_plus`): `/verein`, `/sportturnier`,
+  `/sammlung`, `/hobby`, `/gartenplus`
+
+Dazu 12 neue Items mit eigenen SVG-Bildern, neue Menüpunkte/Handy-Apps,
+Settings, Seeds (Wasserstellen, Aufträge, Crafting-Baum, Mietwagen,
+Heist-Baupläne, Events, Hotels, Anwälte, Führerscheinklassen, Saison,
+Turniere, Versteigerungen) und Registry-Einträge. Offen bleibt nur, was
+echten Live-Test/Blender-Export braucht (siehe TODO.md).
+

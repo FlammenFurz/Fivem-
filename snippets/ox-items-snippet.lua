@@ -122,3 +122,17 @@
 ['mining_anlage'] = { label = 'Mining-Anlage', weight = 5000, stack = false, close = true, description = 'Fiktive Anlage fuer Wartburg-Coin, nur Spielgeld.', client = { image = 'mining_anlage.svg' } },
 ['wartburg_coin'] = { label = 'Wartburg-Coin', weight = 10, stack = true, close = true, description = 'Fiktive Spielwaehrung, kein echtes Krypto.', client = { image = 'wartburg_coin.svg' } },
 ['notizbuch_handy'] = { label = 'Notizbuch', weight = 100, stack = true, close = true, description = 'Handy-Notizbuch, /notizblock.', client = { image = 'notizbuch_handy.svg' } },
+
+-- v15 eigene Items
+['feuerloescher'] = { label = 'Feuerloescher', weight = 4000, stack = false, close = true },
+['rettungsrucksack'] = { label = 'Rettungsrucksack', weight = 3000, stack = false, close = true },
+['bauplan_heist'] = { label = 'Heist-Bauplan', weight = 50, stack = true, close = true },
+['versicherungspolice'] = { label = 'Versicherungspolice', weight = 20, stack = true, close = true },
+['mietvertrag'] = { label = 'Mietvertrag', weight = 20, stack = true, close = true },
+['leasingvertrag'] = { label = 'Leasingvertrag', weight = 20, stack = true, close = true },
+['hotelkarte'] = { label = 'Hotelkarte', weight = 20, stack = true, close = true },
+['anwaltkarte'] = { label = 'Anwaltskarte', weight = 20, stack = true, close = true },
+['vereinsausweis'] = { label = 'Vereinsausweis', weight = 20, stack = true, close = true },
+['turnierpokal'] = { label = 'Turnierpokal', weight = 1000, stack = true, close = true },
+['gartengeraet'] = { label = 'Gartengeraet', weight = 1500, stack = false, close = true },
+['auftragszettel'] = { label = 'Auftragszettel', weight = 20, stack = true, close = true },

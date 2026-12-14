@@ -3977,6 +3977,175 @@ INSERT INTO rp_migrations (`version`) VALUES ('19_polizei_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+-- v15 Grosse Runde: alle offenen Funktionen ohne Live-Test
+-- Admin, Feuerwehr/Rettung, Jobs/Crafting, Handy, Wirtschaft/Bank,
+-- Haeuser, Fahrzeuge, Crime/Heists, Stadtleben, Freizeit. Alles SQL,
+-- 100% Selfmade, Menues dunkel/orange, kein echtes Geld/Krypto.
+CREATE TABLE IF NOT EXISTS `rp_maintenance` (`id` INT NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 0, `message` VARCHAR(255) NOT NULL DEFAULT '', `updated_by` VARCHAR(64) NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_maintenance (id,active,message) VALUES (1,0,'') ON DUPLICATE KEY UPDATE id=VALUES(id);
+CREATE TABLE IF NOT EXISTS `rp_team_notes` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `admin_citizenid` VARCHAR(32) NOT NULL, `note` VARCHAR(512) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_admin_actions_plus` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `admin_citizenid` VARCHAR(32) NOT NULL, `action` VARCHAR(64) NOT NULL, `target_citizenid` VARCHAR(32) NULL, `note` VARCHAR(255) NOT NULL DEFAULT '', `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_admin_plus_target` (`target_citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_economy_audit` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `admin_citizenid` VARCHAR(32) NOT NULL, `total_balance` DECIMAL(16,2) NOT NULL DEFAULT 0, `player_count` INT NOT NULL DEFAULT 0, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_fire_incidents` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `label` VARCHAR(160) NOT NULL, `x` FLOAT NOT NULL, `y` FLOAT NOT NULL, `z` FLOAT NOT NULL DEFAULT 30, `status` VARCHAR(24) NOT NULL DEFAULT 'aktiv', `reported_by` VARCHAR(32) NULL, `closed_by` VARCHAR(32) NULL, `closed_at` TIMESTAMP NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_fire_status` (`status`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_water_points` (`point_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `city_name` VARCHAR(64) NOT NULL, `x` FLOAT NOT NULL, `y` FLOAT NOT NULL, `z` FLOAT NOT NULL DEFAULT 30, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`point_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_medical_records` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `patient_citizenid` VARCHAR(32) NOT NULL, `medic_citizenid` VARCHAR(32) NULL, `diagnosis` VARCHAR(255) NOT NULL, `treatment` VARCHAR(255) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_medical_patient` (`patient_citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_triage` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `patient_citizenid` VARCHAR(32) NOT NULL, `medic_citizenid` VARCHAR(32) NULL, `priority` TINYINT NOT NULL DEFAULT 2, `status` VARCHAR(24) NOT NULL DEFAULT 'offen', `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_triage_status` (`status`,`priority`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_career_progress` (`citizenid` VARCHAR(32) NOT NULL, `job` VARCHAR(64) NOT NULL, `xp` INT NOT NULL DEFAULT 0, `level` INT NOT NULL DEFAULT 1, PRIMARY KEY (`citizenid`,`job`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_contract_board` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `job` VARCHAR(64) NOT NULL DEFAULT 'alle', `title` VARCHAR(160) NOT NULL, `reward` DECIMAL(12,2) NOT NULL DEFAULT 100, `xp` INT NOT NULL DEFAULT 50, `status` VARCHAR(24) NOT NULL DEFAULT 'offen', `taken_by` VARCHAR(32) NULL, `done_at` TIMESTAMP NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_contract_job` (`job`,`status`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_crafting_tree` (`tree_key` VARCHAR(64) NOT NULL, `tier` INT NOT NULL DEFAULT 1, `label` VARCHAR(128) NOT NULL, `xp_required` INT NOT NULL DEFAULT 0, `result_item` VARCHAR(64) NOT NULL, `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`tree_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_company_contracts` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `company_id` INT UNSIGNED NOT NULL, `partner_name` VARCHAR(128) NOT NULL, `monthly_amount` DECIMAL(12,2) NOT NULL DEFAULT 0, `note` VARCHAR(255) NOT NULL DEFAULT '', `active` TINYINT(1) NOT NULL DEFAULT 1, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_company_contracts` (`company_id`,`active`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_duty_roster` (`citizenid` VARCHAR(32) NOT NULL, `job` VARCHAR(64) NOT NULL, `shift_label` VARCHAR(32) NOT NULL DEFAULT 'Tagschicht', PRIMARY KEY (`citizenid`,`job`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_promotions` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `job` VARCHAR(64) NOT NULL, `old_grade` INT NOT NULL DEFAULT 0, `new_grade` INT NOT NULL DEFAULT 0, `by_citizenid` VARCHAR(32) NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_phone_groups` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `name` VARCHAR(128) NOT NULL, `owner_citizenid` VARCHAR(32) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_phone_group_members` (`group_id` INT UNSIGNED NOT NULL, `citizenid` VARCHAR(32) NOT NULL, PRIMARY KEY (`group_id`,`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_phone_group_messages` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `group_id` INT UNSIGNED NOT NULL, `citizenid` VARCHAR(32) NOT NULL, `body` VARCHAR(500) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_group_msg` (`group_id`,`created_at`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_phone_calendar` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `title` VARCHAR(160) NOT NULL, `starts_at` TIMESTAMP NOT NULL, PRIMARY KEY (`id`), KEY `idx_calendar` (`citizenid`,`starts_at`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_phone_reminders` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `body` VARCHAR(255) NOT NULL, `remind_at` TIMESTAMP NOT NULL, PRIMARY KEY (`id`), KEY `idx_reminders` (`citizenid`,`remind_at`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_phone_speaker` (`citizenid` VARCHAR(32) NOT NULL, `speaker_on` TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_sos_log` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `x` FLOAT NOT NULL, `y` FLOAT NOT NULL, `z` FLOAT NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_standing_orders` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `iban` VARCHAR(64) NOT NULL, `amount` DECIMAL(12,2) NOT NULL, `note` VARCHAR(255) NOT NULL DEFAULT '', `active` TINYINT(1) NOT NULL DEFAULT 1, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_standing` (`citizenid`,`active`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_savings` (`citizenid` VARCHAR(32) NOT NULL, `balance` DECIMAL(14,2) NOT NULL DEFAULT 0, PRIMARY KEY (`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_insurances` (`citizenid` VARCHAR(32) NOT NULL, `kind` VARCHAR(32) NOT NULL, `premium` DECIMAL(12,2) NOT NULL DEFAULT 0, `active_until` TIMESTAMP NULL, PRIMARY KEY (`citizenid`,`kind`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_tax_log` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `income` DECIMAL(14,2) NOT NULL, `tax` DECIMAL(14,2) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_auctions_plus` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `title` VARCHAR(160) NOT NULL, `current_bid` DECIMAL(14,2) NOT NULL DEFAULT 0, `highest_bidder` VARCHAR(32) NULL, `status` VARCHAR(24) NOT NULL DEFAULT 'offen', `ends_at` TIMESTAMP NOT NULL, PRIMARY KEY (`id`), KEY `idx_auction_plus` (`status`,`ends_at`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_auction_bids` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `auction_id` INT UNSIGNED NOT NULL, `citizenid` VARCHAR(32) NOT NULL, `amount` DECIMAL(14,2) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_house_rentals` (`house_id` INT UNSIGNED NOT NULL, `owner_citizenid` VARCHAR(32) NOT NULL, `tenant_citizenid` VARCHAR(32) NULL, `rent` DECIMAL(12,2) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`house_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_house_roommates` (`house_id` INT UNSIGNED NOT NULL, `citizenid` VARCHAR(32) NOT NULL, PRIMARY KEY (`house_id`,`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_house_upgrades` (`house_id` INT UNSIGNED NOT NULL, `upgrade_key` VARCHAR(32) NOT NULL, `cost` DECIMAL(12,2) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`house_id`,`upgrade_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_foreclosures` (`house_id` INT UNSIGNED NOT NULL, `min_bid` DECIMAL(14,2) NOT NULL, `status` VARCHAR(24) NOT NULL DEFAULT 'offen', PRIMARY KEY (`house_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_rental_catalog` (`model` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `price_day` DECIMAL(12,2) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`model`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_vehicle_rentals` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `model` VARCHAR(64) NOT NULL, `plate` VARCHAR(16) NOT NULL, `price_day` DECIMAL(12,2) NOT NULL, `until_at` TIMESTAMP NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_vehicle_leasing` (`citizenid` VARCHAR(32) NOT NULL, `plate` VARCHAR(16) NOT NULL, `monthly_rate` DECIMAL(12,2) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`citizenid`,`plate`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_vehicle_insurance` (`citizenid` VARCHAR(32) NOT NULL, `plate` VARCHAR(16) NOT NULL, `premium` DECIMAL(12,2) NOT NULL, `active_until` TIMESTAMP NULL, PRIMARY KEY (`citizenid`,`plate`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_vehicle_mileage` (`plate` VARCHAR(16) NOT NULL, `km` DECIMAL(12,1) NOT NULL DEFAULT 0, PRIMARY KEY (`plate`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_impound_auctions` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `model` VARCHAR(64) NOT NULL, `plate` VARCHAR(16) NOT NULL, `min_bid` DECIMAL(14,2) NOT NULL, `status` VARCHAR(24) NOT NULL DEFAULT 'offen', `ends_at` TIMESTAMP NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_heist_blueprints` (`blueprint_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `team_size` INT NOT NULL DEFAULT 2, `min_police` INT NOT NULL DEFAULT 2, `loot` DECIMAL(14,2) NOT NULL DEFAULT 5000, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`blueprint_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_heist_plans` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `leader_citizenid` VARCHAR(32) NOT NULL, `blueprint_key` VARCHAR(64) NOT NULL, `status` VARCHAR(24) NOT NULL DEFAULT 'planung', `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_territory_wars` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `attacker_gang` BIGINT UNSIGNED NOT NULL, `territory` VARCHAR(96) NOT NULL, `status` VARCHAR(24) NOT NULL DEFAULT 'aktiv', `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_fence_sales` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `item_key` VARCHAR(64) NOT NULL, `amount` INT NOT NULL, `price` DECIMAL(12,2) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_escape_plans` (`citizenid` VARCHAR(32) NOT NULL, `x` FLOAT NOT NULL, `y` FLOAT NOT NULL, `z` FLOAT NOT NULL, `label` VARCHAR(128) NOT NULL DEFAULT '', PRIMARY KEY (`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_events` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `title` VARCHAR(160) NOT NULL, `city_name` VARCHAR(64) NOT NULL DEFAULT 'Eisenach', `x` FLOAT NOT NULL DEFAULT 0, `y` FLOAT NOT NULL DEFAULT 0, `starts_at` TIMESTAMP NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_event_signups` (`event_id` INT UNSIGNED NOT NULL, `citizenid` VARCHAR(32) NOT NULL, PRIMARY KEY (`event_id`,`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_hotels` (`hotel_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `city_name` VARCHAR(64) NOT NULL, `price_night` DECIMAL(12,2) NOT NULL, `x` FLOAT NOT NULL, `y` FLOAT NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`hotel_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_hotel_bookings` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `hotel_key` VARCHAR(64) NOT NULL, `price` DECIMAL(12,2) NOT NULL, `until_at` TIMESTAMP NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_court_calendar` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `case_id` INT UNSIGNED NOT NULL, `hearing_at` TIMESTAMP NOT NULL, `room` VARCHAR(96) NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_lawyers` (`lawyer_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `fee` DECIMAL(12,2) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`lawyer_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_lawyer_hires` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `lawyer_key` VARCHAR(64) NOT NULL, `fee` DECIMAL(12,2) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_license_classes` (`class_key` VARCHAR(32) NOT NULL, `label` VARCHAR(128) NOT NULL, `price` DECIMAL(12,2) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`class_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_seasons` (`season_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `starts_at` DATE NOT NULL, `ends_at` DATE NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`season_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_clubs` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `name` VARCHAR(128) NOT NULL, `owner_citizenid` VARCHAR(32) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_club_members` (`club_id` INT UNSIGNED NOT NULL, `citizenid` VARCHAR(32) NOT NULL, `role` VARCHAR(32) NOT NULL DEFAULT 'mitglied', PRIMARY KEY (`club_id`,`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_tournaments` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `title` VARCHAR(160) NOT NULL, `prize` DECIMAL(12,2) NOT NULL DEFAULT 500, `starts_at` TIMESTAMP NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_tournament_signups` (`tournament_id` INT UNSIGNED NOT NULL, `citizenid` VARCHAR(32) NOT NULL, PRIMARY KEY (`tournament_id`,`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_collections` (`citizenid` VARCHAR(32) NOT NULL, `collection_key` VARCHAR(64) NOT NULL, `amount` INT NOT NULL DEFAULT 0, PRIMARY KEY (`citizenid`,`collection_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_hobbies` (`citizenid` VARCHAR(32) NOT NULL, `hobby_key` VARCHAR(64) NOT NULL, `xp` INT NOT NULL DEFAULT 0, PRIMARY KEY (`citizenid`,`hobby_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_garden_plots` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL, `crop` VARCHAR(64) NOT NULL, `ready_at` TIMESTAMP NOT NULL, `harvested` TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `idx_garden` (`citizenid`,`harvested`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO rp_water_points (point_key,label,city_name,x,y,z) VALUES
+('wasser_rathaus','Hydrant Rathaus','Eisenach',441,-981,30),('wasser_bahnhof','Hydrant Bahnhof','Eisenach',-1042,-2745,21),
+('wasser_opel','Hydrant Opel-Werk','Eisenach',1200,-1800,30),('wasser_gotha','Hydrant Hauptmarkt','Gotha',-600,600,35)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_name=VALUES(city_name),x=VALUES(x),y=VALUES(y),active=1;
+INSERT INTO rp_contract_board (job,title,reward,xp) VALUES
+('alle','Stadtlieferung Eisenach',250,60),('mechanic','Fahrzeug-Service Auftrag',400,80),('taxi','VIP-Fahrt Gotha',350,70),
+('police','Streifen-Auftrag Altstadt',300,60),('ambulance','Patiententransport Gotha',350,70),('firefighter','Brandschutz-Pruefung',300,60),
+('opel','Sonderschicht Opel-Werk',500,100),('alle','Marktstand Hilfe',200,40)
+ON DUPLICATE KEY UPDATE title=VALUES(title);
+INSERT INTO rp_crafting_tree (tree_key,tier,label,xp_required,result_item,sort_order) VALUES
+('craft_basis',1,'Basis Handwerk',0,'werkzeug',1),('craft_reparatur',2,'Reparatur-Kit',250,'reparaturkit',2),
+('craft_elektronik',3,'Elektronik',750,'funkgeraet',3),('craft_meister',4,'Meister-Werkstatt',1500,'reparaturset',4)
+ON DUPLICATE KEY UPDATE label=VALUES(label),xp_required=VALUES(xp_required),result_item=VALUES(result_item),active=1;
+INSERT INTO rp_rental_catalog (model,label,price_day) VALUES
+('asea','Kleinwagen',120),('sultan','Limousine',220),('baller','SUV',320),('bati','Motorrad',180),('burrito','Transporter',260)
+ON DUPLICATE KEY UPDATE label=VALUES(label),price_day=VALUES(price_day),active=1;
+INSERT INTO rp_heist_blueprints (blueprint_key,label,team_size,min_police,loot) VALUES
+('bank_eisenach','Bank Eisenach',3,3,25000),('juwelier_gotha','Juwelier Gotha',2,2,15000),
+('geldtransporter','Geldtransporter',3,2,20000),('tresor_opel','Tresor Opel-Werk',4,4,35000)
+ON DUPLICATE KEY UPDATE label=VALUES(label),team_size=VALUES(team_size),min_police=VALUES(min_police),loot=VALUES(loot),active=1;
+INSERT INTO rp_events (title,city_name,x,y,starts_at) VALUES
+('Stadtfest Eisenach','Eisenach',441,-981,DATE_ADD(NOW(),INTERVAL 7 DAY)),
+('Wochenmarkt Gotha','Gotha',-600,600,DATE_ADD(NOW(),INTERVAL 3 DAY)),
+('Wartburg-Fest','Eisenach',-1200,1200,DATE_ADD(NOW(),INTERVAL 14 DAY)),
+('Weihnachtsmarkt Eisenach','Eisenach',441,-981,DATE_ADD(NOW(),INTERVAL 1 DAY))
+ON DUPLICATE KEY UPDATE title=VALUES(title);
+INSERT INTO rp_hotels (hotel_key,label,city_name,price_night,x,y) VALUES
+('hotel_wartburg','Hotel Wartburgblick','Eisenach',120,-1100,1100),('hotel_altstadt','Hotel Altstadt Eisenach','Eisenach',85,441,-981),
+('hotel_friedenstein','Hotel Friedenstein Gotha','Gotha',95,-700,800)
+ON DUPLICATE KEY UPDATE label=VALUES(label),price_night=VALUES(price_night),active=1;
+INSERT INTO rp_lawyers (lawyer_key,label,fee) VALUES
+('anwalt_basis','Kanzlei Eisenach Basis',500),('anwalt_straf','Strafverteidigung Thueringen',1500),('anwalt_premium','Premium Kanzlei Gotha',3000)
+ON DUPLICATE KEY UPDATE label=VALUES(label),fee=VALUES(fee),active=1;
+INSERT INTO rp_license_classes (class_key,label,price) VALUES
+('fuehrerschein_b','Fuehrerschein Klasse B Auto',1200),('fuehrerschein_a','Motorrad Klasse A',900),
+('fuehrerschein_c','LKW Klasse C',2500),('fuehrerschein_d','Bus Klasse D',2200),('bootschein','Bootschein',700)
+ON DUPLICATE KEY UPDATE label=VALUES(label),price=VALUES(price),active=1;
+INSERT INTO rp_seasons (season_key,label,starts_at,ends_at) VALUES
+('weihnachten','Weihnachtsmarkt Saison','2026-12-01','2026-12-26'),('stadtfest','Stadtfest Saison','2027-06-01','2027-06-30'),
+('ostern','Ostermarkt Saison','2027-03-20','2027-04-05'),('silvester','Silvester Eisenach','2026-12-31','2027-01-01')
+ON DUPLICATE KEY UPDATE label=VALUES(label),starts_at=VALUES(starts_at),ends_at=VALUES(ends_at),active=1;
+INSERT INTO rp_tournaments (title,prize,starts_at) VALUES
+('ThSV Fan-Turnier Eisenach',1000,DATE_ADD(NOW(),INTERVAL 5 DAY)),('Rennturnier Eisenach-Gotha',2000,DATE_ADD(NOW(),INTERVAL 9 DAY)),
+('Angelturnier Hoersel',750,DATE_ADD(NOW(),INTERVAL 4 DAY))
+ON DUPLICATE KEY UPDATE title=VALUES(title);
+INSERT INTO rp_auctions_plus (title,current_bid,ends_at) VALUES
+('Wartburg-Andenken Sammlung',250,DATE_ADD(NOW(),INTERVAL 2 DAY)),('Opel Klassiker Gutschein',5000,DATE_ADD(NOW(),INTERVAL 3 DAY))
+ON DUPLICATE KEY UPDATE title=VALUES(title);
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('fire_incident_bonus','150','number','Feuerwehr Brand-Bonus Spielgeld'),('medical_transport_bonus','120','number','Rettung Transport-Bonus Spielgeld'),
+('savings_interest_pct','2','number','Sparkonto Zinsen Prozent'),('income_tax_pct','10','number','Einkommensteuer Prozent Spielgeld'),
+('loan_interest_pct','6','number','Kreditrechner Zinsen Prozent'),('leasing_rate_default','350','number','Leasing Rate Spielgeld'),
+('vehicle_insurance_premium','90','number','Fahrzeugversicherung Spielgeld'),('fence_factor','0.6','number','Hehler Auszahlungsfaktor'),
+('gang_tax_pct','5','number','Gangsteuer Prozent Spielgeld'),('club_found_cost','1000','number','Verein gruenden Spielgeld'),
+('garden_harvest_reward','180','number','Garten Ernte Spielgeld')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('feuerloescher','Feuerloescher','Feuerwehr Ausruestung, Brandherd melden/loeschen.','feuerwehr',4000,180,60,'feuerloescher.svg',0,1),
+('rettungsrucksack','Rettungsrucksack','Rettungsdienst Ausruestung fuer Triage/Transport.','rettung',3000,250,80,'rettungsrucksack.svg',0,1),
+('bauplan_heist','Heist-Bauplan','Planung fuer Heists, nur Spielgeld.','crime',50,1000,300,'bauplan_heist.svg',1,1),
+('versicherungspolice','Versicherungspolice','Nachweis Versicherung Eisenach RP.','wirtschaft',20,0,0,'versicherungspolice.svg',1,1),
+('mietvertrag','Mietvertrag','Haus mieten/vermieten Nachweis.','immobilien',20,0,0,'mietvertrag.svg',1,1),
+('leasingvertrag','Leasingvertrag','Fahrzeug-Leasing Nachweis.','fahrzeuge',20,0,0,'leasingvertrag.svg',1,1),
+('hotelkarte','Hotelkarte','Hotelzimmer Eisenach/Gotha.','stadt',20,0,0,'hotelkarte.svg',1,1),
+('anwaltkarte','Anwaltskarte','Anwalt beauftragen Nachweis.','gericht',20,0,0,'anwaltkarte.svg',1,1),
+('vereinsausweis','Vereinsausweis','Verein Eisenach RP Mitglied.','freizeit',20,0,0,'vereinsausweis.svg',1,1),
+('turnierpokal','Turnierpokal','Sportturnier Gewinn Eisenach RP.','freizeit',1000,0,250,'turnierpokal.svg',1,1),
+('gartengeraet','Gartengeraet','Garten pflanzen und ernten.','freizeit',1500,90,30,'gartengeraet.svg',0,1),
+('auftragszettel','Auftragszettel','Auftragsbrett Job-Auftrag.','job',20,0,0,'auftragszettel.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('gruppenchat','Gruppenchat','fa-solid fa-users','/gruppenchat',11),('kalender','Kalender','fa-solid fa-calendar','/kalender',12),
+('erinnerung','Erinnerung','fa-solid fa-bell','/erinnerung',13),('sos','SOS Notruf','fa-solid fa-triangle-exclamation','/sos',14),
+('veranstaltung','Veranstaltungen','fa-solid fa-ticket','/veranstaltung',15)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('admin_plus','admin','Admin Plus','Spielerakte, Audit, Wartung','A','adminplus',2),
+('fraktion_feuerwehr','fraktion','Feuerwehr Plus','Brandherde, Wasserstellen','F','feuerwehrplus',6),
+('fraktion_rettung','fraktion','Rettung Plus','Triage, Patientenakte','R','rettungplus',7),
+('job_karriere','job','Karriere','Level, Auftraege, Crafting','K','karriere',5),
+('job_auftraege','job','Auftragsbrett','Bonus und XP','A','auftragsbrett',6),
+('handy_gruppen','handy','Gruppenchat','Gruppen und Nachrichten','G','gruppenchat',4),
+('handy_kalender','handy','Kalender','Termine und Erinnerungen','K','kalender',5),
+('handy_sos','handy','SOS','Notruf Polizei+Rettung','!','sos',6),
+('bank_dauerauftrag','bank','Dauerauftrag','Monatlich automatisch','D','dauerauftrag',3),
+('bank_sparkonto','bank','Sparkonto','Sparen mit Zinsen','S','sparkonto',4),
+('bank_versicherung','bank','Versicherung','Auto, Haus, Leben','V','versicherung',5),
+('haus_mieten','haus','Mieten','Mietobjekte ansehen','M','mieten',3),
+('haus_ausbau','haus','Hausausbau','Garten, Garage, Sicherheit','A','hausausbau',4),
+('fahrzeug_miete','fahrzeug','Autovermietung','Mietwagen 24 Std.','M','autovermietung',2),
+('fahrzeug_leasing','fahrzeug','Leasing','Rate und Versicherung','L','leasing',3),
+('haupt_stadtleben','haupt','Stadtleben','Events, Hotel, Gericht','S','stadtleben',6),
+('haupt_freizeit','haupt','Freizeit','Verein, Turnier, Garten','F','freizeit',7)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order);
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','admin_plus','resources/[core]/admin_plus',40),('fraktionen','einsatz_plus','resources/[fraktionen]/einsatz_plus',41),
+('jobs','jobs_plus','resources/[jobs]/jobs_plus',42),('spieler','handy_plus','resources/[spieler]/handy_plus',43),
+('wirtschaft','wirtschaft_plus','resources/[wirtschaft]/wirtschaft_plus',44),('immobilien','haeuser_plus','resources/[immobilien]/haeuser_plus',45),
+('fahrzeuge','fahrzeuge_plus','resources/[fahrzeuge]/fahrzeuge_plus',46),('crime','crime_plus','resources/[crime]/crime_plus',47),
+('core','stadtleben_plus','resources/[core]/stadtleben_plus',48),('spieler','freizeit_plus','resources/[spieler]/freizeit_plus',49)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('20_v15_alle_funktionen')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.
