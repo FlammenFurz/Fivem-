@@ -422,3 +422,10 @@ Gebühren und Entschädigung nur Spielgeld.
 Selbst gesuchte Lücke geschlossen: Kurse, Lektionen, Prüfung und
 Zertifikate an der Volkshochschule Eisenach/Gotha, alles SQL,
 Menüs dunkelblau-schwarz/orange, Gebühren und Förderung nur Spielgeld.
+
+## v25 Energie Plus
+Selbst gesuchte Lücke geschlossen: Stadtwerke-Job im Jobcenter,
+Strom/Wasser/Gas-Verträge, Zählerstand, Abschlag, Solar und
+Störungen, die Stadtwerke-Spieler im Dienst vor Ort beheben
+(kein NPC), alles SQL, Menüs dunkelblau-schwarz/orange,
+Gebühren und Belohnungen nur Spielgeld.

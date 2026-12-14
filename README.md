@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v24
+# Eisenach RP – SQL-Neuaufbau v25
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,35 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v25 Energie Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Häuser, Bank und
+Versicherungen gab es, aber keine Energie-Versorgung und keinen
+Stadtwerke-Job. Neue eigene Resource `energie_plus`
+(`resources/[core]/energie_plus`), alles SQL in der einen Datei
+`sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz/orange:
+
+- **Stadtwerke-Job** `stadtwerke` direkt im Jobcenter (`/jobcenter`),
+  4 Ränge 16–34 Euro/Std. aus SQL, Dienst an den Stadtwerken
+  Eisenach/Gotha, qbx-Jobs-Snippet ergänzt.
+- **Energie-Menü** `/energie` / `/stadtwerke`: Übersicht mit
+  Verträgen, Zähler, Abschlag, Solar, Störung und Queue.
+- **Verträge** `/stromvertrag [strom|wasser|gas]` nur an den
+  Stadtwerken, Anschlussgebühr und Abschlag aus SQL, max. 4 aktive
+  Verträge, Vertrags- und Zählerkarten-Item im Inventar,
+  `/meinevertraege`, `/vertragkuendigen ID`.
+- **Zählerstand** `/zaehlerstand [strom|wasser|gas]` mit Verbrauch
+  und Pause aus SQL, **Abschlag** `/abschlag` für alle aktiven
+  Verträge nur Spielgeld aufs Stadtwerke-Konto.
+- **Solar** `/solar` installieren, `/solarertrag` Einspeisung nur
+  Spielgeld mit Pause und Grenzen aus SQL, Solarmodul-Item.
+- **Störungen per Spieler-Job:** `/stoerungmelden TEXT` legt Ticket
+  + Leitstellen-Einsatz an und informiert Stadtwerke im Dienst.
+  Kein NPC: `/energiequeue`, `/stoerungannehmen ID`,
+  `/stoerungbeheben ID` nur vor Ort, Anteil an Spieler, Rest aufs
+  Stadtwerke-Konto, Kunde wird informiert, `/energiebilanz`.
 
 ## v24 Umwelt Plus: selbst Arbeit gesucht
 

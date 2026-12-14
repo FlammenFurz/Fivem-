@@ -5490,6 +5490,128 @@ INSERT INTO rp_migrations (`version`) VALUES ('31_v24_audit_inventar')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+
+-- ============================================================
+-- v25 Energie Plus (Migration 32_v25_energie_plus)
+-- Stadtwerke-Job (Jobcenter), Strom/Wasser/Gas-Vertraege,
+-- Zaehlerstand, Abschlag, Solar, Stoerungen per Spieler-Job.
+-- Alles SQL, nur Spielgeld, 100% Selfmade.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_energy_places (
+    place_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(48) NOT NULL DEFAULT 'eisenach',
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    radius DOUBLE NOT NULL DEFAULT 25, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (place_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_energy_tariffs (
+    tariff_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    unit_label VARCHAR(24) NOT NULL DEFAULT 'kWh',
+    connection_fee INT NOT NULL DEFAULT 0, monthly_fee INT NOT NULL DEFAULT 0,
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (tariff_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_energy_contracts (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    tariff_key VARCHAR(48) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'aktiv',
+    meter_reading BIGINT NOT NULL DEFAULT 0,
+    place_label VARCHAR(160) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_energy_contract_player (citizenid, tariff_key, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_energy_tickets (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    description VARCHAR(255) NOT NULL DEFAULT '',
+    status VARCHAR(24) NOT NULL DEFAULT 'offen',
+    worker_citizenid VARCHAR(64) NULL, dispatch_call_id BIGINT UNSIGNED NULL,
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    accepted_at TIMESTAMP NULL, completed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_energy_ticket_status (status, created_at),
+    KEY idx_energy_ticket_player (citizenid, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_energy_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL, detail VARCHAR(160) NOT NULL DEFAULT '',
+    amount INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_energy_log_player (citizenid, action, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_energy_balance (
+    faction_key VARCHAR(48) NOT NULL, balance BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (faction_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_energy_balance (faction_key, balance) VALUES ('stadtwerke', 0)
+ON DUPLICATE KEY UPDATE faction_key=VALUES(faction_key);
+INSERT INTO rp_energy_places (place_key,label,city_key,x,y,z,radius,sort_order) VALUES
+('stadtwerke_eisenach','Stadtwerke Eisenach','eisenach',-552,-190,38.2,30,1),
+('stadtwerke_gotha','Stadtwerke Gotha','gotha',1935,3775,32.5,30,2)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_energy_tariffs (tariff_key,label,unit_label,connection_fee,monthly_fee,sort_order,active) VALUES
+('strom','Strom Eisenach','kWh',150,85,1,1),
+('wasser','Wasser Eisenach','m3',90,45,2,1),
+('gas','Gas Eisenach','kWh',120,70,3,1),
+('solar','Solar Einspeisung','kWh',2500,0,4,0)
+ON DUPLICATE KEY UPDATE label=VALUES(label),unit_label=VALUES(unit_label),connection_fee=VALUES(connection_fee),monthly_fee=VALUES(monthly_fee),sort_order=VALUES(sort_order),active=VALUES(active);
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES
+('stadtwerke','Stadtwerke Eisenach','civil',0,-552.0,-190.0,38.2)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=190,
+    `description`='Strom, Wasser und Gas: Vertraege, Zaehler, Stoerungen vor Ort beheben. Direkt im Jobcenter annehmbar.'
+    WHERE `name`='stadtwerke';
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES
+('stadtwerke',0,'Stadtwerke-Helfer',16.00,0),
+('stadtwerke',1,'Netztechniker',21.00,0),
+('stadtwerke',2,'Meister Versorgung',27.00,0),
+('stadtwerke',3,'Stadtwerke-Leiter',34.00,1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('energie_place_distance','25','number','Naehe zu Stadtwerken in Metern'),
+('energie_max_contracts','4','number','Maximale aktive Energie-Vertraege je Spieler'),
+('energie_meter_cooldown_days','1','number','Pause Zaehlerstand melden in Tagen'),
+('energie_usage_min','40','number','Verbrauch je Zaehlerstand Minimum'),
+('energie_usage_max','220','number','Verbrauch je Zaehlerstand Maximum'),
+('energie_installment_cooldown_days','7','number','Pause Abschlag zahlen in Tagen'),
+('energie_solar_install_fee','2500','number','Solaranlage Installation nur Spielgeld'),
+('energie_solar_cooldown_days','1','number','Pause Solarertrag in Tagen'),
+('energie_solar_payout_min','25','number','Solarertrag Minimum nur Spielgeld'),
+('energie_solar_payout_max','90','number','Solarertrag Maximum nur Spielgeld'),
+('energie_ticket_max_open','2','number','Maximale offene Stoerungen je Spieler'),
+('energie_ticket_cooldown_days','0','number','Pause Stoerung melden in Tagen'),
+('energie_repair_distance','25','number','Stoerung beheben nur vor Ort in Metern'),
+('energie_repair_reward','120','number','Stoerung behoben Belohnung nur Spielgeld'),
+('energie_worker_share_percent','40','number','Anteil Stadtwerke-Spieler Prozent, Rest Konto')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('energie_vertrag','Energie-Vertrag','Dein Stadtwerke-Vertrag, /meinevertraege.','energie',30,0,0,'energie_vertrag.svg',1,1),
+('zaehlerkarte','Zaehlerkarte','Zaehlerstand melden, /zaehlerstand.','energie',20,0,0,'zaehlerkarte.svg',0,1),
+('solarmodul','Solarmodul','Solaranlage Eisenach RP, /solarertrag.','energie',4000,2500,500,'solarmodul.svg',0,1),
+('stoerungszettel','Stoerungszettel','Gemeldete Energie-Stoerung, /energie.','energie',10,0,0,'stoerungszettel.svg',1,1),
+('stadtwerke_ausweis','Stadtwerke-Ausweis','Dienstausweis Stadtwerke Eisenach.','energie',20,0,0,'stadtwerke_ausweis.svg',0,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('energie','Energie','fa-solid fa-bolt','/energie',33),
+('energiequeue','Stadtwerke Queue','fa-solid fa-screwdriver-wrench','/energiequeue',34)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v25_haupt_1','haupt','Energie / Stadtwerke','Vertraege, Zaehler, Solar','E','energie',1001),
+('v25_stadt_1','stadt','Stadtwerke','Eisenach und Gotha','E','energie',1001),
+('v25_stadt_2','stadt','Stromvertrag','Tarife Strom Wasser Gas','S','stromvertrag',1002),
+('v25_stadt_3','stadt','Stoerung melden','Stadtwerke-Spieler kommen','S','stoerungmelden',1003),
+('v25_job_1','job','Stadtwerke Queue','Stoerungen annehmen/beheben','E','energiequeue',1001),
+('v25_charakter_1','charakter','Meine Energie-Vertraege','Zaehler und Abschlag','E','meinevertraege',1001),
+('v25_handy_1','handy','Energie','Vertrag und Stoerung','E','energie',1001),
+('v25_handy_2','handy','Energiebilanz','Verbrauch und Zahlungen','E','energiebilanz',1002)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','energie_plus','resources/[core]/energie_plus',59)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('32_v25_energie_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

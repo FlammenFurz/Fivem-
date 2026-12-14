@@ -29,3 +29,4 @@ diese Liste aktualisiert: Erledigtes löschen, Neues eintragen.
 | Mittel | v24: Umwelt-Balance nach Live-Test (Pfandwert, Sammel-Pause, Recycling-Preise, Stadtputz-Belohnung in SQL) | Offen, v24 gebaut |
 | Mittel | v24: Gesundheit-Rettungsdienst-Balance nach Live-Test (Anteil Spieler/Fraktion, Gebühren, Warteschlange in SQL) | Offen, v24 umgebaut |
 | Mittel | v24: Inventar-Balance nach Live-Test (Max-Gewicht, Rucksack/Tasche-Bonus, Lager-Limits in SQL) | Offen, v24 gebaut |
+| Mittel | v25: Energie-Balance nach Live-Test (Tarife, Abschlag, Solar-Ertrag, Störungs-Belohnung in SQL) | Offen, v25 gebaut |

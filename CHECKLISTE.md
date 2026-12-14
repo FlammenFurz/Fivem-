@@ -302,6 +302,15 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/buergertermin reisepass`, `/buergertermin`, `/buergertermin absagen`
 - [ ] `/notfallkontakt Max Muster 0151000000` speichern und wieder ansehen
 
+## v25-Checks (Energie Plus / Stadtwerke-Job)
+- [ ] Jobcenter: Stadtwerke Eisenach direkt annehmbar, `/dienst` an Stadtwerken Eisenach/Gotha
+- [ ] `/energie` Menü, `/stromvertrag` Tarifliste, `/stromvertrag strom` nur an Stadtwerken, Items im Inventar F2
+- [ ] `/meinevertraege`, `/zaehlerstand strom`, `/abschlag` nur Spielgeld, `/vertragkuendigen ID`
+- [ ] `/solar` installieren, `/solarertrag` Pause und Grenzen aus SQL
+- [ ] Kunde `/stoerungmelden Stromausfall`, Stadtwerke ohne Dienst `/energiequeue` abgelehnt
+- [ ] Stadtwerke im Dienst `/energiequeue`, `/stoerungannehmen ID`, `/stoerungbeheben ID` nur vor Ort
+- [ ] Bezahlung Anteil Spieler + Rest Stadtwerke-Konto, `/energiebilanz`, Kunde bekommt Nachricht
+
 ## v24-Checks (Audit + Inventar mit Gewicht)
 - [ ] F2 `/inventar` eigenes Menü, Gewicht aktuell/max, `/inventarox` ox_inventory
 - [ ] Dokumente/Zertifikate/Staplerschein/Rezept/Impfpass als Items mit Bild im Inventar

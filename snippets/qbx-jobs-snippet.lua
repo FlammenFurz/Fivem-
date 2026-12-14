@@ -177,4 +177,15 @@
             ['3'] = { name = 'Mining-Leiter', payment = 0, isboss = true },
         },
     },
+    ['stadtwerke'] = {
+        label = 'Stadtwerke Eisenach',
+        defaultDuty = false,
+        offDutyPay = false,
+        grades = {
+            ['0'] = { name = 'Stadtwerke-Helfer', payment = 0 },
+            ['1'] = { name = 'Netztechniker', payment = 0 },
+            ['2'] = { name = 'Meister Versorgung', payment = 0 },
+            ['3'] = { name = 'Stadtwerke-Leiter', payment = 0, isboss = true },
+        },
+    },
 }
