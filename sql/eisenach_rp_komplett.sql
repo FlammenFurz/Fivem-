@@ -3874,6 +3874,109 @@ ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=
 INSERT INTO rp_migrations (`version`) VALUES ('18_mining_einreise_notizblock')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
+-- v14 Polizei Plus: Leitstelle 110, MDT-Akten, Kontrolle, Festnahme,
+-- Beweiskette/Asservaten, Stadt-Kameras, Verfolgung, Streife, Panikknopf.
+CREATE TABLE IF NOT EXISTS `rp_police_controls` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `officer_citizenid` VARCHAR(32) NOT NULL, `subject_citizenid` VARCHAR(32) NOT NULL,
+    `reason` VARCHAR(255) NOT NULL DEFAULT '', `result` VARCHAR(255) NOT NULL DEFAULT '',
+    `x` FLOAT NOT NULL DEFAULT 0, `y` FLOAT NOT NULL DEFAULT 0, `z` FLOAT NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_control_subject` (`subject_citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_police_arrests` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `officer_citizenid` VARCHAR(32) NOT NULL, `subject_citizenid` VARCHAR(32) NOT NULL,
+    `reason` VARCHAR(512) NOT NULL DEFAULT '', `case_id` INT UNSIGNED NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'festgenommen',
+    `released_at` TIMESTAMP NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_arrest_subject` (`subject_citizenid`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_evidence_chain` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `evidence_id` INT UNSIGNED NULL, `case_id` INT UNSIGNED NULL,
+    `action` VARCHAR(48) NOT NULL, `actor_citizenid` VARCHAR(32) NOT NULL,
+    `note` VARCHAR(512) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_chain_evidence` (`evidence_id`,`created_at`),
+    KEY `idx_chain_case` (`case_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_police_cameras` (
+    `camera_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL,
+    `city_name` VARCHAR(64) NOT NULL DEFAULT 'Eisenach',
+    `x` FLOAT NOT NULL, `y` FLOAT NOT NULL, `z` FLOAT NOT NULL DEFAULT 30,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`camera_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_police_pursuits` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `officer_citizenid` VARCHAR(32) NOT NULL, `subject_citizenid` VARCHAR(32) NOT NULL,
+    `reason` VARCHAR(255) NOT NULL DEFAULT '', `status` VARCHAR(24) NOT NULL DEFAULT 'aktiv',
+    `ended_at` TIMESTAMP NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_pursuit_officer` (`officer_citizenid`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_police_checkpoints` (
+    `checkpoint_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL,
+    `city_name` VARCHAR(64) NOT NULL DEFAULT 'Eisenach',
+    `x` FLOAT NOT NULL, `y` FLOAT NOT NULL, `z` FLOAT NOT NULL DEFAULT 30,
+    `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`checkpoint_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_police_patrols` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `officer_citizenid` VARCHAR(32) NOT NULL, `status` VARCHAR(24) NOT NULL DEFAULT 'aktiv',
+    `checkpoints_done` INT UNSIGNED NOT NULL DEFAULT 0, `bonus` DECIMAL(10,2) NOT NULL DEFAULT 0,
+    `ended_at` TIMESTAMP NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_patrol_officer` (`officer_citizenid`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_police_patrol_points` (
+    `patrol_id` INT UNSIGNED NOT NULL, `checkpoint_key` VARCHAR(64) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`patrol_id`,`checkpoint_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_police_cameras (camera_key,label,city_name,x,y,z) VALUES
+('cam_rathaus_eisenach','Kamera Rathaus Eisenach','Eisenach',441.0,-981.0,30.7),
+('cam_bahnhof_eisenach','Kamera Bahnhof Eisenach','Eisenach',-1042.0,-2745.0,21.0),
+('cam_opel_eisenach','Kamera Opel-Werk Eisenach','Eisenach',1200.0,-1800.0,30.0),
+('cam_wartburg','Kamera Wartburg','Eisenach',-1200.0,1200.0,80.0),
+('cam_hauptmarkt_gotha','Kamera Hauptmarkt Gotha','Gotha',-600.0,600.0,35.0),
+('cam_bahnhof_gotha','Kamera Bahnhof Gotha','Gotha',-900.0,300.0,30.0),
+('cam_schloss_gotha','Kamera Schloss Friedenstein','Gotha',-700.0,800.0,45.0),
+('cam_klinikum_eisenach','Kamera St. Georg Klinikum','Eisenach',300.0,-1400.0,30.0)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_name=VALUES(city_name),x=VALUES(x),y=VALUES(y),z=VALUES(z),active=1;
+INSERT INTO rp_police_checkpoints (checkpoint_key,label,city_name,x,y,z,sort_order) VALUES
+('cp_rathaus','Streife Rathaus','Eisenach',441.0,-981.0,30.7,1),
+('cp_bahnhof','Streife Bahnhof','Eisenach',-1042.0,-2745.0,21.0,2),
+('cp_opel','Streife Opel-Werk','Eisenach',1200.0,-1800.0,30.0,3),
+('cp_klinikum','Streife Klinikum','Eisenach',300.0,-1400.0,30.0,4),
+('cp_gotha_markt','Streife Hauptmarkt Gotha','Gotha',-600.0,600.0,35.0,5),
+('cp_gotha_bahnhof','Streife Bahnhof Gotha','Gotha',-900.0,300.0,30.0,6)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_name=VALUES(city_name),x=VALUES(x),y=VALUES(y),z=VALUES(z),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('police_control_distance','8','number','Polizei Kontrolle Maximaldistanz Meter'),
+('police_arrest_distance','5','number','Polizei Festnahme/Durchsuchung Maximaldistanz Meter'),
+('police_camera_radius','350','number','Polizei Kamera-Auswertung Radius Meter'),
+('police_checkpoint_radius','60','number','Polizei Streifen-Checkpoint Radius Meter'),
+('police_patrol_bonus_per_checkpoint','40','number','Polizei Streifen-Bonus Spielgeld je Checkpoint')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('handschellen','Handschellen','Dienstausruestung Polizei, Festnahme mit /festnahme.','polizei',300,120,40,'handschellen.svg',0,1),
+('bodycam','Bodycam','Dienstkamera Polizei, Aufzeichnung zur Akte.','polizei',200,350,100,'bodycam.svg',0,1),
+('asservatenbeutel','Asservatenbeutel','Beweisstuecke versiegeln mit /asservat.','polizei',50,25,5,'asservatenbeutel.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('fraktion_polizei','fraktion','Polizei','Leitstelle 110, MDT, Streife','P','polizei',1),
+('fraktion_leitstelle110','fraktion','Leitstelle 110','Einsaetze nach Prioritaet','L','leitstelle110',2),
+('fraktion_streife','fraktion','Streife','Checkpoints und Bonus','S','streife start',3),
+('fraktion_kamera','fraktion','Kameras','Stadt-Kameras auswerten','K','kamera liste',4),
+('fraktion_panik','fraktion','Panikknopf','Sofort Unterstuetzung','!','panik',5)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order);
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('fraktionen','polizei_plus','resources/[fraktionen]/polizei_plus',39)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('19_polizei_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

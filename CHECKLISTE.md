@@ -196,3 +196,8 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
 - [ ] `/mining` Menü dunkel/orange, Anlage kaufen/starten/stoppen, Wartburg-Coin nur Spielgeld, Verkauf mit Tageslimit
 - [ ] `/einreise` Bewerbung senden, als Admin `/einreise liste` und annehmen/ablehnen
 - [ ] `/notizblock neu Test`, `/notizblock`, `/notizblock loeschen ID`
+
+## v14 prüfen
+- [ ] Polizei im Dienst: `/polizei`, `/leitstelle110`, `/streife start`
+- [ ] `/kontrolle ID GRUND`, `/festnahme ID GRUND`, `/durchsuchen ID`, `/entfesseln ID`
+- [ ] `/akte NAME`, `/asservat liste`, `/kamera liste`, `/panik`

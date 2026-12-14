@@ -655,3 +655,13 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
 - **Einreise/Whitelist-Menü:** `/einreise` mit Regeln und Bewerbung in SQL, Team entscheidet mit `/einreise liste|annehmen|ablehnen ID` (Admin), Annahme trägt die Lizenz in die Whitelist ein.
 - **Handy-Notizblock:** `/notizblock`, `/notizblock neu TEXT`, `/notizblock loeschen ID`, Notizen nur für den eigenen Charakter in SQL, als Handy-App und Menüpunkt eingetragen.
 - Alles in der einen SQL `sql/eisenach_rp_komplett.sql`, eigene Ordner `resources/[jobs]/mining` und `resources/[core]/einreise`, in `config/custom.cfg` und SQL-Registry eingetragen.
+
+## v14: Polizei Plus
+
+Eigene Resource `resources/[fraktionen]/polizei_plus`, alles SQL, Menüs dunkel/orange:
+- `/polizei` Übersicht, `/leitstelle110` Prioritäten/Eskalation/nächste freie Einheit
+- `/kontrolle ID GRUND` mit Haftbefehl-/Bußgeld-/Lizenz-Abgleich, `/akte NAME` MDT-Akte
+- `/festnahme ID GRUND` mit Handschellen + Gerichts-Fall, `/durchsuchen ID`, `/entfesseln ID`
+- `/asservat` Beweiskette versiegeln/übergeben/Verlauf, `/kamera` Stadt-Kameras Eisenach/Gotha
+- `/verfolgung start|stop` mit Funk + Blip-Updates, `/streife` Checkpoints mit Bonus, `/panik` Panikknopf
+- 3 neue Items mit Bildern: Handschellen, Bodycam, Asservatenbeutel

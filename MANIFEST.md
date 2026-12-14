@@ -326,3 +326,9 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
   Strom, Verschleiß, Wartung, Übertaktung, Kurs und Tageslimit in SQL.
 - Einreise/Whitelist-Menü mit Bewerbung und Team-Entscheidung in SQL.
 - Handy-Notizblock mit eigenen Notizen in SQL.
+
+## v14: Polizei als Schwerpunkt
+
+Polizei wird vertieft statt ersetzt: Leitstelle 110 mit Prioritäten, MDT-Akten,
+Kontrolle, Festnahme, Beweiskette, Kameras, Verfolgung, Streife und Panikknopf
+laufen in eigener Resource `polizei_plus`, komplett SQL und serverseitig geprüft.
