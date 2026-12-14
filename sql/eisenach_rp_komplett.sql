@@ -4672,6 +4672,124 @@ ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=
 INSERT INTO rp_migrations (`version`) VALUES ('23_v18_start_hilfe')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
+
+-- ============================================================
+-- v19 Stadt-Dynamik (selbst Arbeit gesucht, ohne UE5, nur FiveM)
+-- Wetterwechsel/Vorhersage, Verkehrslage, dynamische Marktpreise,
+-- Preisalarm. Alles SQL, Menues dunkelblau-schwarz/orange.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_weather_types (
+    weather_key VARCHAR(32) NOT NULL, label VARCHAR(64) NOT NULL,
+    gta_weather VARCHAR(32) NOT NULL, temperature INT NOT NULL DEFAULT 15,
+    wind_kmh INT UNSIGNED NOT NULL DEFAULT 10, rain_chance INT UNSIGNED NOT NULL DEFAULT 0,
+    weight INT UNSIGNED NOT NULL DEFAULT 10, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (weather_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_traffic_levels (
+    traffic_key VARCHAR(32) NOT NULL, traffic_label VARCHAR(64) NOT NULL,
+    traffic_vehicle DECIMAL(4,2) NOT NULL DEFAULT 0.80,
+    traffic_ped DECIMAL(4,2) NOT NULL DEFAULT 0.80,
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (traffic_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_city_state (
+    id INT UNSIGNED NOT NULL, weather_key VARCHAR(32) NOT NULL,
+    traffic_label VARCHAR(64) NOT NULL DEFAULT 'normal',
+    traffic_vehicle DECIMAL(4,2) NOT NULL DEFAULT 0.80,
+    traffic_ped DECIMAL(4,2) NOT NULL DEFAULT 0.80,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_city_state_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, weather_key VARCHAR(32) NOT NULL,
+    traffic_label VARCHAR(64) NOT NULL, manual TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_city_log_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_weather_forecast (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT, slot_label VARCHAR(64) NOT NULL,
+    weather_key VARCHAR(32) NOT NULL, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_forecast_slot (slot_label)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_dynamic_prices (
+    item_key VARCHAR(64) NOT NULL, base_price DECIMAL(12,2) NOT NULL,
+    current_price DECIMAL(12,2) NOT NULL, trend_percent INT NOT NULL DEFAULT 0,
+    demand_label VARCHAR(32) NOT NULL DEFAULT 'normal',
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (item_key), KEY idx_dynamic_trend (active, trend_percent)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_price_alarms (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    item_key VARCHAR(64) NOT NULL, target_price DECIMAL(12,2) NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1, notified_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_price_alarm_player (citizenid, active),
+    KEY idx_price_alarm_item (item_key, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_weather_types (weather_key,label,gta_weather,temperature,wind_kmh,rain_chance,weight,sort_order) VALUES
+('sonnig','Sonnig','EXTRASUNNY',24,8,0,22,1),
+('klar','Klar','CLEAR',19,10,5,24,2),
+('bewoelkt','Bewoelkt','CLOUDS',15,14,15,20,3),
+('nebel','Nebel','FOGGY',9,6,20,8,4),
+('regen','Regen','RAIN',11,22,85,14,5),
+('gewitter','Gewitter','THUNDER',16,38,95,5,6),
+('schnee','Schnee','SNOWLIGHT',0,16,70,4,7),
+('smog','Trueb','SMOG',17,12,10,3,8)
+ON DUPLICATE KEY UPDATE label=VALUES(label),gta_weather=VALUES(gta_weather),temperature=VALUES(temperature),wind_kmh=VALUES(wind_kmh),rain_chance=VALUES(rain_chance),weight=VALUES(weight),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_traffic_levels (traffic_key,traffic_label,traffic_vehicle,traffic_ped,sort_order) VALUES
+('ruhig','ruhig',0.45,0.50,1),('normal','normal',0.80,0.80,2),
+('belebt','belebt',1.00,1.00,3),('stosszeit','Stosszeit',1.20,1.10,4)
+ON DUPLICATE KEY UPDATE traffic_label=VALUES(traffic_label),traffic_vehicle=VALUES(traffic_vehicle),traffic_ped=VALUES(traffic_ped),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_city_state (id,weather_key,traffic_label,traffic_vehicle,traffic_ped) VALUES
+(1,'klar','normal',0.80,0.80)
+ON DUPLICATE KEY UPDATE id=VALUES(id);
+INSERT INTO rp_weather_forecast (slot_label,weather_key,sort_order) VALUES
+('Jetzt','klar',1),('In 30 Minuten','bewoelkt',2),('In 1 Stunde','sonnig',3),
+('Heute Abend','regen',4),('Morgen frueh','nebel',5),('Morgen Mittag','klar',6)
+ON DUPLICATE KEY UPDATE sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_dynamic_prices (item_key,base_price,current_price,trend_percent,demand_label)
+SELECT item_key, price, price, 0, 'normal' FROM rp_items
+WHERE active = 1 AND price > 0 AND item_key IN
+('kaffee','wasser','broetchen','energydrink','schokoriegel','bratwurst','fisch','verband','werkzeug','zeitung')
+ON DUPLICATE KEY UPDATE base_price=VALUES(base_price),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('city_dynamics_enabled','1','number','Stadt-Dynamik Wetter/Preise aktiv 1/0'),
+('city_dynamics_interval_minutes','30','number','Minuten bis Wetterwechsel und Preisupdate'),
+('dynamic_price_max_change_percent','8','number','Max. Preisaenderung je Update in Prozent'),
+('dynamic_price_min_percent','60','number','Dynamischer Preis mindestens Prozent vom Basispreis'),
+('dynamic_price_max_percent','160','number','Dynamischer Preis hoechstens Prozent vom Basispreis'),
+('price_alarm_limit','10','number','Aktive Preisalarme je Spieler')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('wetterstation','Wetterstation','Wetter und Vorhersage mit /stadtwetter.','stadt',2500,250,60,'wetterstation.svg',0,1),
+('marktpreis_tafel','Marktpreis-Tafel','Dynamische Preise mit /marktpreise.','stadt',800,80,20,'marktpreis_tafel.svg',0,1),
+('preisalarm_glocke','Preisalarm-Glocke','Preisalarm setzen mit /preisalarm.','stadt',200,40,10,'preisalarm_glocke.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('stadtlage','Stadtlage','fa-solid fa-cloud-sun','/stadtlage',18),
+('marktpreise','Marktpreise','fa-solid fa-chart-line','/marktpreise',19)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v19_stadt_1','stadt','Stadtlage','Wetter, Verkehr, Preise','S','stadtlage',301),
+('v19_stadt_2','stadt','Wettervorhersage','Eisenach und Gotha','W','stadtwetter',302),
+('v19_stadt_3','stadt','Verkehrslage','Eisenach und Gotha','V','verkehrslage',303),
+('v19_stadt_4','stadt','Dynamische Marktpreise','Nachfrage und Trend','M','marktpreise',304),
+('v19_haupt_1','haupt','Stadtlage','Wetter, Verkehr, Preise','S','stadtlage',301),
+('v19_handy_1','handy','Marktpreise','Dynamische Preise','M','marktpreise',301),
+('v19_handy_2','handy','Preisalarme','Meine Alarme ansehen','P','preisalarm liste',302),
+('v19_admin_1','admin','Wetterwechsel','Neues Wetter wuerfeln','W','wetterwechsel',301),
+('v19_admin_2','admin','Stadt-Update','Wetter und Preise neu','S','stadtupdate',302)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','stadt_dynamik','resources/[core]/stadt_dynamik',52)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('24_v19_stadt_dynamik')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

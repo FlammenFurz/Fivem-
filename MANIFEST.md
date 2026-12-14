@@ -375,3 +375,9 @@ Heist-Baupläne, Events, Hotels, Anwälte, Führerscheinklassen, Saison,
 Turniere, Versteigerungen) und Registry-Einträge. Offen bleibt nur, was
 echten Live-Test/Blender-Export braucht (siehe TODO.md).
 
+## v19 Stadt-Dynamik
+
+Ohne UE5, nur FiveM: Wetterwechsel/Vorhersage, Verkehrslage, dynamische
+Marktpreise und Preisalarm als eigene Resource `stadt_dynamik`, alles SQL,
+Menüs dunkelblau-schwarz/orange. Daniel-Regel: Wenn etwas fertig ist,
+selbst Arbeit suchen und weiterbauen, danach nur Funktionen melden.

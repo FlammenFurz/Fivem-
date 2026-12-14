@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v18
+# Eisenach RP – SQL-Neuaufbau v19
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,31 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v19 Stadt-Dynamik: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Wetter war nur Admin-Befehl,
+Preise waren starr, Verkehr immer gleich. Neue eigene Resource
+`stadt_dynamik` (`resources/[core]/stadt_dynamik`), alles SQL in der einen
+Datei `sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz/orange:
+
+- **Stadtlage** `/stadtlage`: Wetter, Verkehr, Marktpreise und Preisalarme
+  in einem Menü, auch als Handy-App und F1-Menüpunkt.
+- **Wetterwechsel + Vorhersage** `/stadtwetter`: Wetterarten mit Gewicht,
+  Temperatur, Wind und Regenwahrscheinlichkeit aus SQL; Wechsel alle
+  30 Minuten (SQL-Setting), für alle Spieler gleich, Admin `/wetterwechsel`.
+- **Verkehrslage** `/verkehrslage`: ruhig/normal/belebt/Stoßzeit aus SQL,
+  Fahrzeug- und Fußgänger-Dichte wird clientseitig angewendet.
+- **Dynamische Marktpreise** `/marktpreise`: Preise bewegen sich je Update
+  begrenzt (60–160 Prozent vom Basispreis, SQL-Settings), mit Trend und
+  Nachfrage-Anzeige, nur Spielgeld.
+- **Preisalarm** `/preisalarm ITEM_KEY ZIELPREIS`, `/preisalarm liste`,
+  `/preisalarm loeschen ID`: serverseitig geprüft, Limit aus SQL,
+  Benachrichtigung einmalig bei erreichtem Zielpreis.
+- Admin `/stadtupdate` würfelt Wetter/Verkehr und Preise sofort neu.
+- 3 neue Items mit Bildern (Wetterstation, Marktpreis-Tafel,
+  Preisalarm-Glocke), Handy-Apps Stadtlage/Marktpreise, Registry 52.
 
 ## v18 Start & Hilfe: selbst Arbeit gesucht
 

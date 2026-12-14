@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Preisalarm-Glocke">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<path d="M128 42a62 62 0 0 1 62 62c0 42 14 58 28 72H38c14-14 28-30 28-72a62 62 0 0 1 62-62z" fill="#F97316"/><circle cx="128" cy="202" r="20" fill="#ffffff"/><path d="M62 70a86 86 0 0 0-18 42M194 70a86 86 0 0 1 18 42" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+</svg>

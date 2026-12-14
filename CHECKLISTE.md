@@ -271,3 +271,12 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/tagesbonus` einmal pro Tag, zweiter Versuch am selben Tag abgelehnt, Streak steigt am Folgetag
 - [ ] `/spielzeit` zählt Minuten, `/spielzeit abholen` nur bei erreichtem Meilenstein und nur einmal
 - [ ] Alle 51 fxmanifests `fx_version 'cerulean'`, Server startet ohne Manifest-Fehler
+
+## v19-Checks (Stadt-Dynamik)
+
+- [ ] `/stadtlage` zeigt Wetter, Verkehr, Marktpreise und Preisalarme im Menü
+- [ ] `/stadtwetter` zeigt Vorhersage, Wetter ist für alle Spieler gleich
+- [ ] `/verkehrslage` zeigt Stufe, Verkehrsdichte passt zur Stufe
+- [ ] `/marktpreise` zeigt Trend/Nachfrage, Preise bleiben 60–160 Prozent Basis
+- [ ] `/preisalarm kaffee 3` setzen, `/preisalarm liste` zeigt ihn, Löschen geht
+- [ ] Admin `/wetterwechsel` und `/stadtupdate` gehen, Spieler ohne Admin nicht

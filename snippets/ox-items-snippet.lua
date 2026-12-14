@@ -141,3 +141,8 @@
 ['stadtplan_eisenach'] = { label = 'Stadtplan Eisenach', weight = 50, stack = true, close = true, description = 'Plan von Eisenach und Gotha.', client = { image = 'stadtplan_eisenach.svg' } },
 ['willkommensheft'] = { label = 'Willkommensheft', weight = 100, stack = true, close = true, description = 'Erste Schritte in Eisenach RP.', client = { image = 'willkommensheft.svg' } },
 ['spielzeit_medaille'] = { label = 'Spielzeit-Medaille', weight = 100, stack = true, close = true, description = 'Meilenstein fuer Spielzeit.', client = { image = 'spielzeit_medaille.svg' } },
+
+-- v19 Stadt-Dynamik
+['wetterstation'] = { label = 'Wetterstation', weight = 2500, stack = false, close = true, description = 'Wetter und Vorhersage, /stadtwetter.', client = { image = 'wetterstation.svg' } },
+['marktpreis_tafel'] = { label = 'Marktpreis-Tafel', weight = 800, stack = false, close = true, description = 'Dynamische Preise, /marktpreise.', client = { image = 'marktpreis_tafel.svg' } },
+['preisalarm_glocke'] = { label = 'Preisalarm-Glocke', weight = 200, stack = true, close = true, description = 'Preisalarm setzen, /preisalarm.', client = { image = 'preisalarm_glocke.svg' } },
