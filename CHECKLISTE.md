@@ -109,3 +109,14 @@
 - [ ] `/paypal eroeffnen` + aufladen; `/klarna eroeffnen` Rahmen nach Score; Ablehnung unter Mindest-Score.
 - [ ] `/kredit` Warnung mit Gesamtkosten, Auszahlung, Rate in `/schulden`, `/schulden zahlen ID` verbessert Score.
 - [ ] Mahnung Stufe 1-3, Inkasso, Pfändung bis 1.500 € Grenze; Handyvertrag unter Score 550 abgelehnt (nur Prepaid).
+
+
+## v7-Checks (Aktivitäten, Crime, NPC-Zeugen)
+- [ ] SQL 10 importiert (124 Tabellen, 104 Items mit Bildern, 37 Aktivitäten in `rp_activities`).
+- [ ] `/aktivitaeten` zeigt Crime + Neutral mit Wegpunkten; am Ort [E] öffnet das Menü.
+- [ ] Bankraub Eisenach: ohne 2 Polizei im Dienst abgelehnt; mit Team/Tresor-Minispiel Beute markiertes Geld, Alarm 110, Fahndung, `/geldwaesche` zahlt nach Gebühr.
+- [ ] Bankraub/Juwelenraub Gotha: Meldung an Polizeiinspektion Gotha; Juwelen-Beute beim `/hehler` mit Abschlag verkaufen.
+- [ ] Tankstelle/Shop, Geldtransporter, Autodiebstahl, Einbruch, Drogenlabor/-verkauf, Schwarzmarkt, Rennen, Schmuggel, Bestechung, Gefängnisausbruch starten nur mit Mindest-Polizei/Item/Cooldown.
+- [ ] NPC-Zeuge: Schüsse/Schlägerei/Unfall lösen verzögert 110/112 aus; Dispatch zeigt Quelle „NPC-Zeuge“, `/zeugen` listet Meldungen, Maske macht Beschreibung grober, nachts weniger Zeugen, kein Spam am selben Ort.
+- [ ] Polizei: `/spuren` + `/spuren sammeln` erzeugt Beweis/MDT; `/festnehmen ID GRUND` gibt Haft/Kaution/Gericht/Bußgeld oder Schulden + Schufa-Minus.
+- [ ] Neutral: Angeln/Jagen/Bergbau/Holz/Farming/Schatz/Foto/Zeitung/Musik/Fitness/Schwimmen/Fahrrad/Flohmarkt/Auktion/Lotterie/Casino/Dating/Haustier/Garten geben Item/Geld/XP nur einmal pro Session.

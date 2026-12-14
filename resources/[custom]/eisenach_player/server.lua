@@ -585,7 +585,7 @@ end, false)
 -- ===== Ingame-Bezahlen, EC-Karte, PayPal/Klarna, Schulden + Schufa (v6, Daniel) =====
 -- Alles Ingame/SQL, keine echten Konten/Gelder. Methoden/Konten/Karten/Schulden in SQL.
 local function settingNum(key, fallback)
-    local row = MySQL.single.await('SELECT setting_value FROM rp_settings WHERE setting_key = ?', { key })
+    local row = MySQL.single.await('SELECT `value` AS setting_value FROM rp_settings WHERE setting_key = ?', { key })
     return tonumber(row and row.setting_value) or fallback
 end
 local function pinHash(citizenid, pin)

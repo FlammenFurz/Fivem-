@@ -76,35 +76,36 @@ CREATE TABLE IF NOT EXISTS rp_debt_installments (
   INDEX idx_install_debt (debt_id), INDEX idx_install_citizen (citizenid, status)
 ) ENGINE=InnoDB;
 
-INSERT INTO rp_settings (setting_key, setting_value, description) VALUES
- ('ec_card_fee','10','Gebuehr EC-Karte beantragen/Ersatz in Euro'),
- ('ec_contactless_limit','50','Kontaktlos-Limit EC-Karte ohne PIN'),
- ('ec_daily_limit','1000','Tageslimit EC-Karte'),
- ('schufa_start_score','750','Start-Schufa-Score neuer Charaktere (0-1000)'),
- ('schufa_min_klarna','600','Mindest-Score fuer Klarna'),
- ('schufa_min_kredit','650','Mindest-Score fuer Sparkassen-Kredit'),
- ('schufa_min_handyvertrag','550','Mindest-Score fuer Handyvertrag (darunter nur Prepaid)'),
- ('schufa_min_hausfinanzierung','700','Mindest-Score fuer Hausfinanzierung'),
- ('kredit_max_betrag','50000','Maximaler Sparkassen-Kredit'),
- ('kredit_basis_zins','6.9','Basiszins Kredit Prozent, je nach Schufa angepasst'),
- ('klarna_raten_zins','11.9','Zins Klarna Ratenkauf Prozent'),
- ('mahngebuehr_1','5','Mahngebuehr Stufe 1'),
- ('mahngebuehr_2','15','Mahngebuehr Stufe 2'),
- ('mahngebuehr_3','35','Mahngebuehr Stufe 3 / Inkasso'),
- ('pfaendungsgrenze','1500','Pfändungsgrenze: so viel bleibt auf dem Konto'),
- ('schulden_abbuchung_tage','30','Abstand der Schulden-Raten in Tagen')
-ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), description=VALUES(description);
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+ ('ec_card_fee','10','number','Gebuehr EC-Karte beantragen/Ersatz in Euro'),
+ ('ec_contactless_limit','50','number','Kontaktlos-Limit EC-Karte ohne PIN'),
+ ('ec_daily_limit','1000','number','Tageslimit EC-Karte'),
+ ('schufa_start_score','750','number','Start-Schufa-Score neuer Charaktere (0-1000)'),
+ ('schufa_min_klarna','600','number','Mindest-Score fuer Klarna'),
+ ('schufa_min_kredit','650','number','Mindest-Score fuer Sparkassen-Kredit'),
+ ('schufa_min_handyvertrag','550','number','Mindest-Score fuer Handyvertrag (darunter nur Prepaid)'),
+ ('schufa_min_hausfinanzierung','700','number','Mindest-Score fuer Hausfinanzierung'),
+ ('kredit_max_betrag','50000','number','Maximaler Sparkassen-Kredit'),
+ ('kredit_basis_zins','6.9','number','Basiszins Kredit Prozent, je nach Schufa angepasst'),
+ ('klarna_raten_zins','11.9','number','Zins Klarna Ratenkauf Prozent'),
+ ('mahngebuehr_1','5','number','Mahngebuehr Stufe 1'),
+ ('mahngebuehr_2','15','number','Mahngebuehr Stufe 2'),
+ ('mahngebuehr_3','35','number','Mahngebuehr Stufe 3 / Inkasso'),
+ ('pfaendungsgrenze','1500','number','Pfändungsgrenze: so viel bleibt auf dem Konto'),
+ ('schulden_abbuchung_tage','30','number','Abstand der Schulden-Raten in Tagen')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),description=VALUES(description);
 
 INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
- ('ec_karte','EC-Karte','Sparkassen-EC-Karte / Girocard. PIN niemals weitergeben!','dokumente',0.01,10,0,'images/ec_karte.svg',0,1),
- ('kreditkarte_visa','Kreditkarte Visa','Ingame-Kreditkarte Visa mit Monatsabrechnung.','dokumente',0.01,0,0,'images/kreditkarte_visa.svg',0,1),
- ('kreditkarte_mastercard','Kreditkarte Mastercard','Ingame-Kreditkarte Mastercard mit Monatsabrechnung.','dokumente',0.01,0,0,'images/kreditkarte_mastercard.svg',0,1),
- ('gutschein','Gutschein','Gutschein zum Einloesen in Shops.','sonstiges',0.01,25,0,'images/gutschein.svg',1,1)
+ ('ec_karte','EC-Karte','Sparkassen-EC-Karte / Girocard. PIN niemals weitergeben!','Dokumente',10,10,0,'images/ec_karte.svg',0,1),
+ ('kreditkarte_visa','Kreditkarte Visa','Ingame-Kreditkarte Visa mit Monatsabrechnung.','Dokumente',10,0,0,'images/kreditkarte_visa.svg',0,1),
+ ('kreditkarte_mastercard','Kreditkarte Mastercard','Ingame-Kreditkarte Mastercard mit Monatsabrechnung.','Dokumente',10,0,0,'images/kreditkarte_mastercard.svg',0,1),
+ ('gutschein','Gutschein','Gutschein zum Einloesen in Shops.','Sonstiges',10,25,0,'images/gutschein.svg',1,1)
 ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),image=VALUES(image),active=1;
 
-INSERT INTO rp_texts (text_key, title, body, sort_order) VALUES
- ('hilfe_bezahlen','Bezahlen: EC, PayPal, Klarna & Co.','Alles Ingame, kein echtes Geld. EC-Karte bei der Sparkasse: /eckarte beantragen PIN (4 Ziffern), /eckarte sperren|entsperren|ersatz. Ingame-Konten: /paypal eroeffnen NAME, /paypal aufladen BETRAG, /klarna eroeffnen. Im Shop Bezahlmethode waehlen: Bargeld, EC (ueber 50 Euro mit PIN), Visa/Mastercard, PayPal, Klarna Rechnung/Raten, SEPA, Handy-NFC, Gutschein. Kontoauszug: /kontoauszug.',18),
- ('hilfe_schulden','Schulden & Schufa','Dein Schufa-Score (0-1000) steht in /charakter und /bankmenu, Verlauf mit /schufa. Kredit bei der Sparkasse: /kredit BETRAG MONATE (Warnung mit Gesamtkosten). Schulden/Raten: /schulden, Rate zahlen: /schulden zahlen ID. Schlechter Score = kein Klarna/Kredit/Handyvertrag/Hausfinanzierung oder hoehere Zinsen. Mahnungen Stufe 1-3, dann Inkasso und Pfaendung bis zur Pfaendungsgrenze. Pünktliche Raten verbessern den Score langsam.',19)
-ON DUPLICATE KEY UPDATE title=VALUES(title), body=VALUES(body), sort_order=VALUES(sort_order);
+INSERT INTO rp_texts (text_key, title, body) VALUES
+ ('hilfe_bezahlen','Bezahlen: EC, PayPal, Klarna & Co.','Alles Ingame, kein echtes Geld. EC-Karte bei der Sparkasse: /eckarte beantragen PIN (4 Ziffern), /eckarte sperren|entsperren|ersatz. Ingame-Konten: /paypal eroeffnen NAME, /paypal aufladen BETRAG, /klarna eroeffnen. Im Shop Bezahlmethode waehlen: Bargeld, EC (ueber 50 Euro mit PIN), Visa/Mastercard, PayPal, Klarna Rechnung/Raten, SEPA, Handy-NFC, Gutschein. Kontoauszug: /kontoauszug.'),
+ ('hilfe_schulden','Schulden & Schufa','Dein Schufa-Score (0-1000) steht in /charakter und /bankmenu, Verlauf mit /schufa. Kredit bei der Sparkasse: /kredit BETRAG MONATE (Warnung mit Gesamtkosten). Schulden/Raten: /schulden, Rate zahlen: /schulden zahlen ID. Schlechter Score = kein Klarna/Kredit/Handyvertrag/Hausfinanzierung oder hoehere Zinsen. Mahnungen Stufe 1-3, dann Inkasso und Pfaendung bis zur Pfaendungsgrenze. Pünktliche Raten verbessern den Score langsam.')
+ON DUPLICATE KEY UPDATE title=VALUES(title), body=VALUES(body);
 
-INSERT IGNORE INTO rp_migrations (migration_key) VALUES ('09_bezahlen_schulden_schufa');
+INSERT INTO rp_migrations (`version`) VALUES ('09_bezahlen_schulden_schufa')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);

@@ -185,3 +185,24 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
 - **Tipps für Spieler**: Erst EC-Karte holen, PayPal nur mit Guthaben nutzen,
   Klarna/Kredit nur aufnehmen, wenn die Rate sicher vom Gehalt tragbar ist,
   Schuldenstand regelmäßig mit `/schulden` und Score mit `/schufa` prüfen.
+
+
+## v7: Aktivitäten, Crime und NPC-Zeugen
+
+- **Viele Funktionen, neutral wie böse:** Bankraub, Juwelenraub,
+  Überfälle, Geldtransporter, Autodiebstahl, Einbruch, Drogen, Schwarzmarkt,
+  Rennen, Schmuggel, Bestechung, Gefängnisausbruch – und Angeln, Jagen,
+  Bergbau, Holzfällen, Farming, Schatzsuche, Fotografie, Zeitung, Musik,
+  Fitness, Schwimmen, Fahrrad, Flohmarkt, Auktionen, Lotterie, Casino
+  light, Dating-App, Haustiere, Gartenbau. Alles per Datenbank
+  (`rp_activities`, Orte, Items mit Bildern, Cooldowns, Mindest-Polizei,
+  Beute, Strafen in SQL), 100% Selfmade.
+- **NPC-Zeugen rufen die Polizei an:** Bei Straftaten in ihrer Nähe melden
+  NPC-Zeugen verzögert an die Leitstelle 110 (Ort, Tat, Beschreibung,
+  Täteranzahl, Waffen, Fahrzeug/Kennzeichen wenn sichtbar); bei
+  Verletzten/Unfällen auch Rettung 112. Maskierung und Nacht verringern
+  Zeugen/Beschreibung, Gotha meldet an die Polizeiinspektion Gotha,
+  Fehlalarme sind selten, Quelle „NPC-Zeuge“ im Dispatch/MDT, Logs in SQL.
+- **Balance:** Große Raube nur mit Mindest-Polizei online, Cooldowns,
+  serverseitige Prüfung, keine Duplikation, Fahndung/Spuren/Haft/Kaution/
+  Gericht/Schulden/Schufa als Folgen.

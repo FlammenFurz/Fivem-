@@ -127,7 +127,10 @@ RegisterCommand('leitstelle', function(src, args)
         for _, r in ipairs(rows) do notify(src, 'Leitstelle ' .. r.agency .. ': ' .. r.citizenid) end
         local calls = MySQL.query.await("SELECT * FROM rp_dispatch_calls WHERE status = 'offen' ORDER BY priority, id LIMIT 10") or {}
         notify(src, 'Offene Einsaetze: ' .. #calls .. '. /einsatz annehmen ID, /einsatz status frei|einsatz|pause')
-        for _, c in ipairs(calls) do notify(src, '#' .. c.id .. ' [' .. (c.city_name or 'Eisenach') .. '/' .. c.agency .. '] P' .. c.priority .. ' ' .. c.description) end
+        for _, c in ipairs(calls) do
+            local quelle = c.source == 'npc_zeuge' and 'NPC-Zeuge' or (c.source == 'fehlalarm' and 'Fehlalarm?' or (c.source == 'alarm' and 'Alarm' or 'Spieler'))
+            notify(src, ('#%d [%s] %s %s: %s'):format(c.id, quelle, c.agency, c.city_name or 'Eisenach', c.description))
+        end
     end
 end, false)
 local function scheduleRingTimeout(callId, callerCitizenid)
@@ -292,7 +295,8 @@ RegisterCommand('einsatz', function(src, args)
         MySQL.insert.await('INSERT INTO rp_dispatch_units (citizenid, agency, status, call_id) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status), call_id = VALUES(call_id)',
             { citizenid, agency, 'einsatz', id })
         TriggerClientEvent('eisenach_behoerden:waypoint', src, call.x, call.y)
-        notify(src, 'Einsatz #' .. id .. ' angenommen (' .. (call.city_name or 'Eisenach')
+        local quelle = call.source == 'npc_zeuge' and 'NPC-Zeuge' or (call.source == 'fehlalarm' and 'Fehlalarm?' or (call.source == 'alarm' and 'Alarm' or 'Spieler'))
+        notify(src, 'Einsatz #' .. id .. ' [' .. quelle .. '] angenommen (' .. (call.city_name or 'Eisenach')
             .. (call.station_label and call.station_label ~= '' and (', ' .. call.station_label) or '') .. ').', 'success')
     elseif args[1] == 'status' and args[2] then
         MySQL.insert.await('INSERT INTO rp_dispatch_units (citizenid, agency, status) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status)',

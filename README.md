@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v6
+# Eisenach RP – SQL-Neuaufbau v7
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -79,7 +79,7 @@ Fahrzeug-Fahndungsflags).
 
 | Stufe | Inhalt | Resource / Datei |
 |---|---|---|
-| 1 Grund | Projektstruktur, SQL-Schema (102 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `sql/06_gotha.sql`, `sql/07_fraktionen_jobcenter.sql`, `config/custom.cfg`, `MANIFEST.md` |
+| 1 Grund | Projektstruktur, SQL-Schema (124 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `sql/06_gotha.sql`, `sql/07_fraktionen_jobcenter.sql`, `config/custom.cfg`, `MANIFEST.md` |
 | 10 Gotha (v5) | Zweite Stadt Gotha: 24 Orte/Dienstpunkte, 24 kaufbare Häuser, Bus/Taxi/Thüringerwaldbahn, Leitstelle je Stadt, `/stadt` `/gotha` `/verbindung` | `eisenach_core`, `eisenach_behoerden`, `eisenach_housing`, `eisenach_jobs`, `eisenach_vehicles`, `eisenach_db` |
 | 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `eisenach_core`, `eisenach_loadscreen` |
 | 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `eisenach_player` |
@@ -105,6 +105,7 @@ Fahrzeug-Fahndungsflags).
    - `sql/07_fraktionen_jobcenter.sql` (v6: `join_type` an `rp_jobs`, Bewerbungen/Einladungen/Verlauf, Hilfe-Texte)
    - `sql/08_design_tasten.sql` (v6: Tasten, Handy-Modelle, SIM-Anbieter/Tarife, Handyladen)
    - `sql/09_bezahlen_schulden_schufa.sql` (v6: Bezahlmethoden, EC-Karte, PayPal/Klarna-Konten, Schulden, Schufa; bei Update: 07 + 08 + 09)
+   - `sql/10_aktivitaeten_crime_zeugen.sql` (v7: Aktivitäten/Crime/NPC-Zeugen; bei Update von v6 nur diese Datei)
    Import z. B. mit HeidiSQL/phpMyAdmin oder:
    `mysql -u BENUTZER -p eisenach_rp < sql/01_grund.sql`
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
@@ -193,7 +194,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 
 ## Test-Checkliste je Stufe
 
-- [ ] Stufe 1: SQL-Import ohne Fehler, 102 Tabellen, Seed sichtbar (88 Häuser inkl. 24 Gotha, Möbel, Großhandel, 64 Items, 7 Opel-Stationen, 2 Städte, 10 Handy-Modelle, 10 SIM-Anbieter).
+- [ ] Stufe 1: SQL-Import ohne Fehler, 124 Tabellen, Seed sichtbar (88 Häuser inkl. 24 Gotha, Möbel, Großhandel, 104 Items, 37 Aktivitäten, 7 Opel-Stationen, 2 Städte, 10 Handy-Modelle, 10 SIM-Anbieter).
 - [ ] Stufe 2: Login legt Spieler/Charakter/Konto/Bedürfnisse in SQL an, HUD zeigt Geld/Hunger.
 - [ ] Stufe 3: Shop-Kauf, Einzahlung, SMS, Führerschein – Einträge in SQL prüfen.
 - [ ] Stufe 4: Job annehmen, Dienst am Arbeitsort, Aufgabe, Gehalt nach 15 Min.
@@ -424,3 +425,59 @@ ausgewählt; EC/NFC über 50 € verlangt die PIN.
 - **Tipps**: EC-Karte früh holen; Klarna/Kredit nur mit sicherer Rate;
   Score und Schulden regelmäßig prüfen; Prepaid statt Vertrag bei
   schlechtem Score, bis er sich erholt.
+
+
+## Aktivitäten, Crime & NPC-Zeugen (v7, alles SQL)
+
+Neue Resource `eisenach_aktivitaeten`, Katalog in `rp_activities`
+(37 Aktivitäten: 18 Crime, 19 neutral), Orte in `rp_locations`, 40 neue
+Items mit eigenen SVG-Bildern in `rp_items` (gesamt 104 Items), Balance
+(Cooldowns, Mindest-Polizei, Beute, Strafen, Zeugen-Chancen) in SQL.
+Start am Ort mit **[E]**, Übersicht/Wegpunkte mit `/aktivitaeten`
+(`crime`/`neutral`), direkt mit `/aktivitaet KEY`. Team: Leiter erstellt,
+andere `/aktivitaet beitreten ID`, Leiter `/aktivitaet los`,
+`/aktivitaet status|abbrechen`. Serverseitig geprüft: Ort, Teamgröße,
+Mindest-Polizei im Dienst, globale/Spieler-Cooldowns, benötigte Items,
+einmalige Belohnung pro Teilnehmer, Logs in `rp_activity_log`/`rp_logs`.
+
+**Crime:** Bankraub Sparkasse Eisenach und Gotha (Team, Geiseln optional
+`/geisel nehmen ID|frei`, Tresor-Hack-Minispiel, markiertes Geld,
+Alarm an Leitstelle 110, Flucht, Fahndung, Geldwäsche `/geldwaesche`),
+Juwelenraub Eisenach/Gotha (Vitrinen-Minispiel, Schmuck/Diamanten/Uhren,
+Hehler `/hehler ITEM ANZAHL` mit Abschlag), Tankstellen-/Shop-Überfall,
+Geldtransporter, Autodiebstahl, Hauseinbruch, Drogenlabor/-verkauf als
+Items, Schwarzmarkt (`/schwarzmarkt liste|kaufen ITEM`), illegale Rennen
+(Eisenach → Wartburg), Schmuggel Eisenach–Gotha, Bestechung
+(`/bestechen ID BETRAG`, Ziel `/bestechung annehmen|ablehnen`) und
+Gefängnisausbruch als Event. Crime-System: Fahndungslevel (`/fahndung`),
+Spuren/Beweise für Polizei (`/spuren`, `/spuren sammeln` → Beweis + MDT),
+Festnahme (`/festnehmen ID GRUND`) mit Haft, Kaution, Gerichtstermin,
+Bußgeld/Schulden und Schufa-Auswirkung, Verhandlung `/verhandeln ID TEXT`.
+
+**NPC-Zeugen:** NPCs in der Nähe von Bankraub, Juwelenraub, Überfall,
+Einbruch, Autodiebstahl, Schüssen, Schlägerei und Unfall mit Fahrerflucht
+rufen nach kurzer Verzögerung die Polizei an (Leitstelle 110) – mit Ort,
+Tat, Täterbeschreibung (Kleidung/Fahrzeug/Kennzeichen wenn sichtbar),
+Anzahl Täter und Waffen ja/nein. Zeugen-Chance/Verzögerung stehen in
+`rp_settings` (`witness_*`), Maskierung verringert die Beschreibung,
+nachts gibt es weniger Zeugen, in Gotha geht die Meldung an die
+Polizeiinspektion Gotha. Bei Verletzten/Unfällen rufen NPCs auch Rettung
+112. Fehlalarme sind selten möglich. Polizei sieht die Quelle
+„NPC-Zeuge“ im Dispatch (`/leitstelle`, `/einsatz annehmen ID`) und die
+letzten Meldungen mit `/zeugen`; alles steht in `rp_witness_reports`,
+Spam verhindert ein Cooldown pro Tat/Ort.
+
+**Neutral/Alltag:** Angeln, Jagen, Bergbau, Holzfällen, Farming,
+Schatzsuche, Fotografie, Zeitungsaustragen, Straßenmusik, Fitnessstudio,
+Schwimmen, Fahrradverleih (`/fahrradverleih mieten|zurueck`), Flohmarkt
+(`/flohmarkt ITEM PREIS`), Auktionen (`/auktion liste|einstellen|bieten`),
+Lotterie (`/lotterie kaufen`), Casino light
+(`/casino BETRAG rot|schwarz|ZAHL`), Dating-App (`/dating profil|liste|like`),
+Haustiere pflegen und Gartenbau (`/garten pflanzen|ernten|status`).
+
+**Update auf v7:** Server stoppen, Datenbank sichern,
+`sql/10_aktivitaeten_crime_zeugen.sql` importieren (124 Tabellen gesamt),
+`resources/[custom]/`, `config/custom.cfg`, README, Checkliste und
+`MANIFEST.md` ersetzen, Item-Snippet aktualisieren, Server starten und
+`/aktivitaeten`, Bankraub mit Mindest-Polizei, NPC-Zeugen-Meldung im
+Dispatch und eine neutrale Aktivität (z. B. Angeln) prüfen.
