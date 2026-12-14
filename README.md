@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v21
+# Eisenach RP – SQL-Neuaufbau v22
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,31 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v22 Bildung Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Es gab Jobs und
+Fahrschule, aber keine Bildung mit Kursen, Lektionen, Prüfung und
+Zertifikaten. Neue eigene Resource `bildung_plus`
+(`resources/[core]/bildung_plus`), alles SQL in der einen Datei
+`sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz/orange:
+
+- **Bildung** `/bildung`: Volkshochschule Eisenach und Gotha,
+  Übersicht mit Kursen, Fortschritt, Lektion, Prüfung, Zertifikaten.
+- **Kurse** `/kurse`, `/kurseinschreiben [KURS]`: Erste Hilfe,
+  Staplerschein, EDV, Englisch A2, Buchhaltung, Handwerk,
+  Gastronomie und Sicherheit/Recht mit Gebühr nur Spielgeld,
+  maximal 3 aktive Kurse aus SQL.
+- **Lektion** `/lektion [KURS]`, `/meinekurse`: Lektionen nur am
+  Kursort, Lernpause und Fortschritt aus SQL.
+- **Prüfung** `/kurspruefung [KURS]`: nach allen Lektionen,
+  Bestehensquote, Note, Förderung nur Spielgeld und Zertifikat
+  mit Nummer aus SQL; Wiederholung nach Pause möglich.
+- **Zertifikate** `/zertifikate`, `/zertifikatzeigen ID` in der
+  Nähe, **Abbruch** `/kursabbruch KURS`.
+- 4 neue Items mit Bildern, Handy-Apps Bildung/Zertifikate,
+  F1-Menüpunkte, Registry 56.
 
 ## v21 Bürgeramt Plus: selbst Arbeit gesucht
 

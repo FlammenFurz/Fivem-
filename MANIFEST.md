@@ -391,3 +391,8 @@ Freunde/Blockieren/Ruf/Status/Geschenke (nur Spielgeld) und starke
 Unwetter/Katastrophen mit Warnstufen, Sirenen/Handy-Warnung, Einsätzen,
 Sperren, Schäden und Evakuierung als eigene Resources, alles SQL,
 Menüs dunkelblau-schwarz/orange, 100% Selfmade, ohne UE5 nur FiveM.
+
+## v22 Bildung Plus
+Selbst gesuchte Lücke geschlossen: Kurse, Lektionen, Prüfung und
+Zertifikate an der Volkshochschule Eisenach/Gotha, alles SQL,
+Menüs dunkelblau-schwarz/orange, Gebühren und Förderung nur Spielgeld.

@@ -5071,6 +5071,97 @@ INSERT INTO rp_migrations (`version`) VALUES ('26_v21_buergeramt_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+
+-- ============================================================
+-- v22 Bildung Plus (selbst Arbeit gesucht)
+-- Kurse, Lektionen, Pruefung, Zertifikate, Bildungsausweis.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_education_places (
+    place_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(32) NOT NULL DEFAULT 'eisenach',
+    x FLOAT NOT NULL DEFAULT 0, y FLOAT NOT NULL DEFAULT 0, z FLOAT NOT NULL DEFAULT 0,
+    radius FLOAT NOT NULL DEFAULT 25, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (place_key), KEY idx_education_place_city (city_key, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_education_courses (
+    course_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    description VARCHAR(255) NOT NULL DEFAULT '',
+    category VARCHAR(48) NOT NULL DEFAULT 'allgemein',
+    fee INT NOT NULL DEFAULT 0, lessons INT NOT NULL DEFAULT 5,
+    exam_pass_percent INT NOT NULL DEFAULT 70, reward INT NOT NULL DEFAULT 0,
+    place_label VARCHAR(120) NOT NULL DEFAULT 'Volkshochschule Eisenach / Gotha',
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (course_key), KEY idx_education_course_category (category, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_education_enrollments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    course_key VARCHAR(48) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'eingeschrieben',
+    lessons_done INT NOT NULL DEFAULT 0, exam_attempts INT NOT NULL DEFAULT 0,
+    fee_paid INT NOT NULL DEFAULT 0,
+    last_lesson_at TIMESTAMP NULL, last_exam_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_education_enroll_player (citizenid, status),
+    KEY idx_education_enroll_course (course_key, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_education_certificates (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    course_key VARCHAR(48) NOT NULL, certificate_number VARCHAR(48) NOT NULL,
+    grade TINYINT UNSIGNED NOT NULL DEFAULT 3, exam_attempts INT NOT NULL DEFAULT 1,
+    issued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_education_certificate_number (certificate_number),
+    UNIQUE KEY uq_education_certificate_player_course (citizenid, course_key),
+    KEY idx_education_certificate_player (citizenid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_education_places (place_key,label,city_key,x,y,z,radius,sort_order) VALUES
+('vhs_eisenach','Volkshochschule Eisenach','eisenach',-545,-204,38.2,25,1),
+('vhs_gotha','Volkshochschule Gotha','gotha',1935,3775,32.5,25,2)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_education_courses (course_key,label,description,category,fee,lessons,exam_pass_percent,reward,place_label,sort_order) VALUES
+('erste_hilfe','Erste Hilfe','Notfall, Verband, Wiederbelebung fuer Rettung und Alltag.','gesundheit',80,4,80,50,'Volkshochschule Eisenach / Gotha',1),
+('stapler','Staplerschein','Sicher fahren und laden fuer Opel, Lager und Lieferung.','arbeit',250,5,70,100,'Volkshochschule Eisenach / Gotha',2),
+('edv','EDV und Computer','Buero, Handy, Bank und sicheres Internet.','allgemein',120,5,75,60,'Volkshochschule Eisenach / Gotha',3),
+('englisch','Englisch A2','Sprache fuer Tourismus, Presse und Handel.','sprache',180,6,70,80,'Volkshochschule Eisenach / Gotha',4),
+('buchhaltung','Buchhaltung','Rechnungen, Steuer und Firma verstehen.','wirtschaft',300,6,65,150,'Volkshochschule Eisenach / Gotha',5),
+('handwerk','Handwerk Grundlagen','Werkzeug, Sicherheit und Reparatur fuer Werkstatt und Haus.','arbeit',200,5,70,100,'Volkshochschule Eisenach / Gotha',6),
+('gastronomie','Gastronomie Service','Service, Hygiene und Kasse fuer Shop und Events.','arbeit',150,4,75,70,'Volkshochschule Eisenach / Gotha',7),
+('sicherheit','Sicherheit und Recht','Rechte, Pflichten und Deeskalation fuer Polizei und Gericht.','recht',220,6,65,120,'Volkshochschule Eisenach / Gotha',8)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),fee=VALUES(fee),lessons=VALUES(lessons),exam_pass_percent=VALUES(exam_pass_percent),reward=VALUES(reward),place_label=VALUES(place_label),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('education_place_distance','25','number','Naehe zum Kursort in Metern'),
+('education_show_distance','10','number','Naehe zum Zertifikat zeigen in Metern'),
+('education_max_active_courses','3','number','Maximale aktive Kurse je Spieler'),
+('education_lesson_cooldown_minutes','5','number','Lernpause zwischen Lektionen in Minuten'),
+('education_exam_cooldown_minutes','15','number','Pause zwischen Pruefungen in Minuten')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('kursheft','Kursheft','Deine Kurse und Lektionen, /meinekurse.','bildung',200,15,3,'kursheft.svg',1,1),
+('zertifikat_bildung','Bildungszertifikat','Bestandener Kurs, /zertifikate.','bildung',50,0,0,'zertifikat_bildung.svg',1,1),
+('bildungsausweis','Bildungsausweis','Ausweis der Volkshochschule Eisenach.','bildung',40,0,0,'bildungsausweis.svg',0,1),
+('lerntab','Lerntablet','Lernen fuer Kurse, /bildung.','bildung',600,220,50,'lerntab.svg',0,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('bildung','Bildung','fa-solid fa-graduation-cap','/bildung',24),
+('zertifikate','Zertifikate','fa-solid fa-certificate','/zertifikate',25)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v22_haupt_1','haupt','Bildung','Kurse und Zertifikate','B','bildung',601),
+('v22_stadt_1','stadt','Bildung / Kurse','Volkshochschule Eisenach und Gotha','B','bildung',601),
+('v22_stadt_2','stadt','Kurse ansehen','Einschreiben nur Spielgeld','K','kurse',602),
+('v22_jobs_1','jobs','Bildung fuer Jobs','Stapler, Handwerk, Buchhaltung','B','kurse',601),
+('v22_charakter_1','charakter','Meine Kurse','Fortschritt und Lektion','K','meinekurse',601),
+('v22_charakter_2','charakter','Meine Zertifikate','Bestandene Kurse','Z','zertifikate',602),
+('v22_handy_1','handy','Bildung','Kurse und Zertifikate','B','bildung',601),
+('v22_handy_2','handy','Zertifikate','Meine Abschluesse','Z','zertifikate',602)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','bildung_plus','resources/[core]/bildung_plus',56)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('27_v22_bildung_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

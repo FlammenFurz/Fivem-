@@ -301,3 +301,10 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/dokumentverlust personalausweis`: gesperrt, Polizei-Leitstelle informiert, Neuantrag möglich
 - [ ] `/buergertermin reisepass`, `/buergertermin`, `/buergertermin absagen`
 - [ ] `/notfallkontakt Max Muster 0151000000` speichern und wieder ansehen
+
+## v22-Checks (Bildung Plus)
+- [ ] `/bildung` Menü, `/kurse` Liste mit 8 Kursen
+- [ ] `/kurseinschreiben erste_hilfe` Gebühr nur Spielgeld, max. 3 aktive Kurse
+- [ ] `/lektion` nur an Volkshochschule Eisenach/Gotha, Lernpause aus SQL
+- [ ] `/kurspruefung` erst nach allen Lektionen, Zertifikat + Note bei Bestehen
+- [ ] `/zertifikate` und `/zertifikatzeigen ID` in der Nähe
