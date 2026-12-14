@@ -188,4 +188,15 @@
             ['3'] = { name = 'Stadtwerke-Leiter', payment = 0, isboss = true },
         },
     },
+    ['bauhof'] = {
+        label = 'Bauhof Eisenach',
+        defaultDuty = false,
+        offDutyPay = false,
+        grades = {
+            ['0'] = { name = 'Bauhof-Helfer', payment = 0 },
+            ['1'] = { name = 'Strassenwaerter', payment = 0 },
+            ['2'] = { name = 'Vorarbeiter Bauhof', payment = 0 },
+            ['3'] = { name = 'Bauhof-Leiter', payment = 0, isboss = true },
+        },
+    },
 }

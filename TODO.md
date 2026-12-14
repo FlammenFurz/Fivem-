@@ -30,3 +30,4 @@ diese Liste aktualisiert: Erledigtes löschen, Neues eintragen.
 | Mittel | v24: Gesundheit-Rettungsdienst-Balance nach Live-Test (Anteil Spieler/Fraktion, Gebühren, Warteschlange in SQL) | Offen, v24 umgebaut |
 | Mittel | v24: Inventar-Balance nach Live-Test (Max-Gewicht, Rucksack/Tasche-Bonus, Lager-Limits in SQL) | Offen, v24 gebaut |
 | Mittel | v25: Energie-Balance nach Live-Test (Tarife, Abschlag, Solar-Ertrag, Störungs-Belohnung in SQL) | Offen, v25 gebaut |
+| Mittel | v26: Bauhof-Balance nach Live-Test (Belohnungen, Pausen, Material-/Winterdienst-Werte in SQL) | Offen, v26 gebaut |

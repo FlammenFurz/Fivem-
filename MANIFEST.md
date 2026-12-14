@@ -152,6 +152,9 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
 
 - [x] **Bürgeramt Plus (v21)**: Dokumente beantragen/abholen, Termine,
       Verlustmeldung, Dokument zeigen/prüfen, Notfallkontakt – alles SQL
+- [x] **Bauhof Plus (v26)**: Bauhof-Job im Jobcenter, Straßenschäden
+      melden, Reparaturen/Winterdienst nur per Bauhof-Spieler im Dienst,
+      Material und Items mit Bildern – alles SQL
 
 ## Arbeitsweise
 

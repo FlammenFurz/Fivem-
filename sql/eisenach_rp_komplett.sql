@@ -5612,6 +5612,113 @@ ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=
 INSERT INTO rp_migrations (`version`) VALUES ('32_v25_energie_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
+
+-- ============================================================
+-- v26 Bauhof Plus (Migration 33_v26_bauhof_plus)
+-- Bauhof-Job (jobcenter), Strassenschaeden melden, Reparaturen
+-- und Winterdienst per Spieler-Job. Alles SQL, nur Spielgeld,
+-- 100% Selfmade.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_bauhof_places (
+    place_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(48) NOT NULL DEFAULT 'eisenach',
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    radius DOUBLE NOT NULL DEFAULT 25, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (place_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_bauhof_report_types (
+    type_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    reward INT NOT NULL DEFAULT 0, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (type_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_bauhof_reports (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    report_type VARCHAR(48) NOT NULL, description VARCHAR(255) NOT NULL DEFAULT '',
+    status VARCHAR(24) NOT NULL DEFAULT 'offen', reward INT NOT NULL DEFAULT 0,
+    worker_citizenid VARCHAR(64) NULL, dispatch_call_id BIGINT UNSIGNED NULL,
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    accepted_at TIMESTAMP NULL, completed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_bauhof_report_status (status, created_at),
+    KEY idx_bauhof_report_player (citizenid, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_bauhof_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL, detail VARCHAR(160) NOT NULL DEFAULT '',
+    amount INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_bauhof_log_player (citizenid, action, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_bauhof_balance (
+    faction_key VARCHAR(48) NOT NULL, balance BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (faction_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_bauhof_balance (faction_key, balance) VALUES ('bauhof', 0)
+ON DUPLICATE KEY UPDATE faction_key=VALUES(faction_key);
+INSERT INTO rp_bauhof_places (place_key,label,city_key,x,y,z,radius,sort_order) VALUES
+('bauhof_eisenach','Bauhof Eisenach','eisenach',-430,-240,38.2,30,1),
+('bauhof_gotha','Bauhof Gotha','gotha',1860,3710,32.5,30,2)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_bauhof_report_types (type_key,label,reward,sort_order,active) VALUES
+('schlagloch','Schlagloch',120,1,1),
+('laterne','Defekte Laterne',90,2,1),
+('graffiti','Graffiti',70,3,1),
+('spielplatz','Spielplatz-Schaden',100,4,1),
+('schild','Verkehrsschild',80,5,1),
+('winter','Winterdienst noetig',110,6,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),reward=VALUES(reward),sort_order=VALUES(sort_order),active=VALUES(active);
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES
+('bauhof','Bauhof Eisenach','civil',0,-430.0,-240.0,38.2)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=200,
+    `description`='Strassen, Laternen und Spielplaetze reparieren, Winterdienst. Direkt im Jobcenter annehmbar.'
+    WHERE `name`='bauhof';
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES
+('bauhof',0,'Bauhof-Helfer',15.00,0),
+('bauhof',1,'Strassenwaerter',20.00,0),
+('bauhof',2,'Vorarbeiter Bauhof',26.00,0),
+('bauhof',3,'Bauhof-Leiter',33.00,1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('bauhof_place_distance','25','number','Naehe zum Bauhof in Metern'),
+('bauhof_report_max_open','3','number','Maximale offene Bauhof-Meldungen je Spieler'),
+('bauhof_report_cooldown_minutes','10','number','Pause Strassenschaden melden in Minuten'),
+('bauhof_material_cooldown_minutes','30','number','Pause Bauhof-Material abholen in Minuten'),
+('bauhof_repair_distance','25','number','Reparatur nur vor Ort in Metern'),
+('bauhof_worker_share_percent','50','number','Anteil Bauhof-Spieler Prozent, Rest Konto'),
+('bauhof_winter_cooldown_minutes','30','number','Pause Winterdienst in Minuten'),
+('bauhof_winter_reward','80','number','Winterdienst Belohnung nur Spielgeld')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('bauhof_ausweis','Bauhof-Ausweis','Dienstausweis Bauhof Eisenach.','bauhof',20,0,0,'bauhof_ausweis.svg',0,1),
+('bauhof_meldezettel','Bauhof-Meldezettel','Gemeldeter Strassenschaden, /bauhof.','bauhof',10,0,0,'bauhof_meldezettel.svg',1,1),
+('bauhof_material','Bauhof-Material','Material fuer Reparaturen, /bauhofqueue.','bauhof',3000,0,0,'bauhof_material.svg',1,1),
+('streusalz','Streusalz','Fuer Winterdienst, /winterdienst.','bauhof',2000,0,0,'streusalz.svg',1,1),
+('verkehrshuetchen','Verkehrshuetchen','Baustelle absichern Eisenach RP.','bauhof',1200,50,10,'verkehrshuetchen.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('bauhof','Bauhof','fa-solid fa-road','/bauhof',35),
+('bauhofqueue','Bauhof Queue','fa-solid fa-screwdriver-wrench','/bauhofqueue',36)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v26_haupt_1','haupt','Bauhof','Strassenschaden und Winterdienst','B','bauhof',1101),
+('v26_stadt_1','stadt','Bauhof Eisenach/Gotha','Meldungen und Material','B','bauhof',1101),
+('v26_stadt_2','stadt','Strassenschaden melden','Schlagloch Laterne Graffiti','S','strassenschaden',1102),
+('v26_job_1','job','Bauhof Queue','Annehmen und reparieren','B','bauhofqueue',1101),
+('v26_job_2','job','Winterdienst','Streuen und raeumen','W','winterdienst',1102),
+('v26_charakter_1','charakter','Meine Bauhof-Meldungen','Offen und erledigt','B','meinebauhofmeldungen',1101),
+('v26_handy_1','handy','Bauhof','Schaden melden','B','bauhof',1101),
+('v26_handy_2','handy','Bauhof-Bilanz','Meldungen und Reparaturen','B','bauhofbilanz',1102)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('jobs','bauhof_plus','resources/[jobs]/bauhof_plus',60)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('33_v26_bauhof_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

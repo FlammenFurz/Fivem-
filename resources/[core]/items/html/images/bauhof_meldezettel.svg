@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Bauhof-Meldezettel">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<rect x="62" y="42" width="132" height="172" rx="14" fill="#fff"/><path d="M84 82h88M84 112h88M84 142h58" stroke="#16202E" stroke-width="10" stroke-linecap="round"/><path d="M150 176l28-28 18 18-28 28-24 6z" fill="#F97316"/>
+</svg>

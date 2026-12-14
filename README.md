@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v25
+# Eisenach RP – SQL-Neuaufbau v26
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,33 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v26 Bauhof Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Müllabfuhr, Umwelt und
+Stadtwerke gab es, aber keinen Bauhof für Straßenschäden. Neue eigene
+Resource `bauhof_plus` (`resources/[jobs]/bauhof_plus`), alles SQL in
+der einen Datei `sql/eisenach_rp_komplett.sql`, Menüs
+dunkelblau-schwarz/orange:
+
+- **Bauhof-Job** `bauhof` direkt im Jobcenter (`/jobcenter`), 4 Ränge
+  15–33 Euro/Std. aus SQL, Dienst am Bauhof Eisenach/Gotha,
+  qbx-Jobs-Snippet ergänzt.
+- **Bauhof-Menü** `/bauhof`: Meldungen, Material, Queue, Winterdienst
+  und Bilanz.
+- **Straßenschaden melden** `/strassenschaden [ART] TEXT`: Schlagloch,
+  Laterne, Graffiti, Spielplatz, Verkehrsschild und Winterdienst mit
+  Belohnung aus SQL, Leitstellen-Einsatz, Meldezettel-Item,
+  `/meinebauhofmeldungen`.
+- **Reparaturen per Spieler-Job:** Kein NPC. `/bauhofqueue`,
+  `/bauhofannehmen ID`, `/bauhofreparieren ID` nur Bauhof im Dienst
+  und nur vor Ort, Anteil an Spieler, Rest aufs Bauhof-Konto,
+  Melder wird informiert, `/bauhofbilanz`.
+- **Material/Winterdienst:** `/bauhofmaterial` nur am Bauhof mit
+  Gewichtsbeschränkung, `/winterdienst` nur im Dienst, Items
+  Bauhof-Ausweis/Meldezettel/Material, Streusalz und Verkehrshütchen
+  mit Bildern im Inventar.
 
 ## v25 Energie Plus: selbst Arbeit gesucht
 

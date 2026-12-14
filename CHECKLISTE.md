@@ -348,3 +348,13 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/lektion` nur an Volkshochschule Eisenach/Gotha, Lernpause aus SQL
 - [ ] `/kurspruefung` erst nach allen Lektionen, Zertifikat + Note bei Bestehen
 - [ ] `/zertifikate` und `/zertifikatzeigen ID` in der Nähe
+
+## v26-Checks (Bauhof Plus)
+
+- [ ] Bauhof-Job im `/jobcenter` annehmen, `/dienst` am Bauhof Eisenach/Gotha, Gehalt/Ränge stimmen
+- [ ] `/bauhof` Menü dunkel/orange, `/strassenschaden` zeigt Arten mit Belohnung aus SQL
+- [ ] `/strassenschaden schlagloch TEXT` legt Meldung + Leitstellen-Einsatz an, Meldezettel im Inventar F2 mit Bild/Gewicht
+- [ ] Ohne Bauhof im Dienst bleibt Meldung in Warteschlange, kein NPC repariert
+- [ ] Bauhof im Dienst: `/bauhofqueue`, `/bauhofannehmen ID`, `/bauhofreparieren ID` nur vor Ort, Anteil/Konto/Melder-Info stimmen
+- [ ] `/bauhofmaterial` nur am Bauhof und mit Gewichtsbeschränkung, `/winterdienst` nur im Dienst mit Pause
+- [ ] Items Bauhof-Ausweis/Meldezettel/Material, Streusalz, Verkehrshütchen in SQL, ox-Snippet und Bildern vorhanden
