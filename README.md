@@ -19,6 +19,23 @@ es, aber kein Umwelt-System für Spieler. Neue eigene Resource
 einen Datei `sql/eisenach_rp_komplett.sql`, Menüs
 dunkelblau-schwarz/orange:
 
+- **Audit + Inventar:** Vollständiger Audit (SQL/Items/Bilder/Menüs/
+  Commands/Events/Jobs/ACE/Abhängigkeiten/custom.cfg/Manifeste).
+  Behoben: Job-Name `feuerwehr` in einsatz_plus + Auftrags-Seed,
+  Brand-Alarm an Leitstelle/Divera/E57 verdrahtet, Menü-Kategorie
+  `job`, Staplerschein als echtes Item mit Bild (Kurs gibt es aus),
+  ox-Items-Snippet aus SQL neu erzeugt (alle Items).
+- **Eigenes Inventar F2** `/inventar`: Menü dunkel/orange,
+  ox_inventory-Anbindung (`/inventarox`), alle Dokumente/
+  Zertifikate/Staplerschein/Rezepte/Impfpass als echte Items mit
+  Bild, Gewicht und Stack, `/itemnutzen`, `/itemzeigen ID ITEM`,
+  `/itemgeben ID ITEM`, `/itemwegwerfen ITEM` (Dokumente geschützt),
+  Hotbar `/hotbar`, Lager getrennt: `/meinlager`, Hauslager
+  `/lager`, `/fahrzeuglager KENNZEICHEN`, SQL-Log.
+- **Gewichtsbeschränkung:** Max-Gewicht aus SQL (30 kg), Anzeige
+  aktuell/max, Warnung ab 90 % und bei voll, schwere Items
+  blockieren Aufnahme/Geben, Rucksack +15 kg und Tasche +8 kg als
+  Item erhöhen das Limit, Lager mit eigenem Limit.
 - **Korrektur Gesundheit:** Keine automatische Behandlung und kein
   NPC-Arzt. Patienten stellen Anfrage/Termin (`/gesundheit`,
   `/arzttermin`, `/untersuchung`, `/impfung`, `/blutspende`,

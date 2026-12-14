@@ -302,6 +302,14 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/buergertermin reisepass`, `/buergertermin`, `/buergertermin absagen`
 - [ ] `/notfallkontakt Max Muster 0151000000` speichern und wieder ansehen
 
+## v24-Checks (Audit + Inventar mit Gewicht)
+- [ ] F2 `/inventar` eigenes Menü, Gewicht aktuell/max, `/inventarox` ox_inventory
+- [ ] Dokumente/Zertifikate/Staplerschein/Rezept/Impfpass als Items mit Bild im Inventar
+- [ ] `/itemnutzen`, `/itemzeigen ID ITEM`, `/itemgeben ID ITEM`, `/itemwegwerfen ITEM`, Dokumente geschützt
+- [ ] `/hotbar 1 ITEM`, `/hotbar`, `/meinlager`, `/lager` Haus, `/fahrzeuglager KENNZEICHEN`
+- [ ] Gewicht: Warnung fast voll/voll, schweres Item blockiert, Rucksack +15 kg, Tasche +8 kg
+- [ ] Feuerwehr im Dienst `/feuerwehrplus`, `/brandherd melden Feuer` Alarm Leitstelle/Divera/E57
+
 ## v24-Checks (Gesundheit per Rettungsdienst-Spieler)
 - [ ] Patient `/untersuchung` stellt nur Anfrage, keine Auto-Behandlung, Warteschlange + Divera an Rettungsdienst
 - [ ] Rettungsdienst ohne Dienst `/rettungsqueue` abgelehnt, mit `/dienst` Queue sichtbar

@@ -392,6 +392,13 @@ Unwetter/Katastrophen mit Warnstufen, Sirenen/Handy-Warnung, Einsätzen,
 Sperren, Schäden und Evakuierung als eigene Resources, alles SQL,
 Menüs dunkelblau-schwarz/orange, 100% Selfmade, ohne UE5 nur FiveM.
 
+## v24 Audit + Inventar
+Alles als Item im Inventar: eigenes Menü F2, ox_inventory,
+Dokumente/Zertifikate/Staplerschein/Rezepte/Impfpass mit Bild,
+Gewicht/Stack, benutzen/zeigen/geben/wegwerfen, Hotbar, Lager
+getrennt, SQL-Speicherung. Gewichtsbeschränkung aus SQL mit
+Anzeige, Warnung, Aufnahme-Blockade und Rucksack/Tasche-Bonus.
+
 ## v24 Korrektur Gesundheit
 Gesundheit läuft per Spieler-Job Rettungsdienst, nicht automatisch
 und nicht per NPC: Patienten-Anfrage/Warteschlange, Rettungsdienst

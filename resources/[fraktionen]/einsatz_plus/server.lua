@@ -20,9 +20,9 @@ local function balance(src) local c=cid(src); if not c then return 0 end; return
 local function charName(c) local r=c and MySQL.single.await('SELECT firstname,lastname FROM rp_characters WHERE citizenid=?',{c}); if r then return (r.firstname or '?')..' '..(r.lastname or '') end; return c or '?' end
 local function coords(src) local ped=GetPlayerPed(src); if ped==0 then return 0.0,0.0,0.0 end; local v=GetEntityCoords(ped); return v.x,v.y,v.z end
 
-local function isRescue(src) local j=jobOf(src); return (j=='ambulance' or j=='firefighter') and onDuty(src) end
+local function isRescue(src) local j=jobOf(src); return (j=='ambulance' or j=='feuerwehr') and onDuty(src) end
 RegisterCommand('feuerwehrplus',function(src)
- if jobOf(src)~='firefighter' or not onDuty(src) then notify(src,'Nur Feuerwehr im Dienst.','error') return end
+ if jobOf(src)~='feuerwehr' or not onDuty(src) then notify(src,'Nur Feuerwehr im Dienst.','error') return end
  local fires=MySQL.scalar.await("SELECT COUNT(*) FROM rp_fire_incidents WHERE status='aktiv'") or 0
  notify(src,'Aktive Brandherde: '..fires..' | /brandherd melden|liste|loeschen ID | /wasserstelle liste | /einsatzplan')
 end,false)
@@ -34,8 +34,8 @@ end,false)
 RegisterCommand('brandherd',function(src,args)
  local x,y,z=coords(src)
  if args[1]=='melden' then table.remove(args,1); local id=MySQL.insert.await('INSERT INTO rp_fire_incidents (label,x,y,z,reported_by) VALUES (?,?,?,?,?)',{table.concat(args,' ')~='' and table.concat(args,' ') or 'Brandmeldung',x,y,z,cid(src)})
-  TriggerEvent('einsatz_plus:fireAlarm',id,x,y); notify(src,'Brandherd #'..id..' gemeldet, Feuerwehr alarmiert.','success'); return end
- if jobOf(src)~='firefighter' or not onDuty(src) then notify(src,'Nur Feuerwehr im Dienst.','error') return end
+  TriggerEvent('feuerwehr:dispatchAlarm',{agency='feuerwehr',cityKey='eisenach',description='Feuer Brandherd gemeldet: '..table.concat(args,' '),x=x,y=y,z=z,source='brandherd'}); notify(src,'Brandherd #'..id..' gemeldet, Feuerwehr alarmiert.','success'); return end
+ if jobOf(src)~='feuerwehr' or not onDuty(src) then notify(src,'Nur Feuerwehr im Dienst.','error') return end
  if args[1]=='loeschen' and args[2] then local changed=MySQL.update.await("UPDATE rp_fire_incidents SET status='geloescht',closed_at=CURRENT_TIMESTAMP,closed_by=? WHERE id=? AND status='aktiv'",{cid(src),tonumber(args[2])})
   if changed and changed>0 then credit(src,setting('fire_incident_bonus',150),'Brand geloesch'); notify(src,'Brand geloesch, Bonus gutgeschrieben.','success') else notify(src,'Nicht aktiv gefunden.','error') end; return end
  local rows=MySQL.query.await("SELECT * FROM rp_fire_incidents WHERE status='aktiv' ORDER BY id DESC LIMIT 8") or {}

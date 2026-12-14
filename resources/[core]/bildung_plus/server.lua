@@ -259,6 +259,7 @@ RegisterCommand('kurspruefung', function(src, args)
         SET status = 'bestanden', exam_attempts = ?, last_exam_at = NOW(), updated_at = NOW()
         WHERE id = ? AND citizenid = ?]], { attempts, row.id, c })
     giveItem(src, 'zertifikat_bildung')
+    if row.course_item and row.course_item ~= '' then giveItem(src, row.course_item) end
     giveItem(src, 'bildungsausweis')
     local reward = math.max(0, math.floor(tonumber(row.reward) or 0))
     if reward > 0 then

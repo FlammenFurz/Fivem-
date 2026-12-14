@@ -4047,7 +4047,7 @@ INSERT INTO rp_water_points (point_key,label,city_name,x,y,z) VALUES
 ON DUPLICATE KEY UPDATE label=VALUES(label),city_name=VALUES(city_name),x=VALUES(x),y=VALUES(y),active=1;
 INSERT INTO rp_contract_board (job,title,reward,xp) VALUES
 ('alle','Stadtlieferung Eisenach',250,60),('mechanic','Fahrzeug-Service Auftrag',400,80),('taxi','VIP-Fahrt Gotha',350,70),
-('police','Streifen-Auftrag Altstadt',300,60),('ambulance','Patiententransport Gotha',350,70),('firefighter','Brandschutz-Pruefung',300,60),
+('police','Streifen-Auftrag Altstadt',300,60),('ambulance','Patiententransport Gotha',350,70),('feuerwehr','Brandschutz-Pruefung',300,60),
 ('opel','Sonderschicht Opel-Werk',500,100),('alle','Marktstand Hilfe',200,40)
 ON DUPLICATE KEY UPDATE title=VALUES(title);
 INSERT INTO rp_crafting_tree (tree_key,tier,label,xp_required,result_item,sort_order) VALUES
@@ -5432,6 +5432,61 @@ INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, s
 ('v24_gesundheit_5','handy','Meine Gesundheits-Anfragen','Status und Warteschlange','G','meinetermine',711)
 ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
 INSERT INTO rp_migrations (`version`) VALUES ('30_v24_gesundheit_rettungsdienst')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
+
+-- ============================================================
+-- v24 Audit-Fixes + Inventar mit Gewicht (Migration
+-- 31_v24_audit_inventar): Staplerschein/Tasche als echte Items,
+-- Kurs-Item, Job-Name feuerwehr, Menue-Kategorie job, eigenes
+-- Inventar F2, Hotbar, Lager, Gewichtsbeschraenkung SQL.
+-- ============================================================
+ALTER TABLE rp_education_courses
+    ADD COLUMN IF NOT EXISTS item_key VARCHAR(48) NOT NULL DEFAULT '';
+UPDATE rp_education_courses SET item_key = 'staplerschein' WHERE course_key = 'stapler';
+UPDATE rp_menu_items SET category = 'job' WHERE category = 'jobs';
+CREATE TABLE IF NOT EXISTS rp_inventory_hotbar (
+    citizenid VARCHAR(64) NOT NULL, slot INT NOT NULL,
+    item_key VARCHAR(48) NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (citizenid, slot)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_inventory_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL, item_key VARCHAR(48) NOT NULL DEFAULT '',
+    amount INT NOT NULL DEFAULT 0, target_citizenid VARCHAR(64) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_inventory_log_player (citizenid, action, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('inventory_max_weight_g','30000','number','Inventar Max-Gewicht Gramm ohne Rucksack/Tasche'),
+('inventory_rucksack_bonus_g','15000','number','Rucksack Item Bonus Max-Gewicht Gramm'),
+('inventory_tasche_bonus_g','8000','number','Tasche Item Bonus Max-Gewicht Gramm'),
+('inventory_warn_percent','90','number','Inventar Warnung ab Prozent voll'),
+('inventory_hotbar_slots','5','number','Hotbar Slots'),
+('inventory_show_distance','5','number','Item zeigen/geben Naehe in Metern'),
+('inventory_stash_slots','50','number','Persoenliches Lager Slots'),
+('inventory_stash_max_weight_g','200000','number','Persoenliches Lager Max-Gewicht Gramm'),
+('inventory_vehicle_slots','30','number','Fahrzeuglager Slots'),
+('inventory_vehicle_max_weight_g','100000','number','Fahrzeuglager Max-Gewicht Gramm')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('staplerschein','Staplerschein','Bestandener Stapler-Kurs, /zertifikate.','dokumente',20,0,0,'staplerschein.svg',0,1),
+('tasche','Tasche','Erhoeht dein Inventar-Limit um 8 kg.','alltag',600,80,20,'tasche.svg',0,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('inventar','Inventar','fa-solid fa-box-open','/inventar',31),
+('hotbar','Hotbar','fa-solid fa-layer-group','/hotbar',32)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v24_inventar_1','inventar','Inventar F2','Gewicht aktuell/max, Items','I','inventar',901),
+('v24_inventar_2','inventar','Hotbar','Slots 1-5','H','hotbar',902),
+('v24_inventar_3','inventar','Mein Lager','Getrennt vom Inventar','L','meinlager',903),
+('v24_inventar_4','inventar','Fahrzeuglager','Kofferraum eigenes Fahrzeug','F','fahrzeuglager',904),
+('v24_inventar_5','haupt','Inventar','F2 Gewicht und Hotbar','I','inventar',901)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_migrations (`version`) VALUES ('31_v24_audit_inventar')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
