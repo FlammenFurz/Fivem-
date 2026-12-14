@@ -150,6 +150,9 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
 - [ ] Nach dem Live-Test: Fehler aus dem echten Spiel beheben, Balance
       (Gehälter/Preise) nach Daniels Rückmeldung feinjustieren
 
+- [x] **Bürgeramt Plus (v21)**: Dokumente beantragen/abholen, Termine,
+      Verlustmeldung, Dokument zeigen/prüfen, Notfallkontakt – alles SQL
+
 ## Arbeitsweise
 
 - Entwicklung läuft 24/7 in Runden alle 6 Stunden, Feedback nur zwischen

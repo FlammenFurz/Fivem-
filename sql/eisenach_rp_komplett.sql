@@ -4977,6 +4977,100 @@ INSERT INTO rp_migrations (`version`) VALUES ('25_v20_sozial_unwetter')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+-- ============================================================
+-- v21 Buergeramt Plus (selbst Arbeit gesucht)
+-- Dokumente, Termine, Verlust, Zeigen/Pruefen, Notfallkontakt.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_civil_offices (
+    office_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(32) NOT NULL DEFAULT 'eisenach',
+    x FLOAT NOT NULL DEFAULT 0, y FLOAT NOT NULL DEFAULT 0, z FLOAT NOT NULL DEFAULT 0,
+    radius FLOAT NOT NULL DEFAULT 25, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (office_key), KEY idx_civil_office_city (city_key, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_civil_document_types (
+    document_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    description VARCHAR(255) NOT NULL DEFAULT '',
+    fee INT NOT NULL DEFAULT 0, processing_minutes INT NOT NULL DEFAULT 10,
+    validity_years INT NOT NULL DEFAULT 10, item_key VARCHAR(64) NOT NULL DEFAULT '',
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (document_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_civil_documents (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    document_key VARCHAR(48) NOT NULL, document_number VARCHAR(48) NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'beantragt',
+    office_key VARCHAR(48) NOT NULL DEFAULT 'rathaus_eisenach',
+    fee_paid INT NOT NULL DEFAULT 0,
+    ready_at TIMESTAMP NULL, issued_at TIMESTAMP NULL, valid_until DATE NULL,
+    lost_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_civil_document_number (document_number),
+    KEY idx_civil_doc_player (citizenid, document_key, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_civil_appointments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    document_key VARCHAR(48) NULL, office_key VARCHAR(48) NOT NULL DEFAULT 'rathaus_eisenach',
+    appointment_at TIMESTAMP NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'offen',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_civil_appointment_player (citizenid, status, appointment_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_civil_emergency_contacts (
+    citizenid VARCHAR(64) NOT NULL, contact_name VARCHAR(80) NOT NULL,
+    contact_phone VARCHAR(24) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (citizenid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_civil_offices (office_key,label,city_key,x,y,z,radius,sort_order) VALUES
+('rathaus_eisenach','Buergeramt Rathaus Eisenach','eisenach',-552,-190,38.2,25,1),
+('rathaus_gotha','Buergeramt Rathaus Gotha','gotha',1935,3775,32.5,25,2)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_civil_document_types (document_key,label,description,fee,processing_minutes,validity_years,item_key,sort_order) VALUES
+('personalausweis','Personalausweis','Amtlicher Ausweis fuer Eisenach und Gotha.',37,10,10,'ausweis',1),
+('vorlaeufiger_ausweis','Vorlaeufiger Personalausweis','Schneller Ersatz bei Verlust.',10,2,1,'ausweis',2),
+('reisepass','Reisepass','Fuer Reisen ausserhalb der Stadt.',70,20,10,'reisepass',3),
+('meldebescheinigung','Meldebescheinigung','Nachweis deines Wohnsitzes.',10,2,1,'meldebescheinigung',4),
+('fuehrungszeugnis','Fuehrungszeugnis','Nachweis fuer Arbeitgeber und Behoerden.',13,15,1,'fuehrungszeugnis',5),
+('geburtsurkunde','Geburtsurkunde','Urkunde aus dem Geburtenregister.',12,5,99,'geburtsurkunde',6)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),fee=VALUES(fee),processing_minutes=VALUES(processing_minutes),validity_years=VALUES(validity_years),item_key=VALUES(item_key),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('civil_office_distance','25','number','Naehe zum Buergeramt in Metern'),
+('civil_show_distance','10','number','Naehe zum Dokument zeigen/pruefen in Metern'),
+('civil_appointment_slot_minutes','30','number','Minuten bis zum naechsten Buergeramt-Termin')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('reisepass','Reisepass','Vom Buergeramt ausgestellt, /dokumente.','dokumente',60,0,0,'reisepass.svg',0,1),
+('meldebescheinigung','Meldebescheinigung','Wohnsitznachweis vom Buergeramt.','dokumente',20,0,0,'meldebescheinigung.svg',1,1),
+('fuehrungszeugnis','Fuehrungszeugnis','Vom Buergeramt ausgestellt.','dokumente',20,0,0,'fuehrungszeugnis.svg',1,1),
+('geburtsurkunde','Geburtsurkunde','Urkunde vom Buergeramt.','dokumente',20,0,0,'geburtsurkunde.svg',1,1),
+('terminzettel_buergeramt','Terminzettel Buergeramt','Dein Termin beim Buergeramt, /buergertermin.','dokumente',10,0,0,'terminzettel_buergeramt.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('buergeramt','Buergeramt','fa-solid fa-landmark','/buergeramt',22),
+('dokumente','Meine Dokumente','fa-solid fa-id-card','/dokumente',23)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v21_haupt_1','haupt','Buergeramt','Dokumente und Termine','B','buergeramt',501),
+('v21_stadt_1','stadt','Buergeramt','Rathaus Eisenach und Gotha','B','buergeramt',501),
+('v21_stadt_2','stadt','Dokument beantragen','Ausweis, Reisepass und mehr','D','dokumentantrag',502),
+('v21_stadt_3','stadt','Buergeramt-Termin','Termin buchen oder ansehen','T','buergertermin',503),
+('v21_charakter_1','charakter','Meine Dokumente','Status und Gueltigkeit','D','dokumente',501),
+('v21_charakter_2','charakter','Dokument zeigen','Spieler in der Naehe','D','dokumentzeigen',502),
+('v21_charakter_3','charakter','Notfallkontakt','Name und Telefon','N','notfallkontakt',503),
+('v21_handy_1','handy','Buergeramt','Dokumente und Termine','B','buergeramt',501),
+('v21_handy_2','handy','Meine Dokumente','Status ansehen','D','dokumente',502),
+('v21_polizei_1','polizei','Dokument pruefen','Spieler in der Naehe','D','dokumentpruefen',501)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','buergeramt_plus','resources/[core]/buergeramt_plus',55)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('26_v21_buergeramt_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

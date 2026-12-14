@@ -291,3 +291,13 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
       Einsätze Feuerwehr/Rettung/Polizei, `/sperren`, `/warnstufe`
 - [ ] `/evakuieren` in Gefahrenzone zum Sammelpunkt, `/schadenmelden`
 - [ ] Admin `/katastropheende`: Entwarnung, Wetter normal, Einsätze erledigt
+
+## v21-Checks (Bürgeramt Plus)
+
+- [ ] `/buergeramt` Menü am Rathaus Eisenach/Gotha, Antrag nur in der Nähe
+- [ ] `/dokumentantrag personalausweis`: Gebühr Spielgeld, Status beantragt, nach Bearbeitungszeit bereit
+- [ ] `/dokumentabholen`: Item im Inventar, Status gültig mit Gültigkeit, `/dokumente` zeigt Nummer
+- [ ] `/dokumentzeigen ID` in der Nähe, `/dokumentpruefen ID` nur Polizei/Gericht/Admin
+- [ ] `/dokumentverlust personalausweis`: gesperrt, Polizei-Leitstelle informiert, Neuantrag möglich
+- [ ] `/buergertermin reisepass`, `/buergertermin`, `/buergertermin absagen`
+- [ ] `/notfallkontakt Max Muster 0151000000` speichern und wieder ansehen

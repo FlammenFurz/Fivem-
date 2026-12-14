@@ -23,3 +23,4 @@ diese Liste aktualisiert: Erledigtes löschen, Neues eintragen.
 | Mittel | v18: Tutorial-/Bonus-Balance nach Live-Test (Belohnungen, Tagesbonus, Spielzeit-Meilensteine in SQL) | Offen, v18 gebaut |
 | Mittel | v19: Stadt-Dynamik-Balance nach Live-Test (Wetter-Intervalle, Verkehrsdichte, Preisgrenzen in SQL) | Offen, v19 gebaut |
 | Mittel | v20: Sozial-/Katastrophen-Balance nach Live-Test (Geschenk-Limit, Warnstufen, Zonen, Schäden in SQL) | Offen, v20 gebaut |
+| Mittel | v21: Bürgeramt-Balance nach Live-Test (Gebühren, Bearbeitungszeiten, Gültigkeiten, Termin-Slots in SQL) | Offen, v21 gebaut |

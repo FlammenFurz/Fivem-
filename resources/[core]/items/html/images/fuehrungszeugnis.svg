@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Fuehrungszeugnis">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<rect x="62" y="34" width="132" height="188" rx="12" fill="#ffffff"/><path d="M128 58l42 14v34c0 34-18 56-42 70-24-14-42-36-42-70V72z" fill="#F97316"/><path d="M108 116l15 15 28-32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

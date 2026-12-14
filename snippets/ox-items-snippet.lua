@@ -146,3 +146,18 @@
 ['wetterstation'] = { label = 'Wetterstation', weight = 2500, stack = false, close = true, description = 'Wetter und Vorhersage, /stadtwetter.', client = { image = 'wetterstation.svg' } },
 ['marktpreis_tafel'] = { label = 'Marktpreis-Tafel', weight = 800, stack = false, close = true, description = 'Dynamische Preise, /marktpreise.', client = { image = 'marktpreis_tafel.svg' } },
 ['preisalarm_glocke'] = { label = 'Preisalarm-Glocke', weight = 200, stack = true, close = true, description = 'Preisalarm setzen, /preisalarm.', client = { image = 'preisalarm_glocke.svg' } },
+
+-- v20 Sozial + Unwetter
+['freundschaftsband'] = { label = 'Freundschaftsband', weight = 50, stack = true, close = true, description = 'Freunde, /freunde.', client = { image = 'freundschaftsband.svg' } },
+['ruf_stern'] = { label = 'Ruf-Stern', weight = 100, stack = true, close = true, description = 'Ruf, /meinruf.', client = { image = 'ruf_stern.svg' } },
+['geschenkbox'] = { label = 'Geschenkbox', weight = 500, stack = true, close = true, description = 'Geschenk, /geschenk.', client = { image = 'geschenkbox.svg' } },
+['unwetter_sirene'] = { label = 'Unwetter-Sirene', weight = 1500, stack = false, close = true, description = 'Warnlage, /unwetterlage.', client = { image = 'unwetter_sirene.svg' } },
+['warnweste'] = { label = 'Warnweste', weight = 400, stack = true, close = true, description = 'Bei Unwetter tragen.', client = { image = 'warnweste.svg' } },
+['notfallrucksack'] = { label = 'Notfallrucksack', weight = 3000, stack = false, close = true, description = 'Fuer Evakuierung.', client = { image = 'notfallrucksack.svg' } },
+
+-- v21 Buergeramt Plus
+['reisepass'] = { label = 'Reisepass', weight = 60, stack = false, close = true, description = 'Buergeramt, /dokumente.', client = { image = 'reisepass.svg' } },
+['meldebescheinigung'] = { label = 'Meldebescheinigung', weight = 20, stack = true, close = true, description = 'Buergeramt, /dokumente.', client = { image = 'meldebescheinigung.svg' } },
+['fuehrungszeugnis'] = { label = 'Fuehrungszeugnis', weight = 20, stack = true, close = true, description = 'Buergeramt, /dokumente.', client = { image = 'fuehrungszeugnis.svg' } },
+['geburtsurkunde'] = { label = 'Geburtsurkunde', weight = 20, stack = true, close = true, description = 'Buergeramt, /dokumente.', client = { image = 'geburtsurkunde.svg' } },
+['terminzettel_buergeramt'] = { label = 'Terminzettel Buergeramt', weight = 10, stack = true, close = true, description = 'Termin, /buergertermin.', client = { image = 'terminzettel_buergeramt.svg' } },

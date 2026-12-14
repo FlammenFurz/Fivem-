@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v20
+# Eisenach RP – SQL-Neuaufbau v21
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,30 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v21 Bürgeramt Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Der Personalausweis war
+nur ein Item, es gab kein Bürgeramt mit Antrag, Termin, Verlust oder
+Prüfung. Neue eigene Resource `buergeramt_plus`
+(`resources/[core]/buergeramt_plus`), alles SQL in der einen Datei
+`sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz/orange:
+
+- **Bürgeramt** `/buergeramt`: Rathaus Eisenach und Gotha, Übersicht mit
+  Dokumenten, Antrag, Abholung, Termin, Verlust und Notfallkontakt.
+- **Dokumente** `/dokumente`, `/dokumentantrag [ART]`,
+  `/dokumentabholen`: Personalausweis, vorläufiger Ausweis, Reisepass,
+  Meldebescheinigung, Führungszeugnis und Geburtsurkunde mit Gebühr nur
+  Spielgeld, Bearbeitungszeit, Dokumentennummer und Gültigkeit aus SQL.
+- **Verlust** `/dokumentverlust ART`: Dokument wird gesperrt,
+  Verlustmeldung geht an die Polizei-Leitstelle.
+- **Zeigen/Prüfen** `/dokumentzeigen ID` in der Nähe,
+  `/dokumentpruefen ID` nur Polizei/Gericht/Admin.
+- **Termin** `/buergertermin [ART|absagen]` und **Notfallkontakt**
+  `/notfallkontakt [NAME TELEFON]`, alles SQL.
+- 5 neue Items mit Bildern, Handy-Apps Bürgeramt/Dokumente,
+  F1-Menüpunkte, Registry 55.
 
 ## v20 Sozial Plus + Unwetter/Katastrophen: selbst Arbeit gesucht
 
