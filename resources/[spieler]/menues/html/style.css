@@ -1,0 +1,22 @@
+:root{--bg:#0B0F1A;--bg2:#141A2B;--card:#16202E;--orange:#E85D04;--orange2:#F97316;--text:#fff;--muted:#9FB0C3;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+body{margin:0;background:transparent;color:var(--text)}
+.hidden{display:none!important}
+#app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,15,.55)}
+.panel{width:min(920px,94vw);max-height:92vh;overflow:auto;background:linear-gradient(160deg,var(--bg2),var(--bg));border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.head{display:flex;align-items:center;gap:14px}
+.logo{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:22px;background:linear-gradient(135deg,var(--orange),var(--orange2))}
+h1{margin:0;font-size:26px;letter-spacing:2px;font-weight:900;text-transform:uppercase}
+#subtitle{margin:2px 0 0;color:var(--muted)}
+.ghost{margin-left:auto;background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:1px}
+.tab.active{background:linear-gradient(90deg,var(--orange),var(--orange2));color:#fff;border-color:transparent}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;display:flex;gap:12px;align-items:center}
+.card:hover,.card.selected{border-color:var(--orange2)}
+.icon{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--orange),var(--orange2));font-weight:900}
+.card h2{margin:0;font-size:15px;text-transform:uppercase;letter-spacing:1px}
+.card p{margin:3px 0 0;color:var(--muted);font-size:13px}
+footer{margin-top:18px;display:flex;justify-content:flex-end}
+.primary{background:linear-gradient(90deg,var(--orange),var(--orange2));color:#fff;border:0;border-radius:999px;padding:12px 28px;font-weight:900;text-transform:uppercase;letter-spacing:1px;cursor:pointer}

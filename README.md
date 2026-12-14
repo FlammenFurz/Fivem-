@@ -1,11 +1,11 @@
-# Eisenach RP – SQL-Neuaufbau v9
+# Eisenach RP – SQL-Neuaufbau v12
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
 Einstellungen, Preise und Orte. Das alte Paket (`fivem-qbox-server`) bleibt als
 Backup/Referenz bestehen und wird nicht gebraucht.
 
-**Leitprinzipien und Ideen:** siehe [MANIFEST.md](MANIFEST.md) – alles per
+**Leitprinzipien und Ideen:** siehe [MANIFEST.md](MANIFEST.md), offene Punkte: [TODO.md](TODO.md) (nur Offenes, Erledigtes wird gelöscht) – alles per
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
@@ -101,7 +101,7 @@ Fahrzeug-Fahndungsflags).
    - `sql/eisenach_rp_komplett.sql`
    Import z. B. mit HeidiSQL/phpMyAdmin oder:
    `mysql -u BENUTZER -p eisenach_rp < sql/eisenach_rp_komplett.sql`
-   Die alten Einzeldateien liegen nur noch veraltet in `sql/archiv/`.
+   Alte Einzeldateien und Archive werden gelöscht (GitHub-Cleanup-Regel).
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
    Cfx.re-Lizenzkey von portal.cfx.re eintragen (niemals in den Chat schreiben),
    „Popular Recipes → QBox Framework“ ausführen, MariaDB-Daten eintragen.
@@ -637,4 +637,14 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
   importieren, txAdmin QBox, `config/custom.cfg` anpassen.
 - Erneuter Import ist soweit möglich idempotent (CREATE TABLE IF NOT EXISTS,
   INSERT ... ON DUPLICATE KEY UPDATE / INSERT IGNORE, ADD COLUMN/INDEX
-  IF NOT EXISTS). Alte Einzel-SQLs sind veraltet und liegen in `sql/archiv/`.
+  IF NOT EXISTS). Alte Einzel-SQLs werden gelöscht; es gilt nur die eine Komplett-SQL.
+
+
+## v12: Cleanup, TODO, Mapping, Blender, Animationen, Menüs
+
+- GitHub aufgeräumt: alte `[custom]`-Resources, alte Einzel-SQLs und Archive gelöscht; Regel: bei jeder Runde Unnötiges löschen.
+- `TODO.md`: nur offene Punkte, Erledigtes wird gelöscht.
+- Mapping `resources/[maps]/eisenach_maps`: Props/Blips/Marker/Teleport-Innenräume per SQL, Weihnachtsmarkt-Deko, eigene Blender-Modelle (Schilder, Bude) als .obj/.mtl auf GitHub, .blend/.fbx/Vorschau lokal in der ZIP; .ydr/.ytyp/.ymap per Sollumz/CodeWalker + Live-Test.
+- Animationen `resources/[spieler]/animationen`: `/emote` Menü aus SQL mit Props je Fraktion/Job; echte .ycd-Clips per Sollumz/CodeWalker + Live-Test.
+- Menüs `resources/[spieler]/menues`: Hauptmenü, Job, Fraktion, Handy, Bank, Haus, Fahrzeug, Admin, Emotes, Inventar; dunkles Blau-Schwarz mit Orange, eigenständig, Punkte/Farben in SQL, F1 oder `/menu`.
+- Mega-Server-Ideen nur als Beispiele in MANIFEST/TODO, nichts kopiert.

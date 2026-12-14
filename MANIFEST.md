@@ -288,5 +288,33 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
 ## v11 – Alles als eine SQL
 - Leitprinzip: **Eine SQL-Datei** `sql/eisenach_rp_komplett.sql` für die
   komplette Datenbank (154 Tabellen, alle Seeds). Alte Einzeldateien sind
-  veraltet und nur noch Archiv in `sql/archiv/`. Installation: MariaDB,
+  gelöscht (GitHub-Cleanup). Installation: MariaDB,
   eine SQL importieren, txAdmin QBox, custom.cfg.
+
+
+## GitHub-Cleanup und To-Do
+
+- GitHub wird bei jeder Runde aufgeräumt: Alles, was nicht mehr benötigt wird, wird gelöscht (alte Ordner, alte SQLs, veraltete Dateien).
+- `TODO.md` enthält nur offene Punkte mit Status/Priorität; erledigte Punkte werden gelöscht, nicht abgehakt stehen gelassen.
+
+
+## Menü-Design
+
+- Viele moderne Menüs: Hauptmenü, Job, Fraktion, Handy, Bank, Haus, Fahrzeug, Admin, Emotes.
+- Design eigenständig nach Stil-Vorgabe: sehr dunkles Blau-Schwarz, Karten, Orange als Akzent/Verlauf, Pillen-Tabs, Icons in orangen Kreisen, fette Versalien-Überschriften, ein dominanter Orange-Button, Ghost-Abbrechen. Nichts kopiert.
+- HUD bleibt klein oben rechts und wird farblich angepasst.
+
+
+## Mega-Server-Vorbilder (nur Ideen, nichts kopiert)
+
+- Deutsch: Narco City, Grand RP DE1, HomeState, NRW RP, GVMP, LuckyV, ModernV, Peak RP, Hamburg RP.
+- International: NoPixel, Prodigy, PurpleRP, GTA World, Grand RP.
+- Eigenständig übernehmen: Einreise/Whitelist-Menü, Großstadt-Prinzip mit NPC-Zeugen und Kameras, Job-Aufstieg bis Inhaber, Crafting-Tech-Tree, Heists mit Bauplänen, Events und Gericht, moderne UI und MLOs, Handy-Lautsprecher und Notizblock.
+
+
+## KI-Assistent im Server
+
+- Eisenach-KI-Admin/NPC-Assistent im Spiel: Menü `/ki`, Support, Stadtinfo, Leitstelle-Hilfe.
+- Server-Status-API/Webhook für Live-Infos und Discord-Bot-Anbindung vorbereiten.
+- API-Key nur serverseitig als Platzhalter, keine Secrets im Client oder Repo.
+- Ehrlich: Direkter Live-Zugriff erst, wenn der Server läuft und Daniel Zugang/API bereitstellt.

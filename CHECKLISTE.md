@@ -189,5 +189,5 @@ resources/
 Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Divera ohne Sirene. Polizei: Leitstelle/MDT/Fahndung. Job-Ordner (taxi, bus, muell, paket, lieferung, shop) haben eigenen Dienstplan/Wegpunkt, Dienst/Gehalt/Ketten laufen zentral ueber jobcenter. Opel und Werkstatt haben ihren eigenen Code (Produktionskette bzw. Schluessel/Tuning).
 
 ## v11 – Alles als eine SQL
-- [ ] Nur `sql/eisenach_rp_komplett.sql` importiert, keine Einzeldateien aus `sql/archiv/`
+- [ ] Nur `sql/eisenach_rp_komplett.sql` importiert, keine alten Einzeldateien (werden gelöscht)
 - [ ] 154 Tabellen vorhanden, 120 Häuser, 107 Items, 37 Aktivitäten

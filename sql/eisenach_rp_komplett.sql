@@ -3665,6 +3665,128 @@ INSERT INTO rp_migrations (`version`) VALUES ('13_struktur_ordner') ON DUPLICATE
 -- ============================================================
 INSERT INTO rp_migrations (`version`) VALUES ('14_eine_sql_komplett')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+-- ============================================================
+-- v12: GitHub-Cleanup, TODO, Mapping, Animationen
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `rp_map_props` (
+    `prop_key` VARCHAR(64) NOT NULL, `model` VARCHAR(96) NOT NULL, `category` VARCHAR(32) NOT NULL DEFAULT 'stadt',
+    `x` DOUBLE NOT NULL, `y` DOUBLE NOT NULL, `z` DOUBLE NOT NULL, `heading` DOUBLE NOT NULL DEFAULT 0,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`prop_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_map_interiors` (
+    `interior_key` VARCHAR(64) NOT NULL, `name` VARCHAR(128) NOT NULL,
+    `x` DOUBLE NOT NULL, `y` DOUBLE NOT NULL, `z` DOUBLE NOT NULL, `heading` DOUBLE NOT NULL DEFAULT 0,
+    `ix` DOUBLE NOT NULL, `iy` DOUBLE NOT NULL, `iz` DOUBLE NOT NULL, `iheading` DOUBLE NOT NULL DEFAULT 0,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`interior_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_animations` (
+    `emote_key` VARCHAR(64) NOT NULL, `name` VARCHAR(96) NOT NULL, `category` VARCHAR(32) NOT NULL DEFAULT 'neutral',
+    `dict` VARCHAR(128) NOT NULL, `clip` VARCHAR(96) NOT NULL, `duration_ms` INT NOT NULL DEFAULT -1,
+    `prop_model` VARCHAR(96) NOT NULL DEFAULT '', `prop_bone` INT NOT NULL DEFAULT 28422,
+    `loop` TINYINT(1) NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`emote_key`), KEY `idx_anim_cat` (`category`,`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO rp_map_props (prop_key, model, category, x, y, z, heading) VALUES
+('rathaus_schild','prop_sign_road_01a','stadt',-542.0,-208.0,38.0,0),
+('polizei_schild','prop_sign_road_01a','polizei',-449.0,-981.0,30.0,90),
+('feuerwehr_e57','prop_air_conelight','feuerwehr',-634.0,-121.0,39.0,0),
+('klinikum_schild','prop_sign_road_01a','rettung',-247.0,6331.0,32.0,180),
+('bahnhof_schild','prop_sign_road_01a','stadt',-1034.0,-2736.0,20.0,0),
+('opel_schild','prop_sign_road_01a','opel',-354.0,-134.0,39.0,0),
+('wartburg_schild','prop_sign_road_01a','stadt',-75.0,800.0,240.0,0),
+('gotha_schild','prop_sign_road_01a','gotha',1400.0,-1000.0,60.0,0),
+('weihnachtsmarkt_bude1','prop_gazebo_01','weihnachtsmarkt',-540.0,-200.0,38.0,45),
+('weihnachtsmarkt_bude2','prop_gazebo_01','weihnachtsmarkt',-530.0,-195.0,38.0,-45),
+('weihnachtsmarkt_baum','prop_xmas_tree_int','weihnachtsmarkt',-535.0,-198.0,38.0,0)
+ON DUPLICATE KEY UPDATE model=VALUES(model),x=VALUES(x),y=VALUES(y),z=VALUES(z),heading=VALUES(heading);
+
+INSERT INTO rp_map_interiors (interior_key, name, x, y, z, heading, ix, iy, iz, iheading) VALUES
+('rathaus','Rathaus Eisenach',-542.0,-208.0,38.0,0,-545.0,-208.0,38.0,180),
+('polizei','Polizei Eisenach',-449.0,-981.0,30.0,90,-449.0,-978.0,30.0,270),
+('feuerwehr','Feuerwehr Eisenach',-634.0,-121.0,39.0,0,-634.0,-118.0,39.0,180),
+('klinikum','St. Georg Klinikum',-247.0,6331.0,32.0,180,-247.0,6328.0,32.0,0),
+('bahnhof','Bahnhof Eisenach',-1034.0,-2736.0,20.0,0,-1034.0,-2733.0,20.0,180),
+('opel','Opel-Werk Eisenach',-354.0,-134.0,39.0,0,-354.0,-131.0,39.0,180)
+ON DUPLICATE KEY UPDATE name=VALUES(name),x=VALUES(x),y=VALUES(y),z=VALUES(z),ix=VALUES(ix),iy=VALUES(iy),iz=VALUES(iz);
+
+INSERT INTO rp_animations (emote_key, name, category, dict, clip, duration_ms, prop_model, prop_bone, loop) VALUES
+('salutieren','Salutieren','polizei','mp_player_int_uppersalute','mp_player_int_salute',3000,'',28422,0),
+('funk','Funkgeraet sprechen','polizei','random@arrests','generic_radio_chatter',-1,'prop_cs_hand_radio',28422,1),
+('notizbuch','Notizbuch schreiben','polizei','missheistdockssetup1clipboard@base','base',-1,'p_amb_clipboard_01',36029,1),
+('schlauch','Schlauch halten','feuerwehr','amb@world_human_stand_fire@male@idle_a','idle_a',-1,'',28422,1),
+('melder','Melder pruefen','feuerwehr','cellphone@','cellphone_text_read_base',-1,'prop_cs_hand_radio',28422,1),
+('erste_hilfe','Erste Hilfe leisten','rettung','amb@medic@standing@kneel@base','base',-1,'',28422,1),
+('trage','Trage schieben','rettung','amb@world_human_janitor@male@idle_a','idle_a',-1,'',28422,1),
+('schrauben','Schrauben / montieren','opel','amb@world_human_hammering@male@base','base',-1,'prop_tool_wrench',28422,1),
+('schweissen','Schweissen','opel','amb@world_human_welding@male@base','base',-1,'',28422,1),
+('handy','Handy schauen','handy','cellphone@','cellphone_text_read_base',-1,'prop_amb_phone',28422,1),
+('telefonieren','Telefonieren','handy','cellphone@','cellphone_call_listen_base',-1,'prop_amb_phone',28422,1),
+('geld_zaehlen','Geld zaehlen','bank','amb@world_human_stand_mobile@male@text@base','base',-1,'prop_cash_pile_01',28422,1),
+('haende_hoch','Haende hoch','crime','missminuteman_1ig_2','handsup_base',-1,'',28422,1),
+('maske','Maske aufsetzen','crime','mp_masks@standard_car@ds@','put_on_mask',1500,'',28422,0),
+('winken','Winken','neutral','friends@frj@ig_1','wave_c',3000,'',28422,0),
+('sitzen','Sitzen','neutral','amb@world_human_picnic@male@base','base',-1,'',28422,1),
+('kaffee','Kaffee trinken','neutral','amb@world_human_drinking@coffee@male@idle_a','idle_a',-1,'prop_amb_coffeecup_01',28422,1),
+('klatschen','Klatschen','neutral','amb@world_human_cheering@male_a','base',-1,'',28422,1)
+ON DUPLICATE KEY UPDATE name=VALUES(name),dict=VALUES(dict),clip=VALUES(clip),duration_ms=VALUES(duration_ms),prop_model=VALUES(prop_model),loop=VALUES(loop);
+
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('maps','eisenach_maps','resources/[maps]/eisenach_maps',33),
+('spieler','animationen','resources/[spieler]/animationen',34)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+
+INSERT INTO rp_migrations (`version`) VALUES ('15_cleanup_todo_mapping_animationen')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+-- v12 Menues: dunkles Blau-Schwarz + Orange, eigenstaendig, Punkte/Farben in SQL
+CREATE TABLE IF NOT EXISTS `rp_menu_items` (
+    `menu_key` VARCHAR(64) NOT NULL, `category` VARCHAR(32) NOT NULL, `title` VARCHAR(96) NOT NULL,
+    `subtitle` VARCHAR(160) NOT NULL DEFAULT '', `icon` VARCHAR(8) NOT NULL DEFAULT 'E',
+    `command` VARCHAR(96) NOT NULL DEFAULT '', `sort_order` INT NOT NULL DEFAULT 0,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`menu_key`), KEY `idx_menu_cat` (`category`,`active`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_menu_theme` (
+    `setting_key` VARCHAR(32) NOT NULL, `setting_value` VARCHAR(32) NOT NULL, PRIMARY KEY (`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_menu_theme (setting_key, setting_value) VALUES
+('bg','#0B0F1A'),('bg2','#141A2B'),('card','#16202E'),('orange','#E85D04'),('orange2','#F97316'),('muted','#9FB0C3')
+ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value);
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('haupt_charakter','haupt','Charakter','Profil, Ausweis, Schufa','C','charakter',1),
+('haupt_inventar','haupt','Inventar','Items mit Bildern','I','inventar',2),
+('haupt_handy','haupt','Handy','Anrufe, SMS, Apps','H','handyapps',3),
+('haupt_karte','haupt','Stadt','Eisenach, Gotha, Orte','S','stadt',4),
+('job_jobcenter','job','Jobcenter','Jobs direkt annehmen','J','jobcenter',1),
+('job_dienst','job','Dienst','Dienst starten/beenden','D','dienst',2),
+('job_kette','job','Arbeitskette','Naechste Station','A','kette',3),
+('fraktion_bewerben','fraktion','Fraktion','Bewerbung und Leitung','F','fraktion',1),
+('fraktion_leitstelle','fraktion','Leitstelle','110 / 112 Einsaetze','L','leitstelle',2),
+('fraktion_melder','fraktion','Divera Melder','Bereitschaft und Rueckmeldung','M','melder',3),
+('handy_apps','handy','Handy-Apps','Bank, Nachrichten, Divera','H','handyapps',1),
+('handy_sim','handy','SIM und Anbieter','Prepaid oder Vertrag','S','sim',2),
+('bank_konto','bank','Konto','EC, PayPal, Klarna','B','bankmenu',1),
+('bank_schufa','bank','Schulden und Schufa','Score und Kredite','S','schufa',2),
+('haus_liste','haus','Haeuser','120 Haeuser, alle kaufbar','H','haeuserliste',1),
+('haus_kauf','haus','Hauskauf','An jedem Wohnhaus','K','hauskauf',2),
+('fahrzeug_menu','fahrzeug','Fahrzeug','Schluessel, Garage, Tuning','F','fahrzeugmenu',1),
+('admin_menu','admin','Admin','Spieler, Reports, Rollen','A','adminmenu',1),
+('emotes_menu','emotes','Animationen','Emotes und Props','E','emote',1),
+('inventar_items','inventar','Items','Alle Items mit Bildern','I','items',1)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order);
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('spieler','menues','resources/[spieler]/menues',35)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('16_menues_design')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+-- v12 KI-Assistent Registry
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','ki_assistent','resources/[core]/ki_assistent',36)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('17_ki_assistent')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.
