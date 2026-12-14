@@ -2,8 +2,8 @@ fx_version '10.0.0'
 game 'gta5'
 lua54 'yes'
 name 'menues'
-description 'Eisenach RP Menues (SQL): Hauptmenue, Job, Fraktion, Handy, Bank, Haus, Fahrzeug, Admin, Emotes, Inventar - dunkles Blau-Schwarz mit Orange, eigenstaendig'
-version '12.0.0'
+description 'Eisenach RP Menues v17 (SQL): F1 Hauptmenue, alle Bereiche Polizei/Feuerwehr/Rettung/Gericht/Jobs/Handy/Bank/Haeuser/Fahrzeuge/Admin/Crime/Stadt/Freizeit/Inventar/Charakter, Suche, Favoriten, Verlauf, ox_target/E - dunkles Blau-Schwarz mit Orange, eigenstaendig'
+version '17.0.0'
 shared_scripts { '@ox_lib/init.lua', 'config.lua' }
 client_scripts { 'client.lua' }
 server_scripts { '@oxmysql/lib/MySQL.lua', 'server.lua' }

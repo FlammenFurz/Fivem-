@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v16
+# Eisenach RP – SQL-Neuaufbau v17
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,32 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v17 Menüs überall: alle Funktionen per Menü
+
+Daniel: „Füge überall Funktionen hinzu mit Menüs, selbständig erweitern.“
+Die Resource `menues` ist jetzt die zentrale Oberfläche, alles SQL in der
+einen Datei `sql/eisenach_rp_komplett.sql`, dunkelblau-schwarz mit Orange:
+
+- **F1 Hauptmenü** mit 20 Kategorien aus `rp_menu_categories`: Hauptmenü,
+  Favoriten, Verlauf, Polizei, Feuerwehr, Rettung, Gericht, Fraktion, Jobs,
+  Handy, Bank, Häuser, Fahrzeuge, Admin, Crime, Stadt, Freizeit, Inventar,
+  Charakter, Emotes.
+- **Über 330 Menüpunkte** in `rp_menu_items`: jede Funktion ist per Menü
+  erreichbar (Leitstelle 110, MDT, E57/Divera, Gericht, alle Jobs inkl.
+  Opel/Mining, Handy/SIM, Bank/Schufa, alle Häuser kaufbar, Fahrzeuge,
+  Admin Plus, Crime, Stadtleben, Freizeit, Inventar, Charakter).
+- **Suche** im Menü (Titel, Beschreibung, Befehl) oder `/menuesuche TEXT`,
+  **Favoriten** per ★ (`rp_menu_favorites`, `/favoriten`), **Verlauf**
+  zuletzt genutzt (`rp_menu_history`, `/menueverlauf`, Limit in SQL).
+- **Direkt-Menüs:** `/polizeimenu`, `/feuerwehrmenu`, `/rettungsmenu`,
+  `/gerichtsmenu`, `/fraktionsmenu`, `/jobmenu`, `/handymenu`, `/hausmenu`,
+  `/crimemenu`, `/stadtmenu`, `/freizeitmenu`, `/inventarmenu`,
+  `/charaktermenu`, `/emotemenu`, `/adminmenu`, `/bereich KATEGORIE`.
+- **ox_target / [E]** an Orten aus `rp_menu_targets` (Polizei, Klinikum,
+  Rathaus, Jobcenter, Handyladen, Autohaus, Makler, Bahnhof) öffnet das
+  passende Bereichs-Menü; ohne ox_target läuft der [E]-Fallback.
+- Tastatur: Pfeile + Enter, ESC schließt, Doppelklick öffnet.
 
 ## v16 Live-Test-Vorbereitung: Systemcheck + Anleitungen
 

@@ -19,3 +19,4 @@ diese Liste aktualisiert: Erledigtes löschen, Neues eintragen.
 | Mittel | Polizei-Balance nach Live-Test feinjustieren (Streifen-Bonus, Kamera-Radius, Distanzen in SQL) | Offen, v14 gebaut |
 | Mittel | v15-Balance nach Live-Test feinjustieren (Aufträge, Versicherung, Miete, Leasing, Heist-Beute, Events in SQL) | Offen, v15 gebaut |
 | Mittel | v16: Live-Test-Ergebnisse aus `/livetest` auswerten und Balance/Fehler danach feinjustieren | Offen, v16 gebaut |
+| Mittel | v17: Menü-Balance nach Live-Test (Kategorien, Favoriten, Verlauf, Target-Orte in SQL) | Offen, v17 gebaut |

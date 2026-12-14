@@ -252,3 +252,11 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/livetest` zeigt 18 Schritte; `/livetest fertig db_import` hakt ab, `/livetest offen db_import` öffnet wieder, Reset nur Owner
 - [ ] Support kann `/livetest`/`/dbstatus` sehen, aber nicht abhaken; normaler Spieler bekommt Ablehnung
 - [ ] `/backupinfo` zeigt Backup-/Update-Ablauf ohne Passwörter
+
+## v17-Checks (Menüs überall)
+
+- [ ] F1 öffnet Hauptmenü dunkelblau-schwarz/orange, 20 Kategorien sichtbar
+- [ ] Suche findet z. B. MDT, Hauskauf, Schufa; Enter/Doppelklick führt aus
+- [ ] ★ setzt Favorit, `/favoriten` zeigt ihn; `/menueverlauf` zeigt Zuletzt genutzt
+- [ ] `/polizeimenu`, `/feuerwehrmenu`, `/jobmenu`, `/bankmenu`, `/hausmenu` öffnen Bereiche
+- [ ] Am Polizei-/Klinikum-/Rathaus-Ort: ox_target oder [E] öffnet Bereichs-Menü
