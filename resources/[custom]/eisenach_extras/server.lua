@@ -704,3 +704,107 @@ RegisterCommand('melder', function(src, args)
         notify(src, '/melder komme|nicht|spaeter | /melder bereit an|aus | /melder status', 'inform')
     end
 end, false)
+
+
+-- Job-Ketten fuer alle Jobs (wie Opel, generisch aus SQL)
+local function chainStep(job, order)
+    return MySQL.single.await('SELECT * FROM rp_job_chain_steps WHERE job = ? AND sort_order = ? AND active = 1', { job, order })
+end
+local function chainProgress(citizenid, job)
+    MySQL.insert.await('INSERT IGNORE INTO rp_job_chain_progress (citizenid, job) VALUES (?, ?)', { citizenid, job })
+    return MySQL.single.await('SELECT * FROM rp_job_chain_progress WHERE citizenid = ? AND job = ?', { citizenid, job })
+end
+RegisterCommand('kette', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    local job, grade = jobOf(src)
+    if job == 'opel' then notify(src, 'Opel-Kette: /opel und /opelstatus.', 'inform'); return end
+    local chain = MySQL.single.await('SELECT * FROM rp_job_chains WHERE job = ? AND active = 1', { job })
+    if not chain then notify(src, 'Fuer deinen Job gibt es keine Kette. Erst Job annehmen (/jobcenter oder /fraktion).', 'error'); return end
+    if not onDuty(src, job) then notify(src, 'Erst Dienst beginnen: /dienst', 'error'); return end
+    local progress = chainProgress(citizenid, job)
+    local step = chainStep(job, tonumber(progress.current_step) or 1)
+    if not step then
+        MySQL.update.await('UPDATE rp_job_chain_progress SET current_step = 1 WHERE citizenid = ? AND job = ?', { citizenid, job })
+        step = chainStep(job, 1)
+    end
+    local loc = step.loc_key ~= '' and MySQL.single.await('SELECT * FROM rp_locations WHERE loc_key = ?', { step.loc_key })
+    if args[1] == 'fertig' then
+        if grade < (tonumber(step.min_grade) or 0) then notify(src, 'Rang zu niedrig fuer diesen Schritt.', 'error'); return end
+        if loc and not near(src, loc.x, loc.y, loc.z, 12.0) then
+            notify(src, 'Du musst am Schritt-Ort sein: ' .. (loc.name or step.loc_key), 'error')
+            TriggerClientEvent('eisenach_extras:waypoint', src, loc.x, loc.y, step.label)
+            return
+        end
+        if not progress.step_started_at then
+            MySQL.update.await('UPDATE rp_job_chain_progress SET step_started_at = NOW() WHERE citizenid = ? AND job = ?', { citizenid, job })
+            notify(src, step.label .. ' laeuft (' .. step.duration_sec .. ' Sek.). Danach /kette fertig.', 'inform')
+            TriggerClientEvent('eisenach_extras:chainProgress', src, step.label, tonumber(step.duration_sec) or 30)
+            return
+        end
+        local elapsed = MySQL.single.await('SELECT TIMESTAMPDIFF(SECOND, step_started_at, NOW()) AS s FROM rp_job_chain_progress WHERE citizenid = ? AND job = ?', { citizenid, job })
+        if elapsed and tonumber(elapsed.s) < (tonumber(step.duration_sec) or 30) then
+            notify(src, 'Noch ' .. ((tonumber(step.duration_sec) or 30) - tonumber(elapsed.s)) .. ' Sekunden arbeiten.', 'warning'); return
+        end
+        local reward = tonumber(step.reward) or 0
+        local rating = nil
+        if tonumber(chain.rating_enabled) == 1 then
+            rating = math.max(1, math.min(5, math.random(3, 5) + (grade >= 2 and 1 or 0)))
+            reward = reward + rating * 5
+            MySQL.insert.await([[INSERT INTO rp_job_ratings (citizenid, job, rating_sum, rating_count) VALUES (?, ?, ?, 1)
+                ON DUPLICATE KEY UPDATE rating_sum = rating_sum + VALUES(rating_sum), rating_count = rating_count + 1]],
+                { citizenid, job, rating })
+        end
+        addMoney(citizenid, 'balance', reward, 'Job-Kette ' .. chain.label .. ': ' .. step.label)
+        MySQL.insert.await('INSERT INTO rp_job_chain_log (citizenid, job, step_key, reward, rating) VALUES (?, ?, ?, ?, ?)',
+            { citizenid, job, step.step_key, reward, rating })
+        local nextStep = chainStep(job, (tonumber(step.sort_order) or 1) + 1)
+        if nextStep then
+            MySQL.update.await('UPDATE rp_job_chain_progress SET current_step = ?, step_started_at = NULL WHERE citizenid = ? AND job = ?',
+                { nextStep.sort_order, citizenid, job })
+            notify(src, step.label .. ' fertig (+' .. euro(reward) .. (rating and (', Fahrgast-Bewertung ' .. rating .. '/5 Sterne') or '')
+                .. '). Naechster Schritt: ' .. nextStep.label .. ' (/kette)', 'success')
+        else
+            local shift = (tonumber(progress.shift_completed) or 0) + 1
+            local bonus = 0
+            if shift >= (tonumber(chain.shift_goal) or 3) and tonumber(progress.shift_bonus_paid) ~= 1 then
+                bonus = tonumber(chain.shift_bonus) or 0
+                addMoney(citizenid, 'balance', bonus, 'Schichtbonus ' .. chain.label)
+            end
+            MySQL.update.await([[UPDATE rp_job_chain_progress SET current_step = 1, step_started_at = NULL,
+                chains_completed = chains_completed + 1, shift_completed = ?, shift_bonus_paid = ?
+                WHERE citizenid = ? AND job = ?]],
+                { shift, bonus > 0 and 1 or tonumber(progress.shift_bonus_paid) or 0, citizenid, job })
+            notify(src, 'Kette fertig: ' .. chain.label .. ' (+' .. euro(reward)
+                .. (bonus > 0 and (', Schichtbonus +' .. euro(bonus)) or '') .. '). Neue Kette: /kette', 'success')
+        end
+        log('jobkette', citizenid, job .. ' ' .. step.step_key)
+        return
+    end
+    notify(src, chain.label .. ' - Schritt ' .. step.sort_order .. ': ' .. step.label
+        .. ' (' .. step.duration_sec .. ' Sek., ' .. euro(step.reward) .. '). Am Ort: /kette fertig', 'inform')
+    if loc then TriggerClientEvent('eisenach_extras:waypoint', src, loc.x, loc.y, step.label) end
+end, false)
+
+-- Handy-Apps vertieft: aktuelle Daten aus SQL in einem Menue
+RegisterCommand('handyapps', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    local apps = MySQL.query.await('SELECT * FROM rp_phone_apps WHERE active = 1 ORDER BY sort_order') or {}
+    local acc = ensureAccount(citizenid)
+    local calls = MySQL.query.await([[SELECT * FROM rp_phone_calls WHERE from_citizenid = ? OR to_citizenid = ?
+        ORDER BY id DESC LIMIT 5]], { citizenid, citizenid }) or {}
+    local sms = MySQL.query.await([[SELECT * FROM rp_phone_messages WHERE from_citizenid = ? OR to_citizenid = ?
+        ORDER BY id DESC LIMIT 5]], { citizenid, citizenid }) or {}
+    local ads = MySQL.query.await('SELECT * FROM rp_classifieds ORDER BY id DESC LIMIT 5') or {}
+    local news = MySQL.query.await('SELECT * FROM rp_news ORDER BY id DESC LIMIT 5') or {}
+    local offers = MySQL.query.await('SELECT * FROM rp_job_offers ORDER BY id DESC LIMIT 5') or {}
+    local job = jobOf(src)
+    local divera = {}
+    if job == 'feuerwehr' or job == 'ambulance' then
+        divera = MySQL.query.await('SELECT * FROM rp_pager_alerts WHERE faction = ? ORDER BY id DESC LIMIT 5',
+            { job == 'feuerwehr' and 'feuerwehr' or 'rettung' }) or {}
+    end
+    TriggerClientEvent('eisenach_extras:handyApps', src, {
+        apps = apps, balance = acc.balance, cash = acc.cash, calls = calls, sms = sms,
+        ads = ads, news = news, offers = offers, divera = divera,
+    })
+end, false)

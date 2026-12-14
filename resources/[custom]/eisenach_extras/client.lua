@@ -211,3 +211,37 @@ RegisterNetEvent('eisenach_extras:pager', function(faction, alert, volume)
         siren = alert.siren == true, volume = volume })
     if alert.x and alert.y then SetNewWaypoint(tonumber(alert.x) + 0.0, tonumber(alert.y) + 0.0) end
 end)
+
+
+RegisterNetEvent('eisenach_extras:chainProgress', function(label, duration)
+    if lib.progressBar then
+        lib.progressBar({ duration = (tonumber(duration) or 30) * 1000, label = label,
+            useWhileDead = false, canCancel = true })
+    end
+end)
+
+RegisterNetEvent('eisenach_extras:handyApps', function(data)
+    local options = {}
+    local function section(title, lines, hint)
+        options[#options + 1] = { title = title, description = #lines > 0 and table.concat(lines, '\n') or 'Keine Eintraege.',
+            onSelect = function() if hint then ExecuteCommand(hint:gsub('^/', '')) end end }
+    end
+    local callLines, smsLines, adLines, newsLines, offerLines, diveraLines = {}, {}, {}, {}, {}, {}
+    for _, c in ipairs(data.calls or {}) do callLines[#callLines + 1] = '#' .. c.id .. ' ' .. tostring(c.status) end
+    for _, m in ipairs(data.sms or {}) do smsLines[#smsLines + 1] = tostring(m.body or m.message or ''):sub(1, 60) end
+    for _, a in ipairs(data.ads or {}) do adLines[#adLines + 1] = a.title .. (a.price and (' - ' .. a.price .. ' Euro') or '') end
+    for _, n in ipairs(data.news or {}) do newsLines[#newsLines + 1] = n.title end
+    for _, o in ipairs(data.offers or {}) do offerLines[#offerLines + 1] = o.title end
+    for _, d in ipairs(data.divera or {}) do diveraLines[#diveraLines + 1] = '#' .. d.id .. ' ' .. d.keyword .. ' P' .. d.priority end
+    section('Anrufe', callLines, '/anrufe')
+    section('SMS', smsLines, '/sms')
+    section('Sparkasse / Bank', { 'Konto: ' .. string.format('%.2f Euro', tonumber(data.balance) or 0),
+        'Bargeld: ' .. string.format('%.2f Euro', tonumber(data.cash) or 0) }, '/bankmenu')
+    section('Kleinanzeigen', adLines, '/kleinanzeigen')
+    section('Stadtnachrichten', newsLines, '/news')
+    section('Jobangebote', offerLines, '/auftrag')
+    section('Divera Melder', diveraLines, '/melder status')
+    section('Wetter', { 'Eisenach: wechselhaft, Wartburg-Blick klar.' }, '/wetter')
+    lib.registerContext({ id = 'eisenach_handyapps', title = 'Handy-Apps', options = options })
+    lib.showContext('eisenach_handyapps')
+end)

@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v8
+# Eisenach RP – SQL-Neuaufbau v9
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -558,4 +558,30 @@ neu starten, `/dbreload`.
    `rp_pager_responses`). Nur Mitglieder im Dienst oder mit
    Melder-Bereitschaft. **Rettungsdienst: Melder, aber keine E57-Sirene.
    Polizei: Dispatch/Funk, keine Sirene.**
+
+## Update auf v9: Job-Ketten, Handy-Apps, neue Orte
+
+- **Job-Ketten für alle Jobs wie Opel** (`rp_job_chains`,
+  `rp_job_chain_steps`, Fortschritt/Log/Bewertungen in SQL): Mechaniker
+  (Diagnose/Ersatzteile/Reparatur/Probefahrt), Taxi (Fahrgast-Bewertung
+  1–5 Sterne mit Bonus), Bus (Linienplan mit Haltestellen), Paket
+  (Touren), Müll (Routen), Lieferung (Eisenach–Gotha), Shop
+  (Kasse/Regale), Polizei (Streife/Kontrolle/Bericht), Rettung
+  (Behandlung/Transport/Übergabe), Feuerwehr (Löschen/Technik), dazu
+  Presse, Makler und Richter. Ablauf: `/kette` zeigt Schritt + Wegpunkt,
+  am Ort `/kette fertig` startet die Arbeitsdauer (Fortschrittsbalken),
+  danach erneut `/kette fertig` für Belohnung. 3 Ketten pro Schicht =
+  Schichtbonus (in SQL einstellbar). Opel-Kette bleibt wie bisher.
+- **Handy-UI vertieft:** `/handyapps` öffnet alle Apps mit aktuellen
+  SQL-Daten: Anrufe, SMS, Sparkasse/Bank (Konto/Bargeld),
+  Kleinanzeigen, Stadtnachrichten, Jobangebote, Divera-Melder
+  (Feuerwehr/Rettung) und Wetter. App-Katalog in `rp_phone_apps`.
+- **Neue Orte:** Waltershausen, Bad Salzungen, Ruhla und Wutha-Farnroda
+  als Orte in SQL (`rp_cities`, `rp_locations`, Zuständigkeiten
+  Polizei/Rettung, Bus-Linien ab Eisenach) mit je 8 kaufbaren Häusern –
+  gesamt jetzt 120 Häuser, alle kaufbar. Thematisch auf der GTA-Karte
+  platziert, keine echte Karte.
+
+**Update:** `sql/12_jobketten_handy_orte.sql` importieren, Server neu
+starten, `/dbreload`.
 

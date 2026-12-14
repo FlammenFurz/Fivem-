@@ -229,4 +229,9 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
   Rettungsdienst bekommen Divera-24/7-Melder mit Rückmeldung
   (komme/komme nicht/später) und Verlauf in SQL. Rettung bekommt keine
   Sirene, Polizei nur Dispatch/Funk.
+- **v9 Weiterbau:** Job-Ketten für alle Jobs wie Opel (Schritte, Dauer,
+  Belohnung, Schichtbonus, Taxi-Sterne in SQL), Handy-Apps mit aktuellen
+  Daten (Anrufe/SMS/Bank/Kleinanzeigen/News/Jobs/Divera) und neue Orte
+  Waltershausen, Bad Salzungen, Ruhla, Wutha-Farnroda mit Häusern,
+  Bus-Linien und Zuständigkeiten – alles per Datenbank, 100% Selfmade.
 

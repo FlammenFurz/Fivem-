@@ -134,3 +134,9 @@
 - [ ] 112 mit „Brand …“ löst E57 in Eisenach aus + Divera-Melder Feuerwehr; 112 ohne Feuer nur Melder Rettung, keine Sirene; 110 keine Sirene/Melder.
 - [ ] `/probealarm gotha` nur Feuerwehr-Leitung/Admin; `/melder bereit an`, Rückmeldung komme/nicht/spaeter und `/melder status` stimmen.
 
+## v9-Checks (Job-Ketten, Handy-Apps, neue Orte)
+- [ ] SQL 12 importiert; `/kette` als Mechaniker/Taxi/Bus/Paket/Müll/Lieferant/Shop/Polizei/Rettung/Feuerwehr im Dienst zeigt Schritt + Wegpunkt.
+- [ ] Am Ort `/kette fertig` startet Dauer, zu früh fertig wird abgelehnt, Belohnung nur einmal, Taxi gibt Sterne + Bonus, Schichtbonus nach 3 Ketten.
+- [ ] `/handyapps` zeigt Anrufe/SMS/Bank/Kleinanzeigen/News/Jobangebote/Divera/Wetter mit aktuellen Daten.
+- [ ] `/stadt` zeigt Waltershausen, Bad Salzungen, Ruhla, Wutha-Farnroda; Häuser dort kaufbar; Bus-Linien ab Eisenach gehen.
+
