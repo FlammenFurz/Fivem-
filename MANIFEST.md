@@ -219,7 +219,7 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
   KI-API nur serverseitig ohne Key im Client).
 - **Alles per Datenbank:** Zielpunkte, Stashes, Funkkanäle, Tuning-Preise,
   Rechnungen, Gangs, Territorien, NPCs, Dialoge, Quests und NPC-Shops
-  stehen in SQL (`sql/11_fehlende_teile.sql`), Werte per `/dbreload`.
+  stehen in SQL (`sql/eisenach_rp_komplett.sql`), Werte per `/dbreload`.
 - **100% Selfmade bleibt:** Keine gekauften/geleakten/kopierten Scripts,
   kein lb-phone, ps-mdt, Renewed-Banking oder qbx_hud. Frameworks sind
   nur Abhängigkeiten, die Daniel per txAdmin-Rezept installiert.
@@ -237,7 +237,7 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
 
 ## Struktur (v10, eigene Ordner)
 
-Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (sql/13). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
+Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (in sql/eisenach_rp_komplett.sql). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
 
 ```
 resources/
@@ -284,3 +284,9 @@ resources/
 ```
 
 Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Divera ohne Sirene. Polizei: Leitstelle/MDT/Fahndung. Job-Ordner (taxi, bus, muell, paket, lieferung, shop) haben eigenen Dienstplan/Wegpunkt, Dienst/Gehalt/Ketten laufen zentral ueber jobcenter. Opel und Werkstatt haben ihren eigenen Code (Produktionskette bzw. Schluessel/Tuning).
+
+## v11 – Alles als eine SQL
+- Leitprinzip: **Eine SQL-Datei** `sql/eisenach_rp_komplett.sql` für die
+  komplette Datenbank (154 Tabellen, alle Seeds). Alte Einzeldateien sind
+  veraltet und nur noch Archiv in `sql/archiv/`. Installation: MariaDB,
+  eine SQL importieren, txAdmin QBox, custom.cfg.

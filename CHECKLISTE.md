@@ -2,9 +2,7 @@
 
 ## Installation
 - [ ] MariaDB 10.9+ installiert, Datenbank `eisenach_rp` + Benutzer angelegt
-- [ ] `sql/01_grund.sql` importiert (53 Tabellen)
-- [ ] `sql/02_seed.sql` importiert (Jobs, 64 Häuser, Fahrzeuge, Shops)
-- [ ] `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql` und `sql/06_gotha.sql` importiert (87 Tabellen, 50 Items mit Bildern, 7 Opel-Stationen, 2 Städte, 88 Häuser)
+- [ ] Nur eine SQL importiert: `sql/eisenach_rp_komplett.sql` (154 Tabellen, 15 Jobs, 120 Häuser, 107 Items mit Bildern)
 - [ ] txAdmin eingerichtet, eigener Cfx.re-Schlüssel eingetragen (nicht im Chat!)
 - [ ] QBox-Rezept ausgeführt (ox_lib, oxmysql, ox_inventory, qbx_core)
 - [ ] Kategorie-Ordner aus `resources/` in den Server kopiert
@@ -103,7 +101,7 @@
 - [ ] Tasten in `rp_settings` ändern (`key_handy` usw.), `/dbreload`, neue Taste wirkt
 
 ## v6 Bezahlen / Schulden / Schufa
-- [ ] SQL 09 importiert (102 Tabellen, 64 Items inkl. EC-/Kreditkarten/Gutschein mit Bildern).
+- [ ] Eine SQL `sql/eisenach_rp_komplett.sql` importiert (102 Tabellen, 64 Items inkl. EC-/Kreditkarten/Gutschein mit Bildern).
 - [ ] `/eckarte beantragen PIN` bei Sparkasse: Karte + Item, Kontaktlos/Tageslimit, 3x falsche PIN sperrt.
 - [ ] Shop-Kauf mit jeder Methode: Bargeld, EC (PIN über 50 €), SEPA, PayPal, Klarna Rechnung/Raten, Visa, Mastercard, NFC, Gutschein.
 - [ ] `/paypal eroeffnen` + aufladen; `/klarna eroeffnen` Rahmen nach Score; Ablehnung unter Mindest-Score.
@@ -112,7 +110,7 @@
 
 
 ## v7-Checks (Aktivitäten, Crime, NPC-Zeugen)
-- [ ] SQL 10 importiert (124 Tabellen, 104 Items mit Bildern, 37 Aktivitäten in `rp_activities`).
+- [ ] Eine SQL `sql/eisenach_rp_komplett.sql` importiert (124 Tabellen, 104 Items mit Bildern, 37 Aktivitäten in `rp_activities`).
 - [ ] `/aktivitaeten` zeigt Crime + Neutral mit Wegpunkten; am Ort [E] öffnet das Menü.
 - [ ] Bankraub Eisenach: ohne 2 Polizei im Dienst abgelehnt; mit Team/Tresor-Minispiel Beute markiertes Geld, Alarm 110, Fahndung, `/geldwaesche` zahlt nach Gebühr.
 - [ ] Bankraub/Juwelenraub Gotha: Meldung an Polizeiinspektion Gotha; Juwelen-Beute beim `/hehler` mit Abschlag verkaufen.
@@ -122,7 +120,7 @@
 - [ ] Neutral: Angeln/Jagen/Bergbau/Holz/Farming/Schatz/Foto/Zeitung/Musik/Fitness/Schwimmen/Fahrrad/Flohmarkt/Auktion/Lotterie/Casino/Dating/Haustier/Garten geben Item/Geld/XP nur einmal pro Session.
 
 ## v8-Checks (nur fehlende Teile)
-- [ ] SQL 11 importiert; ox_target/pma-voice/illenium-appearance/qbx_multicharacter per txAdmin-Rezept installiert, Startreihenfolge aus custom.cfg.
+- [ ] Eine SQL `sql/eisenach_rp_komplett.sql` importiert; ox_target/pma-voice/illenium-appearance/qbx_multicharacter per txAdmin-Rezept installiert, Startreihenfolge aus custom.cfg.
 - [ ] Auge/Alt an Jobcenter/Rathaus/Polizei/Klinikum/Handyladen/Autohaus zeigt SQL-Labels; ohne ox_target geht [E] am Ort.
 - [ ] `/lager` am eigenen Haus, `/gang lager`, `/assevaten` nur Polizei im Dienst; Stash-Inhalte bleiben nach Neustart.
 - [ ] `/funk 2` nur Polizei im Dienst mit Funkgerät; falscher Job/Dienst wird abgelehnt; `/funk aus` geht.
@@ -135,14 +133,14 @@
 - [ ] `/probealarm gotha` nur Feuerwehr-Leitung/Admin; `/melder bereit an`, Rückmeldung komme/nicht/spaeter und `/melder status` stimmen.
 
 ## v9-Checks (Job-Ketten, Handy-Apps, neue Orte)
-- [ ] SQL 12 importiert; `/kette` als Mechaniker/Taxi/Bus/Paket/Müll/Lieferant/Shop/Polizei/Rettung/Feuerwehr im Dienst zeigt Schritt + Wegpunkt.
+- [ ] Eine SQL `sql/eisenach_rp_komplett.sql` importiert; `/kette` als Mechaniker/Taxi/Bus/Paket/Müll/Lieferant/Shop/Polizei/Rettung/Feuerwehr im Dienst zeigt Schritt + Wegpunkt.
 - [ ] Am Ort `/kette fertig` startet Dauer, zu früh fertig wird abgelehnt, Belohnung nur einmal, Taxi gibt Sterne + Bonus, Schichtbonus nach 3 Ketten.
 - [ ] `/handyapps` zeigt Anrufe/SMS/Bank/Kleinanzeigen/News/Jobangebote/Divera/Wetter mit aktuellen Daten.
 - [ ] `/stadt` zeigt Waltershausen, Bad Salzungen, Ruhla, Wutha-Farnroda; Häuser dort kaufbar; Bus-Linien ab Eisenach gehen.
 
 ## Struktur (v10, eigene Ordner)
 
-Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (sql/13). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
+Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (in sql/eisenach_rp_komplett.sql). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
 
 ```
 resources/
@@ -189,3 +187,7 @@ resources/
 ```
 
 Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Divera ohne Sirene. Polizei: Leitstelle/MDT/Fahndung. Job-Ordner (taxi, bus, muell, paket, lieferung, shop) haben eigenen Dienstplan/Wegpunkt, Dienst/Gehalt/Ketten laufen zentral ueber jobcenter. Opel und Werkstatt haben ihren eigenen Code (Produktionskette bzw. Schluessel/Tuning).
+
+## v11 – Alles als eine SQL
+- [ ] Nur `sql/eisenach_rp_komplett.sql` importiert, keine Einzeldateien aus `sql/archiv/`
+- [ ] 154 Tabellen vorhanden, 120 Häuser, 107 Items, 37 Aktivitäten

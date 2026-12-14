@@ -1,0 +1,3670 @@
+-- ============================================================
+-- Eisenach RP - KOMPLETTE Datenbank in EINER SQL-Datei (v11)
+-- 100% Selfmade, alles per Datenbank, keine JSON-Spieldaten.
+-- ============================================================
+-- Installation:
+--   1. MariaDB-Datenbank anlegen (z. B. eisenach_rp, utf8mb4)
+--   2. NUR diese eine Datei importieren:
+--        mysql -u BENUTZER -p eisenach_rp < sql/eisenach_rp_komplett.sql
+--      oder per HeidiSQL / phpMyAdmin importieren.
+--   3. txAdmin QBox-Recipe installieren, config/custom.cfg anpassen.
+-- Diese Datei enthaelt alle Stufen 01-13 in der richtigen Reihenfolge
+-- (154 Tabellen inkl. Seeds: Jobs, 120 Haeuser, 107 Items mit Bildern,
+-- Orte, Aktivitaeten, Einstellungen, Registry).
+-- Erneuter Import ist soweit moeglich idempotent
+-- (CREATE TABLE IF NOT EXISTS, INSERT ... ON DUPLICATE KEY UPDATE /
+-- INSERT IGNORE, ADD COLUMN/INDEX IF NOT EXISTS).
+-- ============================================================
+SET NAMES utf8mb4;
+SET time_zone = '+01:00';
+SET FOREIGN_KEY_CHECKS = 0;
+SET UNIQUE_CHECKS = 0;
+
+
+-- ============================================================
+-- Stufe: 01_grund.sql
+-- ============================================================
+
+
+CREATE TABLE IF NOT EXISTS `rp_migrations` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `version` VARCHAR(64) NOT NULL,
+    `applied_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_version` (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_players` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `license` VARCHAR(128) NOT NULL,
+    `steam` VARCHAR(64) NULL,
+    `name` VARCHAR(128) NOT NULL DEFAULT '',
+    `first_seen` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `last_seen` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `playtime_minutes` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_license` (`license`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_characters` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `license` VARCHAR(128) NOT NULL,
+    `firstname` VARCHAR(64) NOT NULL DEFAULT '',
+    `lastname` VARCHAR(64) NOT NULL DEFAULT '',
+    `birthdate` DATE NULL,
+    `origin` VARCHAR(128) NOT NULL DEFAULT 'Eisenach',
+    `phone` VARCHAR(24) NULL,
+    `job` VARCHAR(64) NOT NULL DEFAULT 'arbeitslos',
+    `job_grade` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `second_job` VARCHAR(64) NULL,
+    `position` VARCHAR(255) NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_citizenid` (`citizenid`), KEY `idx_license` (`license`), KEY `idx_phone` (`phone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_accounts` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `iban` VARCHAR(34) NOT NULL,
+    `balance` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+    `cash` DECIMAL(14,2) NOT NULL DEFAULT 500.00,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_citizenid` (`citizenid`), UNIQUE KEY `uq_iban` (`iban`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_transactions` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `type` VARCHAR(32) NOT NULL,
+    `amount` DECIMAL(14,2) NOT NULL,
+    `balance_after` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+    `reason` VARCHAR(255) NOT NULL DEFAULT '',
+    `counterparty` VARCHAR(64) NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_citizenid` (`citizenid`), KEY `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_jobs` (
+    `name` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `type` VARCHAR(32) NOT NULL DEFAULT 'civil',
+    `whitelist` TINYINT(1) NOT NULL DEFAULT 0,
+    `duty_x` FLOAT NOT NULL DEFAULT 0,
+    `duty_y` FLOAT NOT NULL DEFAULT 0,
+    `duty_z` FLOAT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_job_grades` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `job` VARCHAR(64) NOT NULL,
+    `grade` TINYINT UNSIGNED NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `salary_hour` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `is_boss` TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_job_grade` (`job`,`grade`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_player_jobs` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `job` VARCHAR(64) NOT NULL,
+    `grade` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `on_duty` TINYINT(1) NOT NULL DEFAULT 0,
+    `duty_since` TIMESTAMP NULL,
+    `total_minutes` INT UNSIGNED NOT NULL DEFAULT 0,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_citizen_job` (`citizenid`,`job`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_vehicles_catalog` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `model` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `category` VARCHAR(64) NOT NULL,
+    `price` DECIMAL(12,2) NOT NULL,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_model` (`model`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_player_vehicles` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `model` VARCHAR(64) NOT NULL,
+    `plate` VARCHAR(16) NOT NULL,
+    `garage` VARCHAR(64) NOT NULL DEFAULT 'bahnhof',
+    `state` VARCHAR(32) NOT NULL DEFAULT 'garage',
+    `fuel` FLOAT NOT NULL DEFAULT 80,
+    `body_health` FLOAT NOT NULL DEFAULT 1000,
+    `engine_health` FLOAT NOT NULL DEFAULT 1000,
+    `tuev_until` DATE NULL,
+    `impound_fee` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_plate` (`plate`), KEY `idx_citizenid` (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_vehicle_keys` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `vehicle_id` INT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_veh_citizen` (`vehicle_id`,`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_houses` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `address` VARCHAR(191) NOT NULL,
+    `district` VARCHAR(64) NOT NULL,
+    `price` DECIMAL(14,2) NOT NULL,
+    `rooms` TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    `garage` TINYINT(1) NOT NULL DEFAULT 0,
+    `x` FLOAT NOT NULL,
+    `y` FLOAT NOT NULL,
+    `z` FLOAT NOT NULL,
+    `owner_citizenid` VARCHAR(32) NULL,
+    `monthly_costs` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `alarm` TINYINT(1) NOT NULL DEFAULT 0,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_address` (`address`), KEY `idx_owner_citizenid` (`owner_citizenid`), KEY `idx_district` (`district`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_house_keys` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `house_id` INT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_house_citizen` (`house_id`,`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_house_payments` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `house_id` INT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `amount` DECIMAL(12,2) NOT NULL,
+    `type` VARCHAR(32) NOT NULL,
+    `due_at` DATE NULL,
+    `paid_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_house_id` (`house_id`), KEY `idx_citizenid` (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_house_requests` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `x` FLOAT NOT NULL,
+    `y` FLOAT NOT NULL,
+    `z` FLOAT NOT NULL,
+    `district` VARCHAR(64) NOT NULL DEFAULT 'Eisenach',
+    `rooms` TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    `price_offer` DECIMAL(14,2) NOT NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'offen',
+    `decided_by` VARCHAR(64) NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_companies` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `name` VARCHAR(128) NOT NULL,
+    `type` VARCHAR(64) NOT NULL,
+    `owner_citizenid` VARCHAR(32) NOT NULL,
+    `balance` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_name` (`name`), KEY `idx_owner_citizenid` (`owner_citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_company_members` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `company_id` INT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `role` VARCHAR(64) NOT NULL DEFAULT 'Mitarbeiter',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_company_citizen` (`company_id`,`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_company_stock` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `company_id` INT UNSIGNED NOT NULL,
+    `item` VARCHAR(64) NOT NULL,
+    `amount` INT NOT NULL DEFAULT 0,
+    `sell_price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_company_item` (`company_id`,`item`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_inventory_extra` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `item` VARCHAR(64) NOT NULL,
+    `amount` INT NOT NULL DEFAULT 0,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_citizen_item` (`citizenid`,`item`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_admin_bans` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `license` VARCHAR(128) NOT NULL,
+    `citizenid` VARCHAR(32) NULL,
+    `reason` VARCHAR(255) NOT NULL,
+    `banned_by` VARCHAR(128) NOT NULL,
+    `expires_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_license` (`license`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_admin_warns` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `reason` VARCHAR(255) NOT NULL,
+    `warned_by` VARCHAR(128) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_citizenid` (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_admin_logs` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `admin` VARCHAR(128) NOT NULL,
+    `action` VARCHAR(64) NOT NULL,
+    `target` VARCHAR(128) NULL,
+    `details` VARCHAR(512) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_reports` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `category` VARCHAR(64) NOT NULL DEFAULT 'Support',
+    `message` VARCHAR(512) NOT NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'offen',
+    `assigned_to` VARCHAR(128) NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_whitelist` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `license` VARCHAR(128) NOT NULL,
+    `note` VARCHAR(255) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_license` (`license`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_logs` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `category` VARCHAR(64) NOT NULL,
+    `citizenid` VARCHAR(32) NULL,
+    `message` VARCHAR(512) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_category` (`category`), KEY `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_needs` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `hunger` TINYINT UNSIGNED NOT NULL DEFAULT 100,
+    `thirst` TINYINT UNSIGNED NOT NULL DEFAULT 100,
+    `stress` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_licenses` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `type` VARCHAR(64) NOT NULL,
+    `points` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `issued_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `expires_at` DATE NULL,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_citizen_type` (`citizenid`,`type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_phone_contacts` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `contact_citizenid` VARCHAR(32) NOT NULL,
+    `name` VARCHAR(128) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_contact` (`citizenid`,`contact_citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_phone_messages` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `from_citizenid` VARCHAR(32) NOT NULL,
+    `to_citizenid` VARCHAR(32) NOT NULL,
+    `message` VARCHAR(512) NOT NULL,
+    `read_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_to_citizenid` (`to_citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_phone_calls` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `from_citizenid` VARCHAR(32) NOT NULL,
+    `to_number` VARCHAR(24) NOT NULL,
+    `to_citizenid` VARCHAR(32) NULL,
+    `agency` VARCHAR(32) NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'klingelt',
+    `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ended_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`), KEY `idx_status` (`status`), KEY `idx_agency` (`agency`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_outfits` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `name` VARCHAR(64) NOT NULL,
+    `data` TEXT NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_outfit` (`citizenid`,`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_skills` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `skill` VARCHAR(64) NOT NULL,
+    `xp` INT UNSIGNED NOT NULL DEFAULT 0,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_skill` (`citizenid`,`skill`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_shop_items` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `shop` VARCHAR(64) NOT NULL,
+    `item` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `price` DECIMAL(10,2) NOT NULL,
+    `stock` INT NOT NULL DEFAULT 100,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_shop_item` (`shop`,`item`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_dispatchers` (
+    `agency` VARCHAR(32) NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `since` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`agency`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_dispatch_calls` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `agency` VARCHAR(32) NOT NULL,
+    `caller_citizenid` VARCHAR(32) NULL,
+    `description` VARCHAR(512) NOT NULL,
+    `priority` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    `x` FLOAT NOT NULL DEFAULT 0,
+    `y` FLOAT NOT NULL DEFAULT 0,
+    `z` FLOAT NOT NULL DEFAULT 0,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'offen',
+    `assigned_citizenid` VARCHAR(32) NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_agency` (`agency`), KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_dispatch_units` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `agency` VARCHAR(32) NOT NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'frei',
+    `call_id` INT UNSIGNED NULL,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_mdt_reports` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `author_citizenid` VARCHAR(32) NOT NULL,
+    `subject_citizenid` VARCHAR(32) NULL,
+    `title` VARCHAR(191) NOT NULL,
+    `body` TEXT NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_subject_citizenid` (`subject_citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_warrants` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `reason` VARCHAR(512) NOT NULL,
+    `issued_by` VARCHAR(128) NOT NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_citizenid` (`citizenid`), KEY `idx_active` (`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_evidence` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `label` VARCHAR(191) NOT NULL,
+    `description` VARCHAR(512) NOT NULL DEFAULT '',
+    `secured_by` VARCHAR(32) NOT NULL,
+    `case_id` INT UNSIGNED NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_case_id` (`case_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_court_cases` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `defendant_citizenid` VARCHAR(32) NOT NULL,
+    `charge` VARCHAR(512) NOT NULL,
+    `judge_citizenid` VARCHAR(32) NULL,
+    `hearing_at` TIMESTAMP NULL,
+    `verdict` VARCHAR(512) NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'offen',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_jail` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `reason` VARCHAR(512) NOT NULL,
+    `minutes` INT UNSIGNED NOT NULL,
+    `bail` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    `released_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_citizenid` (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_fines` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `amount` DECIMAL(10,2) NOT NULL,
+    `reason` VARCHAR(255) NOT NULL,
+    `issued_by` VARCHAR(32) NOT NULL,
+    `paid_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_citizenid` (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_market_listings` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `seller_citizenid` VARCHAR(32) NOT NULL,
+    `item` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `price` DECIMAL(12,2) NOT NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'offen',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_classifieds` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `title` VARCHAR(191) NOT NULL,
+    `body` VARCHAR(512) NOT NULL,
+    `price` DECIMAL(12,2) NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_news` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `author_citizenid` VARCHAR(32) NOT NULL,
+    `title` VARCHAR(191) NOT NULL,
+    `body` TEXT NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_job_offers` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `company_id` INT UNSIGNED NULL,
+    `title` VARCHAR(191) NOT NULL,
+    `body` VARCHAR(512) NOT NULL,
+    `salary` DECIMAL(10,2) NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_daily_tasks` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `task` VARCHAR(128) NOT NULL,
+    `progress` INT UNSIGNED NOT NULL DEFAULT 0,
+    `goal` INT UNSIGNED NOT NULL DEFAULT 1,
+    `reward` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `task_date` DATE NOT NULL,
+    `done_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_daily` (`citizenid`,`task`,`task_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_achievements` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `achievement` VARCHAR(128) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_achievement` (`citizenid`,`achievement`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_pets` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `type` VARCHAR(32) NOT NULL,
+    `name` VARCHAR(64) NOT NULL,
+    `hunger` TINYINT UNSIGNED NOT NULL DEFAULT 100,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_citizenid` (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_crafting_recipes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `result_item` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `ingredients` VARCHAR(512) NOT NULL,
+    `duration_sec` INT UNSIGNED NOT NULL DEFAULT 30,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_result` (`result_item`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_leases` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `business` VARCHAR(64) NOT NULL,
+    `tenant_citizenid` VARCHAR(32) NOT NULL,
+    `weekly_rent` DECIMAL(12,2) NOT NULL,
+    `revenue_share` DECIMAL(5,2) NOT NULL DEFAULT 0.70,
+    `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`id`), KEY `idx_business` (`business`), KEY `idx_active` (`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_restaurant_orders` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `dish` VARCHAR(128) NOT NULL,
+    `price` DECIMAL(10,2) NOT NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'bestellt',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_tuev` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `plate` VARCHAR(16) NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `result` VARCHAR(32) NOT NULL,
+    `valid_until` DATE NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_plate` (`plate`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('01_grund')
+ON DUPLICATE KEY UPDATE `version` = VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 02_seed.sql
+-- ============================================================
+
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('arbeitslos','Arbeitslos','civil',0,0,0,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('arbeitslos',0,'Arbeitslos',0.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('police','Polizei Eisenach','leo',1,441.0,-981.0,30.7) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('police',0,'Polizeianwärter',16.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('police',1,'Polizeimeister',21.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('police',2,'Polizeiobermeister',25.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('police',3,'Polizeihauptmeister',30.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('police',4,'Polizeidirektor',38.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('ambulance','Rettungsdienst St. Georg Klinikum','ems',1,295.0,-1446.0,29.9) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('ambulance',0,'Rettungssanitäter in Ausbildung',15.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('ambulance',1,'Rettungssanitäter',20.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('ambulance',2,'Notfallsanitäter',26.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('ambulance',3,'Leitender Notarzt',36.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('feuerwehr','Feuerwehr Eisenach','ems',1,1193.0,-1464.0,34.7) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('feuerwehr',0,'Feuerwehranwärter',15.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('feuerwehr',1,'Feuerwehrmann',20.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('feuerwehr',2,'Oberbrandmeister',26.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('feuerwehr',3,'Stadtbrandinspektor',34.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('opel','Opel-Werk Eisenach','civil',0,1100.0,-2000.0,30.0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('opel',0,'Produktionshelfer',16.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('opel',1,'Facharbeiter',21.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('opel',2,'Schichtleiter',27.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('opel',3,'Werksleiter',36.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('taxi','Taxi Eisenach','civil',0,-1042.0,-2736.0,13.8) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('taxi',0,'Taxifahrer',15.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('taxi',1,'Fahrer mit Ortskunde',19.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('taxi',2,'Fuhrparkleiter',26.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('bus','Stadtverkehr Eisenach','civil',0,462.0,-641.0,28.5) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('bus',0,'Busfahrer',17.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('bus',1,'Linienfahrer',21.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('bus',2,'Betriebsleiter',30.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('muell','Müllabfuhr Eisenach','civil',0,-321.0,-1545.0,27.0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('muell',0,'Müllwerker',16.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('muell',1,'Fahrer',20.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('muell',2,'Kolonnenführer',26.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('paket','Paketdienst Eisenach','civil',0,78.0,-1812.0,26.6) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('paket',0,'Paketbote',15.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('paket',1,'Zusteller',19.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('paket',2,'Depotleiter',27.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('mechanic','Werkstatt Eisenach','civil',0,-347.0,-133.0,39.0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('mechanic',0,'Azubi',14.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('mechanic',1,'Mechaniker',20.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('mechanic',2,'Meister',28.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('mechanic',3,'Werkstattleiter',34.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('lieferant','Lieferfahrer Eisenach','civil',0,1200.0,-3100.0,5.9) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('lieferant',0,'Lieferfahrer',15.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('lieferant',1,'Fernfahrer',21.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('lieferant',2,'Disponent',28.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('shop','Tankstelle & Shop Eisenach','civil',0,24.0,-1347.0,29.5) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('shop',0,'Verkäufer',14.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('shop',1,'Schichtleiter',19.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('shop',2,'Filialleiter',27.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('richter','Amtsgericht Eisenach','justiz',1,-552.0,-190.0,38.2) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('richter',0,'Richter',35.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('richter',1,'Direktor des Amtsgerichts',42.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('presse','Eisenach Presse','civil',1,-1082.0,-247.0,37.8) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('presse',0,'Reporter',18.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('presse',1,'Chefredakteur',30.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES ('makler','Immobilien Eisenach','civil',1,-716.0,261.0,83.1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('makler',0,'Makler',20.00,0) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES ('makler',1,'Immobilienleiter',32.00,1) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Altstadt','Altstadt',420000.00,2,1,-500.0,-1000.0,30.0,504.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Altstadt','Altstadt',438000.00,3,0,-445.0,-1000.0,30.0,525.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Altstadt','Altstadt',456000.00,4,1,-390.0,-1000.0,30.0,547.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Altstadt','Altstadt',474000.00,5,0,-335.0,-1000.0,30.0,568.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Altstadt','Altstadt',492000.00,6,1,-500.0,-930.0,30.0,590.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Altstadt','Altstadt',510000.00,2,0,-445.0,-930.0,30.0,612.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Altstadt','Altstadt',528000.00,3,1,-390.0,-930.0,30.0,633.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Altstadt','Altstadt',546000.00,4,0,-335.0,-930.0,30.0,655.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Bahnhofsviertel','Bahnhofsviertel',260000.00,2,1,-200.0,-1400.0,30.0,312.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Bahnhofsviertel','Bahnhofsviertel',278000.00,3,0,-145.0,-1400.0,30.0,333.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Bahnhofsviertel','Bahnhofsviertel',296000.00,4,1,-90.0,-1400.0,30.0,355.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Bahnhofsviertel','Bahnhofsviertel',314000.00,5,0,-35.0,-1400.0,30.0,376.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Bahnhofsviertel','Bahnhofsviertel',332000.00,6,1,-200.0,-1330.0,30.0,398.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Bahnhofsviertel','Bahnhofsviertel',350000.00,2,0,-145.0,-1330.0,30.0,420.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Bahnhofsviertel','Bahnhofsviertel',368000.00,3,1,-90.0,-1330.0,30.0,441.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Bahnhofsviertel','Bahnhofsviertel',386000.00,4,0,-35.0,-1330.0,30.0,463.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Wartburgblick','Wartburgblick',520000.00,2,1,-900.0,300.0,30.0,624.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Wartburgblick','Wartburgblick',538000.00,3,0,-845.0,300.0,30.0,645.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Wartburgblick','Wartburgblick',556000.00,4,1,-790.0,300.0,30.0,667.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Wartburgblick','Wartburgblick',574000.00,5,0,-735.0,300.0,30.0,688.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Wartburgblick','Wartburgblick',592000.00,6,1,-900.0,370.0,30.0,710.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Wartburgblick','Wartburgblick',610000.00,2,0,-845.0,370.0,30.0,732.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Wartburgblick','Wartburgblick',628000.00,3,1,-790.0,370.0,30.0,753.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Wartburgblick','Wartburgblick',646000.00,4,0,-735.0,370.0,30.0,775.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Opel-Siedlung','Opel-Siedlung',240000.00,2,1,900.0,-1900.0,30.0,288.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Opel-Siedlung','Opel-Siedlung',258000.00,3,0,955.0,-1900.0,30.0,309.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Opel-Siedlung','Opel-Siedlung',276000.00,4,1,1010.0,-1900.0,30.0,331.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Opel-Siedlung','Opel-Siedlung',294000.00,5,0,1065.0,-1900.0,30.0,352.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Opel-Siedlung','Opel-Siedlung',312000.00,6,1,900.0,-1830.0,30.0,374.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Opel-Siedlung','Opel-Siedlung',330000.00,2,0,955.0,-1830.0,30.0,396.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Opel-Siedlung','Opel-Siedlung',348000.00,3,1,1010.0,-1830.0,30.0,417.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Opel-Siedlung','Opel-Siedlung',366000.00,4,0,1065.0,-1830.0,30.0,439.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Klinikumviertel','Klinikumviertel',300000.00,2,1,300.0,-1600.0,30.0,360.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Klinikumviertel','Klinikumviertel',318000.00,3,0,355.0,-1600.0,30.0,381.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Klinikumviertel','Klinikumviertel',336000.00,4,1,410.0,-1600.0,30.0,403.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Klinikumviertel','Klinikumviertel',354000.00,5,0,465.0,-1600.0,30.0,424.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Klinikumviertel','Klinikumviertel',372000.00,6,1,300.0,-1530.0,30.0,446.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Klinikumviertel','Klinikumviertel',390000.00,2,0,355.0,-1530.0,30.0,468.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Klinikumviertel','Klinikumviertel',408000.00,3,1,410.0,-1530.0,30.0,489.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Klinikumviertel','Klinikumviertel',426000.00,4,0,465.0,-1530.0,30.0,511.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Nordstadt','Nordstadt',280000.00,2,1,200.0,400.0,30.0,336.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Nordstadt','Nordstadt',298000.00,3,0,255.0,400.0,30.0,357.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Nordstadt','Nordstadt',316000.00,4,1,310.0,400.0,30.0,379.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Nordstadt','Nordstadt',334000.00,5,0,365.0,400.0,30.0,400.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Nordstadt','Nordstadt',352000.00,6,1,200.0,470.0,30.0,422.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Nordstadt','Nordstadt',370000.00,2,0,255.0,470.0,30.0,444.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Nordstadt','Nordstadt',388000.00,3,1,310.0,470.0,30.0,465.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Nordstadt','Nordstadt',406000.00,4,0,365.0,470.0,30.0,487.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Südstadt','Südstadt',230000.00,2,1,-300.0,-1900.0,30.0,276.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Südstadt','Südstadt',248000.00,3,0,-245.0,-1900.0,30.0,297.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Südstadt','Südstadt',266000.00,4,1,-190.0,-1900.0,30.0,319.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Südstadt','Südstadt',284000.00,5,0,-135.0,-1900.0,30.0,340.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Südstadt','Südstadt',302000.00,6,1,-300.0,-1830.0,30.0,362.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Südstadt','Südstadt',320000.00,2,0,-245.0,-1830.0,30.0,384.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Südstadt','Südstadt',338000.00,3,1,-190.0,-1830.0,30.0,405.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Südstadt','Südstadt',356000.00,4,0,-135.0,-1830.0,30.0,427.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Marktstraße 1, Villenviertel','Villenviertel',650000.00,2,1,-1400.0,600.0,30.0,780.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Bahnhofstraße 2, Villenviertel','Villenviertel',668000.00,3,0,-1345.0,600.0,30.0,801.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Wartburgallee 3, Villenviertel','Villenviertel',686000.00,4,1,-1290.0,600.0,30.0,823.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Karlstraße 4, Villenviertel','Villenviertel',704000.00,5,0,-1235.0,600.0,30.0,844.8) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Goethestraße 5, Villenviertel','Villenviertel',722000.00,6,1,-1400.0,670.0,30.0,866.4) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Schillerstraße 6, Villenviertel','Villenviertel',740000.00,2,0,-1345.0,670.0,30.0,888.0) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Rennbahn 7, Villenviertel','Villenviertel',758000.00,3,1,-1290.0,670.0,30.0,909.6) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_houses` (`address`,`district`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES ('Mühlhäuser Straße 8, Villenviertel','Villenviertel',776000.00,4,0,-1235.0,670.0,30.0,931.2) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('panto','Kleinwagen Panto','Kleinwagen',5900.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('blista','Blista Kompakt','Kleinwagen',8900.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('issi2','Issi Stadtflitzer','Kleinwagen',7500.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('asea','Asea Limousine','Limousine',12400.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('premier','Premier Limousine','Limousine',15800.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('oracle','Oracle Business','Limousine',28900.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('schafter2','Schafter Premium','Limousine',34500.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('rebel','Rebel Pickup','Pickup',18900.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('bison','Bison Transporter','Transporter',21500.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('rumpo','Rumpo Kastenwagen','Transporter',16900.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('baller','Baller SUV','SUV',32400.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('granger','Granger Familien-SUV','SUV',27800.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('faggio','Faggio Roller','Motorrad',2900.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('bati','Bati Sportmotorrad','Motorrad',14500.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_vehicles_catalog` (`model`,`label`,`category`,`price`) VALUES ('sanchez','Sanchez Enduro','Motorrad',9800.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('kiosk','wasser','Wasser 0,5 l',1.20) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('kiosk','broetchen','Brötchen',0.80) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('kiosk','kaffee','Kaffee',2.50) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('supermarkt','wasser','Wasser 1,5 l',0.90) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('supermarkt','brot','Brot',2.20) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('supermarkt','apfel','Apfel',0.60) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('supermarkt','fertiggericht','Fertiggericht',4.50) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('tankstelle','wasser','Wasser 0,5 l',1.50) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('tankstelle','schokoriegel','Schokoriegel',1.30) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('tankstelle','kaffee','Kaffee',2.80) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('weihnachtsmarkt','gluehwein','Glühwein',4.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('weihnachtsmarkt','bratwurst','Bratwurst',5.00) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`) VALUES ('weihnachtsmarkt','gebrannte_mandeln','Gebrannte Mandeln',3.50) ON DUPLICATE KEY UPDATE `price`=VALUES(`price`);
+
+INSERT INTO `rp_crafting_recipes` (`result_item`,`label`,`ingredients`,`duration_sec`) VALUES ('reparaturkit','Reparatur-Kit','werkzeug:1,metall:2',60) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`);
+
+INSERT INTO `rp_crafting_recipes` (`result_item`,`label`,`ingredients`,`duration_sec`) VALUES ('moebel_stuhl','Holzstuhl','holz:3',45) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`);
+
+INSERT INTO `rp_crafting_recipes` (`result_item`,`label`,`ingredients`,`duration_sec`) VALUES ('moebel_tisch','Holztisch','holz:6',90) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`);
+
+INSERT INTO `rp_crafting_recipes` (`result_item`,`label`,`ingredients`,`duration_sec`) VALUES ('verbandskasten','Verbandskasten','verband:2,alkohol:1',30) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`);
+
+INSERT INTO `rp_crafting_recipes` (`result_item`,`label`,`ingredients`,`duration_sec`) VALUES ('bratwurst_teller','Bratwurst-Teller','wurst:1,brotchen:1',25) ON DUPLICATE KEY UPDATE `label`=VALUES(`label`);
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('02_seed') ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 03_vertiefung.sql
+-- ============================================================
+
+
+-- ---------------------------------------------------------------------------
+-- Haeuser: Lager, Kleiderschrank, Moebel
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `rp_house_storage` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `house_id` INT UNSIGNED NOT NULL,
+    `item` VARCHAR(64) NOT NULL,
+    `amount` INT UNSIGNED NOT NULL DEFAULT 0,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_house_item` (`house_id`,`item`),
+    KEY `idx_house_storage_house` (`house_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_house_wardrobe` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `house_id` INT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `outfit_name` VARCHAR(64) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_house_wardrobe` (`house_id`,`citizenid`,`outfit_name`),
+    KEY `idx_house_wardrobe_house` (`house_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_furniture_catalog` (
+    `id` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `model` VARCHAR(128) NOT NULL,
+    `price` DECIMAL(12,2) NOT NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_house_furniture` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `house_id` INT UNSIGNED NOT NULL,
+    `furniture_id` VARCHAR(64) NOT NULL,
+    `slot` INT UNSIGNED NOT NULL,
+    `bought_by` VARCHAR(32) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_house_furniture_slot` (`house_id`,`slot`),
+    KEY `idx_house_furniture_house` (`house_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_furniture_catalog` (`id`,`label`,`model`,`price`) VALUES
+    ('stuhl','Holzstuhl','prop_chair_01a',180.00),
+    ('tisch','Esstisch','prop_table_03',650.00),
+    ('sofa','Sofa','prop_couch_01',1450.00),
+    ('fernseher','Fernseher','prop_tv_flat_01',990.00),
+    ('bett','Bett','prop_bed_01',1200.00),
+    ('pflanze','Zimmerpflanze','prop_plant_interior_05a',120.00),
+    ('regal','Regal','prop_shelf_01a',520.00),
+    ('lampe','Stehlampe','prop_floor_lamp_01',240.00)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`), `model`=VALUES(`model`), `price`=VALUES(`price`), `active`=1;
+
+
+-- ---------------------------------------------------------------------------
+-- Firmen-Lieferketten: Grosshandel, Bestellungen, Firmenbuchungen
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `rp_supply_catalog` (
+    `item` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `wholesale_price` DECIMAL(12,2) NOT NULL,
+    `recommended_price` DECIMAL(12,2) NOT NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`item`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_company_supply_orders` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `company_id` INT UNSIGNED NOT NULL,
+    `item` VARCHAR(64) NOT NULL,
+    `amount` INT UNSIGNED NOT NULL,
+    `unit_price` DECIMAL(12,2) NOT NULL,
+    `total_price` DECIMAL(14,2) NOT NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'bestellt',
+    `ordered_by` VARCHAR(32) NOT NULL,
+    `delivered_by` VARCHAR(32) NULL,
+    `eta_at` TIMESTAMP NOT NULL,
+    `delivered_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_supply_company_status` (`company_id`,`status`),
+    KEY `idx_supply_eta` (`status`,`eta_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_company_transactions` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `company_id` INT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NULL,
+    `type` VARCHAR(48) NOT NULL,
+    `amount` DECIMAL(14,2) NOT NULL,
+    `balance_after` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+    `reason` VARCHAR(255) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_company_tx_company_created` (`company_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_supply_catalog` (`item`,`label`,`wholesale_price`,`recommended_price`) VALUES
+    ('wasser','Wasser 0,5 l',0.55,1.20),
+    ('broetchen','Brötchen',0.35,0.80),
+    ('kaffee','Kaffee',1.10,2.50),
+    ('brot','Brot',1.00,2.20),
+    ('fertiggericht','Fertiggericht',2.20,4.50),
+    ('schokoriegel','Schokoriegel',0.60,1.30),
+    ('holz','Holz',4.00,8.00),
+    ('metall','Metall',6.00,12.00),
+    ('werkzeug','Werkzeug',18.00,35.00),
+    ('verband','Verbandmaterial',3.00,7.00)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),
+    `wholesale_price`=VALUES(`wholesale_price`),
+    `recommended_price`=VALUES(`recommended_price`), `active`=1;
+
+
+-- ---------------------------------------------------------------------------
+-- Admin/Support und Sicherheit
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `rp_admin_notes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `author` VARCHAR(128) NOT NULL,
+    `note` VARCHAR(512) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_admin_notes_citizen_created` (`citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_security_events` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NULL,
+    `source` INT UNSIGNED NULL,
+    `event` VARCHAR(96) NOT NULL,
+    `details` VARCHAR(512) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_security_event_created` (`event`,`created_at`),
+    KEY `idx_security_citizen_created` (`citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+ALTER TABLE `rp_reports`
+    ADD COLUMN IF NOT EXISTS `priority` VARCHAR(24) NOT NULL DEFAULT 'normal' AFTER `category`,
+    ADD COLUMN IF NOT EXISTS `assigned_citizenid` VARCHAR(32) NULL AFTER `assigned_to`,
+    ADD COLUMN IF NOT EXISTS `closed_at` TIMESTAMP NULL AFTER `assigned_citizenid`;
+
+
+-- ---------------------------------------------------------------------------
+-- Tagesaufgaben und Erfolge
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `rp_daily_task_defs` (
+    `task_key` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `goal` INT UNSIGNED NOT NULL DEFAULT 1,
+    `reward` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `achievement` VARCHAR(128) NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`task_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_daily_task_defs` (`task_key`,`label`,`goal`,`reward`,`achievement`) VALUES
+    ('arbeit','3 Arbeitsaufgaben erledigen',3,100.00,'Fleissiger Arbeiter'),
+    ('lieferung','2 Firmenlieferungen abschliessen',2,120.00,'Zuverlaessiger Lieferant'),
+    ('verkauf','2 Marktplatz-Verkaeufe abschliessen',2,80.00,'Haendler von Eisenach'),
+    ('haus','Zuhause besuchen und Lager nutzen',2,60.00,'Zuhause in Eisenach'),
+    ('stadt','Eisenach erkunden (5 Orte)',5,60.00,'Stadtkenner'),
+    ('hilfe','Einem Spieler helfen',1,50.00,'Hilfsbereit')
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`), `goal`=VALUES(`goal`),
+    `reward`=VALUES(`reward`), `achievement`=VALUES(`achievement`), `active`=1;
+
+
+ALTER TABLE `rp_daily_tasks`
+    ADD COLUMN IF NOT EXISTS `task_key` VARCHAR(64) NULL AFTER `citizenid`,
+    ADD COLUMN IF NOT EXISTS `claimed_at` TIMESTAMP NULL AFTER `done_at`;
+
+ALTER TABLE `rp_achievements`
+    ADD COLUMN IF NOT EXISTS `points` INT UNSIGNED NOT NULL DEFAULT 10 AFTER `achievement`;
+
+ALTER TABLE `rp_characters`
+    ADD COLUMN IF NOT EXISTS `current_outfit` VARCHAR(64) NULL;
+
+ALTER TABLE `rp_houses`
+    ADD COLUMN IF NOT EXISTS `interior_style` VARCHAR(64) NOT NULL DEFAULT 'standard';
+
+ALTER TABLE `rp_company_stock`
+    ADD COLUMN IF NOT EXISTS `reorder_level` INT UNSIGNED NOT NULL DEFAULT 5 AFTER `sell_price`;
+
+
+-- Nur ein aktiver Pachtvertrag pro Betrieb. Inaktive Altvertraege bleiben
+-- durch den NULL-Wert der generierten Spalte mehrfach erlaubt.
+ALTER TABLE `rp_leases`
+    ADD COLUMN IF NOT EXISTS `active_business` VARCHAR(64)
+        GENERATED ALWAYS AS (IF(`active` = 1, `business`, NULL)) STORED;
+
+ALTER TABLE `rp_leases`
+    ADD UNIQUE INDEX IF NOT EXISTS `uq_active_lease_business` (`active_business`);
+
+
+-- ---------------------------------------------------------------------------
+-- Indizes fuer haeufige Abfragen
+-- ---------------------------------------------------------------------------
+ALTER TABLE `rp_transactions`
+    ADD INDEX IF NOT EXISTS `idx_tx_citizen_created` (`citizenid`,`created_at`);
+
+ALTER TABLE `rp_reports`
+    ADD INDEX IF NOT EXISTS `idx_reports_status_priority_created` (`status`,`priority`,`created_at`);
+
+ALTER TABLE `rp_market_listings`
+    ADD INDEX IF NOT EXISTS `idx_market_status_created` (`status`,`created_at`);
+
+ALTER TABLE `rp_phone_calls`
+    ADD INDEX IF NOT EXISTS `idx_phone_calls_status_agency` (`status`,`agency`),
+    ADD INDEX IF NOT EXISTS `idx_phone_calls_from_created` (`from_citizenid`,`started_at`),
+    ADD INDEX IF NOT EXISTS `idx_phone_calls_to_created` (`to_citizenid`,`started_at`);
+
+ALTER TABLE `rp_dispatch_calls`
+    ADD INDEX IF NOT EXISTS `idx_dispatch_agency_status_priority` (`agency`,`status`,`priority`,`created_at`);
+
+ALTER TABLE `rp_daily_tasks`
+    ADD INDEX IF NOT EXISTS `idx_daily_citizen_date` (`citizenid`,`task_date`),
+    ADD UNIQUE INDEX IF NOT EXISTS `uq_daily_task_key` (`citizenid`,`task_key`,`task_date`);
+
+ALTER TABLE `rp_logs`
+    ADD INDEX IF NOT EXISTS `idx_logs_category_created` (`category`,`created_at`);
+
+ALTER TABLE `rp_house_payments`
+    ADD INDEX IF NOT EXISTS `idx_house_payments_open` (`citizenid`,`paid_at`,`due_at`);
+
+ALTER TABLE `rp_company_members`
+    ADD INDEX IF NOT EXISTS `idx_company_members_citizen` (`citizenid`);
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('03_vertiefung')
+ON DUPLICATE KEY UPDATE `version` = VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 04_items_datenbank.sql
+-- ============================================================
+
+
+CREATE TABLE IF NOT EXISTS `rp_items` (
+    `item_key` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `description` VARCHAR(255) NOT NULL DEFAULT '',
+    `category` VARCHAR(64) NOT NULL DEFAULT 'Sonstiges',
+    `weight` INT UNSIGNED NOT NULL DEFAULT 100 COMMENT 'Gramm',
+    `price` DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'empfohlener Kaufpreis',
+    `sell_price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    `stackable` TINYINT(1) NOT NULL DEFAULT 1,
+    `usable` TINYINT(1) NOT NULL DEFAULT 0,
+    `need_type` VARCHAR(16) NULL COMMENT 'hunger/thirst',
+    `need_amount` INT UNSIGNED NOT NULL DEFAULT 0,
+    `image` VARCHAR(255) NOT NULL COMMENT 'Bildpfad in items',
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`item_key`), KEY `idx_items_category` (`category`,`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_settings` (
+    `setting_key` VARCHAR(96) NOT NULL, `value` VARCHAR(255) NOT NULL,
+    `value_type` VARCHAR(16) NOT NULL DEFAULT 'text', `description` VARCHAR(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_locations` (
+    `loc_key` VARCHAR(64) NOT NULL, `category` VARCHAR(32) NOT NULL, `name` VARCHAR(128) NOT NULL,
+    `ref_id` VARCHAR(64) NOT NULL DEFAULT '', `x` DOUBLE NOT NULL, `y` DOUBLE NOT NULL, `z` DOUBLE NOT NULL,
+    `heading` DOUBLE NOT NULL DEFAULT 0, `sprite` INT NOT NULL DEFAULT 0, `color` INT NOT NULL DEFAULT 0,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`loc_key`), KEY `idx_locations_cat` (`category`,`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_texts` (
+    `text_key` VARCHAR(64) NOT NULL, `title` VARCHAR(128) NOT NULL, `body` TEXT NOT NULL,
+    PRIMARY KEY (`text_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_announcements` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `body` VARCHAR(255) NOT NULL,
+    `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`id`), KEY `idx_ann_active` (`active`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE `rp_announcements` ADD UNIQUE INDEX IF NOT EXISTS `uq_ann_body` (`body`);
+
+
+CREATE TABLE IF NOT EXISTS `rp_job_tasks` (
+    `job` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `reward` DECIMAL(10,2) NOT NULL,
+    `skill` VARCHAR(64) NOT NULL DEFAULT '', `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`job`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_outfits_catalog` (
+    `name` VARCHAR(64) NOT NULL, `price` DECIMAL(10,2) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_restaurant_menu` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `name` VARCHAR(128) NOT NULL,
+    `price` DECIMAL(10,2) NOT NULL, `sort_order` INT NOT NULL DEFAULT 0,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_leases_catalog` (
+    `lease_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL,
+    `rent` DECIMAL(12,2) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`lease_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_agencies` (
+    `number` VARCHAR(16) NOT NULL, `agency` VARCHAR(32) NOT NULL, `label` VARCHAR(128) NOT NULL,
+    `jobs` VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'Komma-Liste der Job-Keys',
+    PRIMARY KEY (`number`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_admin_role_limits` (
+    `role` VARCHAR(32) NOT NULL, `money_limit` DECIMAL(14,2) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`role`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_skills_catalog` (
+    `skill_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`skill_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_company_types` (
+    `type_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`type_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_fines_catalog` (
+    `offense_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL,
+    `min_amount` DECIMAL(10,2) NOT NULL, `max_amount` DECIMAL(10,2) NOT NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`offense_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_items` (`item_key`,`label`,`description`,`category`,`weight`,`price`,`sell_price`,`stackable`,`usable`,`need_type`,`need_amount`,`image`,`active`) VALUES
+('wasser','Wasserflasche','Eine Flasche Wasser (0,5 l).','Getränke',500,1.20,0.50,1,1,'thirst',50,'images/wasser.svg',1),
+('broetchen','Belegtes Brötchen','Frisch belegt aus Eisenach.','Essen',300,0.80,0.30,1,1,'hunger',35,'images/broetchen.svg',1),
+('kaffee','Kaffee to go','Heißer Kaffee zum Mitnehmen.','Getränke',300,2.50,1.00,1,1,'thirst',30,'images/kaffee.svg',1),
+('energydrink','Energydrink','Gibt dir einen Schub.','Getränke',350,2.20,0.90,1,1,'thirst',35,'images/energydrink.svg',1),
+('schokoriegel','Schokoriegel','Süßer Snack für unterwegs.','Essen',100,1.30,0.50,1,1,'hunger',20,'images/schokoriegel.svg',1),
+('brot','Brot','Frisches Brot vom Bäcker.','Essen',400,2.20,0.90,1,1,'hunger',45,'images/brot.svg',1),
+('apfel','Apfel','Frischer Apfel.','Essen',150,0.60,0.25,1,1,'hunger',20,'images/apfel.svg',1),
+('fertiggericht','Fertiggericht','Schnelle Mahlzeit zum Aufwärmen.','Essen',500,4.50,1.80,1,1,'hunger',60,'images/fertiggericht.svg',1),
+('bratwurst','Thüringer Bratwurst','Frisch vom Grill.','Essen',300,5.00,2.00,1,1,'hunger',50,'images/bratwurst.svg',1),
+('bratwurst_weihnacht','Bratwurst Weihnachtsmarkt','Frisch vom Grill am Weihnachtsmarkt.','Weihnachtsmarkt',300,5.00,2.00,1,1,'hunger',50,'images/bratwurst_weihnacht.svg',1),
+('bratwurst_teller','Bratwurst-Teller','Bratwurst mit Brötchen auf dem Teller.','Essen',600,7.50,3.00,1,1,'hunger',70,'images/bratwurst_teller.svg',1),
+('wurst','Wurst (roh)','Rohe Wurst zum Weiterverarbeiten.','Material',300,2.50,1.00,1,0,NULL,0,'images/wurst.svg',1),
+('fisch','Fisch','Frisch gefangen an der Hörsel.','Essen',800,6.00,3.50,1,1,'hunger',40,'images/fisch.svg',1),
+('gluehwein','Glühwein','Heißer Glühwein vom Weihnachtsmarkt Eisenach.','Weihnachtsmarkt',400,4.00,1.50,1,1,'thirst',30,'images/gluehwein.svg',1),
+('kinderpunsch','Kinderpunsch','Heißer Kinderpunsch, ohne Alkohol.','Weihnachtsmarkt',400,3.00,1.20,1,1,'thirst',35,'images/kinderpunsch.svg',1),
+('lebkuchen','Lebkuchenherz','Lebkuchenherz mit Zuckerschrift.','Weihnachtsmarkt',200,3.50,1.40,1,1,'hunger',25,'images/lebkuchen.svg',1),
+('gebrannte_mandeln','Gebrannte Mandeln','Süße Mandeln vom Weihnachtsmarkt.','Weihnachtsmarkt',200,3.50,1.40,1,1,'hunger',25,'images/gebrannte_mandeln.svg',1),
+('verbandskasten','Verbandskasten','Erste Hilfe für unterwegs.','Medizin',1500,35.00,15.00,0,1,NULL,0,'images/verbandskasten.svg',1),
+('verband','Verband','Verbandmaterial für kleine Wunden.','Medizin',100,7.00,3.00,1,1,NULL,0,'images/verband.svg',1),
+('alkohol','Desinfektionsmittel','Zum Desinfizieren von Wunden.','Medizin',300,6.00,2.50,1,0,NULL,0,'images/alkohol.svg',1),
+('schmerzmittel','Schmerzmittel','Tabletten gegen Schmerzen.','Medizin',50,9.00,4.00,1,1,NULL,0,'images/schmerzmittel.svg',1),
+('medikament','Medikament','Verschreibungspflichtiges Medikament.','Medizin',100,25.00,10.00,1,1,NULL,0,'images/medikament.svg',1),
+('reparaturset','Reparaturset','Werkzeug für kleine Fahrzeugreparaturen.','Werkzeug',3000,120.00,50.00,0,1,NULL,0,'images/reparaturset.svg',1),
+('reparaturkit','Reparatur-Kit','Selbst gebautes Reparatur-Kit.','Werkzeug',1500,60.00,25.00,1,1,NULL,0,'images/reparaturkit.svg',1),
+('werkzeug','Werkzeug','Einzelnes Werkzeug für Handwerker.','Werkzeug',800,35.00,18.00,1,0,NULL,0,'images/werkzeug.svg',1),
+('benzin_kanister','Benzinkanister','10 Liter Kraftstoff.','Fahrzeug',8000,25.00,10.00,0,1,NULL,0,'images/benzin_kanister.svg',1),
+('holz','Holz','Holz zum Bauen und Basteln.','Material',1000,8.00,4.00,1,0,NULL,0,'images/holz.svg',1),
+('metall','Metall','Metall zum Bauen und Basteln.','Material',1000,12.00,6.00,1,0,NULL,0,'images/metall.svg',1),
+('moebel_stuhl','Holzstuhl','Stuhl für dein Zuhause.','Möbel',3000,180.00,70.00,1,0,NULL,0,'images/moebel_stuhl.svg',1),
+('moebel_tisch','Holztisch','Tisch für dein Zuhause.','Möbel',5000,650.00,260.00,1,0,NULL,0,'images/moebel_tisch.svg',1),
+('moebel_sofa','Sofa','Bequemes Sofa für dein Zuhause.','Möbel',20000,1450.00,580.00,0,0,NULL,0,'images/moebel_sofa.svg',1),
+('moebel_fernseher','Fernseher','Fernseher für dein Zuhause.','Möbel',8000,990.00,400.00,0,0,NULL,0,'images/moebel_fernseher.svg',1),
+('moebel_bett','Bett','Bett für dein Zuhause.','Möbel',25000,1200.00,480.00,0,0,NULL,0,'images/moebel_bett.svg',1),
+('moebel_pflanze','Zimmerpflanze','Pflanze für dein Zuhause.','Möbel',2000,120.00,48.00,1,0,NULL,0,'images/moebel_pflanze.svg',1),
+('moebel_regal','Regal','Regal für dein Zuhause.','Möbel',12000,520.00,210.00,0,0,NULL,0,'images/moebel_regal.svg',1),
+('moebel_lampe','Stehlampe','Lampe für dein Zuhause.','Möbel',4000,240.00,96.00,1,0,NULL,0,'images/moebel_lampe.svg',1),
+('handy','Handy','Smartphone mit Eisenach-RP-Nummer.','Alltag',200,299.00,120.00,0,1,NULL,0,'images/handy.svg',1),
+('ausweis','Personalausweis','Dein Personalausweis.','Dokumente',20,0.00,0.00,0,1,NULL,0,'images/ausweis.svg',1),
+('fuehrerschein','Führerschein','Führerschein Klasse B.','Dokumente',20,600.00,0.00,0,1,NULL,0,'images/fuehrerschein.svg',1),
+('angelschein','Angelschein','Erlaubnis zum Angeln an der Hörsel.','Dokumente',20,50.00,0.00,0,1,NULL,0,'images/angelschein.svg',1),
+('fahrzeugschluessel','Fahrzeugschlüssel','Schlüssel zu deinem Fahrzeug.','Alltag',50,0.00,0.00,1,1,NULL,0,'images/fahrzeugschluessel.svg',1),
+('hausschluessel','Hausschlüssel','Schlüssel zu deinem Haus.','Alltag',50,0.00,0.00,1,1,NULL,0,'images/hausschluessel.svg',1),
+('tierfutter','Tierfutter','Futter für Hund oder Katze.','Alltag',1000,8.00,3.00,1,1,NULL,0,'images/tierfutter.svg',1),
+('taschenlampe','Taschenlampe','Licht für dunkle Ecken.','Alltag',300,15.00,6.00,0,1,NULL,0,'images/taschenlampe.svg',1),
+('funkgeraet','Funkgerät','Funkgerät für Job und Leitstelle.','Alltag',400,180.00,80.00,0,1,NULL,0,'images/funkgeraet.svg',1),
+('handschellen','Handschellen','Diensthandschellen der Polizei.','Behörden',300,45.00,0.00,0,1,NULL,0,'images/handschellen.svg',1),
+('rucksack','Rucksack','Mehr Platz für deine Sachen.','Alltag',1000,60.00,25.00,0,1,NULL,0,'images/rucksack.svg',1),
+('andenken_wartburg','Wartburg-Andenken','Erinnerung an die Wartburg-Führung in Eisenach.','Sonstiges',200,12.00,5.00,1,0,NULL,0,'images/andenken_wartburg.svg',1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`description`=VALUES(`description`),`category`=VALUES(`category`),
+`weight`=VALUES(`weight`),`price`=VALUES(`price`),`sell_price`=VALUES(`sell_price`),`stackable`=VALUES(`stackable`),
+`usable`=VALUES(`usable`),`need_type`=VALUES(`need_type`),`need_amount`=VALUES(`need_amount`),`image`=VALUES(`image`),`active`=1;
+
+
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('server_name','Eisenach RP','text','Servername'),
+('start_balance','1000','number','Startguthaben Konto'),
+('start_cash','500','number','Start-Bargeld'),
+('needs_tick_minutes','5','number','Bedürfnisse-Tick Minuten'),
+('hunger_loss','2','number','Hunger-Verlust pro Tick'),
+('thirst_loss','3','number','Durst-Verlust pro Tick'),
+('announce_minutes','15','number','Ankündigungs-Intervall Minuten'),
+('whitelist_enabled','0','bool','Whitelist an/aus'),
+('admin_max_money','100000','number','Admin Geld-Obergrenze'),
+('admin_cooldown_sec','1','number','Admin-Befehl Cooldown'),
+('ring_seconds','25','number','Handy Klingeldauer Sekunden'),
+('housing_down_percent','20','number','Haus Anzahlung Prozent'),
+('housing_installments','24','number','Haus Raten Anzahl'),
+('housing_interest_percent','4.0','number','Haus Zinsen Prozent'),
+('housing_resell_bank_percent','70','number','Haus Rückkauf Prozent'),
+('housing_enter_distance','15','number','Haus Betreten Distanz'),
+('housing_storage_per_room','50','number','Hauslager pro Zimmer'),
+('housing_max_furniture_per_room','12','number','Möbel pro Zimmer'),
+('housing_alarm_price','2500','number','Alarmanlage Preis'),
+('housing_base_price','180000','number','Hauskauf Basispreis'),
+('housing_price_per_room','45000','number','Hauskauf Preis pro Zimmer'),
+('housing_monthly_cost_factor','0.0012','number','Haus Nebenkosten Faktor'),
+('furniture_refund_percent','40','number','Möbel Rückgabe Prozent'),
+('salary_tick_minutes','15','number','Gehalt-Tick Minuten'),
+('task_cooldown_sec','120','number','Job-Aufgaben Cooldown'),
+('fine_min','10','number','Bußgeld Minimum'),
+('fine_max','2500','number','Bußgeld Maximum'),
+('transfer_max','100000','number','Überweisung Maximum'),
+('tip_max','500','number','Trinkgeld Maximum'),
+('job_offer_reward_max','50000','number','Auftrag Belohnung Maximum'),
+('company_price_max','100000','number','Firmenpreis Maximum'),
+('fuel_price_per_liter','1.79','number','Tankpreis pro Liter'),
+('impound_fee','250','number','Abschlepphof Gebühr'),
+('repair_price','150','number','Werkstatt Reparaturpreis'),
+('company_fee','2500','number','Firmengründung Gebühr'),
+('supply_delivery_minutes','10','number','Lieferzeit Minuten'),
+('supply_max_amount','500','number','Großhandel Max Menge'),
+('company_npc_sale_percent','80','number','Firmen NPC-Verkauf Prozent'),
+('company_sale_cooldown_sec','60','number','Firmenverkauf Cooldown'),
+('christmas_market_enabled','1','bool','Weihnachtsmarkt an/aus'),
+('christmas_open_hour','10','number','Weihnachtsmarkt Öffnung'),
+('christmas_close_hour','22','number','Weihnachtsmarkt Schließung'),
+('pet_dog_price','450','number','Hund Preis'),
+('pet_cat_price','250','number','Katze Preis'),
+('driving_theory_price','150','number','Fahrschule Theorie'),
+('driving_practice_price','450','number','Fahrschule Praxis'),
+('tuev_price','90','number','TÜV Preis')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+INSERT INTO `rp_locations` (`loc_key`,`category`,`name`,`ref_id`,`x`,`y`,`z`,`heading`,`sprite`,`color`) VALUES
+('spawn','spawn','Bahnhof Eisenach (Spawn)','',-1037,-2738,20,330,357,5),
+('rathaus','place','Rathaus Eisenach','',-552,-190,38.2,0,419,2),
+('polizei','place','Polizei Eisenach','',441,-981,30.7,0,60,3),
+('klinikum','place','St. Georg Klinikum','',295,-1446,29.9,0,61,1),
+('bahnhof','place','Bahnhof Eisenach','',-1037,-2738,20,0,357,5),
+('arbeitsagentur','place','Arbeitsagentur Eisenach','',-262,-964,31.2,0,351,2),
+('fahrschule','place','Fahrschule Eisenach','',-709,-1331,5,0,315,5),
+('wartburg','place','Wartburg','',-1450,520,90,0,486,46),
+('opel','place','Opel-Werk Eisenach','',1100,-2000,30,0,446,4),
+('feuerwehr','place','Feuerwehr Eisenach','',1193,-1464,34.7,0,436,1),
+('gericht','place','Amtsgericht Eisenach','',-552,-190,38.2,0,419,6),
+('bank_sparkasse','bank','Sparkasse Eisenach','',-120,-1100,29,0,108,2),
+('atm_bahnhof','bank','Geldautomat Bahnhof','',-1030,-2730,20,0,108,2),
+('atm_markt','bank','Geldautomat Marktplatz','',-520,-220,38,0,108,2),
+('shop_kiosk','shop','Kiosk Bahnhof','kiosk',-1045,-2750,20,0,52,2),
+('shop_supermarkt','shop','Supermarkt Eisenach','supermarkt',25,-1340,29.5,0,52,2),
+('shop_tankstelle','shop','Tankstelle Eisenach','tankstelle',265,-1260,29,0,52,2),
+('kleidung_altstadt','clothing','Kleidungsgeschäft Altstadt','',-160,-300,39,0,73,6),
+('kleidung_bahnhof','clothing','Modehaus Bahnhofstraße','',-800,-1100,29,0,73,6),
+('tuev','tuev','TÜV Eisenach','',-350,-140,39,0,446,5),
+('jobcenter','jobcenter','Arbeitsagentur','',-262,-964,31.2,0,351,2),
+('autohaus','dealer','Autohaus Eisenach','',-56,-1096,26.4,0,225,2),
+('garage_bahnhof','garage','Garage Bahnhof','bahnhof',-1040,-2700,20,0,357,2),
+('garage_rathaus','garage','Garage Rathaus','rathaus',-560,-210,38,0,357,2),
+('garage_klinikum','garage','Garage Klinikum','klinikum',310,-1430,29,0,357,2),
+('garage_opel','garage','Garage Opel-Werk','opel',1080,-1980,30,0,357,2),
+('abschlepphof','impound','Abschlepphof Eisenach','',409,-1623,29,0,68,1),
+('makler','makler','Immobilien Eisenach','',-716,261,83.1,0,374,2),
+('haus_innenraum','interior','Haus-Innenraum','',-774,342,196,180,0,0),
+('gefaengnis','jail','Gefängnis','',1641,2571,45,0,0,0),
+('restaurant','restaurant','Restaurant Eisenach','',-560,-260,38,0,93,2),
+('weihnachtsmarkt','christmas','Weihnachtsmarkt Eisenach','',-540,-230,38,0,486,1),
+('tierheim','petshop','Tierheim Eisenach','',-700,-1000,29,0,141,6),
+('werkbank','workbench','Werkbank','',-347,-133,39,0,446,5)
+ON DUPLICATE KEY UPDATE `category`=VALUES(`category`),`name`=VALUES(`name`),`ref_id`=VALUES(`ref_id`),`x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),`heading`=VALUES(`heading`),`sprite`=VALUES(`sprite`),`color`=VALUES(`color`),`active`=1;
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('regeln','Regeln Eisenach RP','1. Realistisches Roleplay, kein RDM/VDM.\n2. Kein Fail-RP, keine Beleidigungen.\n3. Notruf-Missbrauch wird bestraft.\n4. Admin-Anweisungen folgen.\n5. Viel Spaß in Eisenach!'),
+('hilfe_geld','Geld & Bank','/konto /einzahlen /abheben /ueberweisen'),
+('hilfe_handy','Handy','/handy /apps /sms /anrufen'),
+('hilfe_jobs','Jobs','/dienst /jobhilfe /skills /zweitjob'),
+('hilfe_fahrzeuge','Fahrzeuge & Häuser','/autohaus /garage /haeuserliste /haus'),
+('hilfe_notruf','Notruf','/110 Polizei, /112 Rettung/Feuerwehr'),
+('hilfe_items','Items','/items zeigt alle Items mit Bildern aus der Datenbank'),
+('hilfe_support','Support','/report für Hilfe vom Team')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+
+DELETE FROM `rp_announcements`;
+
+INSERT IGNORE INTO `rp_announcements` (`body`,`sort_order`) VALUES
+('Willkommen in Eisenach RP! Mit /hilfe findest du alle Befehle.',1),
+('Notruf: Polizei 110, Rettung/Feuerwehr 112 - im Handy oder per /110 und /112.',2),
+('Alle Häuser sind kaufbar: /haeuserliste oder /hauskauf direkt am Haus.',3),
+('Arbeit gesucht? Arbeitsagentur am Bahnhof oder /jobhilfe.',4),
+('Alle Items mit Bildern: /items',5);
+
+
+INSERT INTO `rp_job_tasks` (`job`,`label`,`reward`,`skill`) VALUES
+('opel','Karosserie montieren',45,'handwerk'),
+('taxi','Fahrgast befördern',35,'fahren'),
+('bus','Linie fahren',40,'fahren'),
+('muell','Tonnen leeren',38,'sport'),
+('paket','Pakete zustellen',36,'fahren'),
+('mechanic','Fahrzeug reparieren',50,'handwerk'),
+('lieferant','Ware ausliefern',42,'fahren'),
+('shop','Kunden bedienen',30,'verkauf'),
+('police','Streife fahren',40,'fahren'),
+('ambulance','Patient versorgen',45,'medizin'),
+('feuerwehr','Einsatzbereitschaft',40,'sport')
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`reward`=VALUES(`reward`),`skill`=VALUES(`skill`),`active`=1;
+
+
+INSERT INTO `rp_outfits_catalog` (`name`,`price`) VALUES ('Alltag',80),('Arbeit',120),('Sport',95),('Anzug',350),('Winter',160)
+ON DUPLICATE KEY UPDATE `price`=VALUES(`price`),`active`=1;
+
+DELETE FROM `rp_restaurant_menu`;
+
+INSERT IGNORE INTO `rp_restaurant_menu` (`name`,`price`,`sort_order`) VALUES ('Thüringer Bratwurst',9.50,1),('Klöße mit Roulade',16.90,2),('Kartoffelsuppe',7.50,3),('Kaffee und Kuchen',6.50,4);
+
+INSERT INTO `rp_leases_catalog` (`lease_key`,`label`,`rent`) VALUES ('tankstelle','Tankstelle Eisenach',3000),('werkstatt','Werkstatt Eisenach',2500),('kiosk','Kiosk Bahnhof',1200),('supermarkt','Supermarkt Eisenach',4000)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`rent`=VALUES(`rent`),`active`=1;
+
+INSERT INTO `rp_agencies` (`number`,`agency`,`label`,`jobs`) VALUES ('110','police','Polizei Eisenach','police'),('112','rettung','Rettungsdienst/Feuerwehr Eisenach','ambulance,feuerwehr')
+ON DUPLICATE KEY UPDATE `agency`=VALUES(`agency`),`label`=VALUES(`label`),`jobs`=VALUES(`jobs`);
+
+INSERT INTO `rp_admin_role_limits` (`role`,`money_limit`) VALUES ('support',0),('mod',0),('admin',100000),('owner',250000)
+ON DUPLICATE KEY UPDATE `money_limit`=VALUES(`money_limit`);
+
+INSERT INTO `rp_skills_catalog` (`skill_key`,`label`) VALUES ('fahren','Fahren'),('handwerk','Handwerk'),('medizin','Medizin'),('verkauf','Verkauf'),('sport','Sport')
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`active`=1;
+
+INSERT INTO `rp_company_types` (`type_key`,`label`) VALUES ('handwerk','Handwerk'),('transport','Transport'),('gastronomie','Gastronomie'),('reinigung','Reinigung')
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`active`=1;
+
+INSERT INTO `rp_fines_catalog` (`offense_key`,`label`,`min_amount`,`max_amount`) VALUES
+('falschparken','Falschparken',20,80),('geschwindigkeit','Geschwindigkeitsverstoß',30,500),
+('rotlicht','Rotlichtverstoß',90,360),('handy_am_steuer','Handy am Steuer',100,200),
+('koerperverletzung','Körperverletzung',250,2500),('diebstahl','Diebstahl',100,1500)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`min_amount`=VALUES(`min_amount`),`max_amount`=VALUES(`max_amount`),`active`=1;
+
+-- Crafting-Tippfehler korrigieren (brotchen -> broetchen, zentrales Item)
+UPDATE `rp_crafting_recipes` SET `ingredients`='wurst:1,broetchen:1' WHERE `result_item`='bratwurst_teller';
+
+-- Shop-/Großhandels-Namen an zentrale Items angleichen
+UPDATE `rp_shop_items` s JOIN `rp_items` i ON i.item_key=s.item SET s.label=i.label;
+
+UPDATE `rp_supply_catalog` s JOIN `rp_items` i ON i.item_key=s.item SET s.label=i.label;
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('04_items_datenbank')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 05_opel_produktion.sql
+-- ============================================================
+
+
+-- Produktionsstationen: Reihenfolge, Ort, Mindest-Rang, Dauer, Belohnung,
+-- Handwerk-XP und Ausschuss-Chance stehen komplett in SQL.
+CREATE TABLE IF NOT EXISTS `rp_production_stations` (
+    `station_key` VARCHAR(64) NOT NULL,
+    `job` VARCHAR(64) NOT NULL DEFAULT 'opel',
+    `sort_order` INT UNSIGNED NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `description` VARCHAR(255) NOT NULL DEFAULT '',
+    `x` DOUBLE NOT NULL, `y` DOUBLE NOT NULL, `z` DOUBLE NOT NULL,
+    `heading` DOUBLE NOT NULL DEFAULT 0,
+    `min_grade` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `duration_sec` INT UNSIGNED NOT NULL DEFAULT 20,
+    `reward` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `xp` INT UNSIGNED NOT NULL DEFAULT 10,
+    `skill` VARCHAR(64) NOT NULL DEFAULT 'handwerk',
+    `defect_chance` INT UNSIGNED NOT NULL DEFAULT 10 COMMENT 'Prozent, sinkt mit Rang',
+    `is_delivery` TINYINT(1) NOT NULL DEFAULT 0,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`station_key`),
+    UNIQUE KEY `uq_job_order` (`job`,`sort_order`),
+    KEY `idx_stations_job` (`job`,`active`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Fortschritt pro Spieler: aktuelle Station, fertige Fahrzeuge, Qualitaet,
+-- Ausschuss und Schicht-Zaehler fuer den Schichtbonus.
+CREATE TABLE IF NOT EXISTS `rp_production_progress` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `job` VARCHAR(64) NOT NULL DEFAULT 'opel',
+    `current_step` INT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'naechste Station (sort_order)',
+    `vehicles_completed` INT UNSIGNED NOT NULL DEFAULT 0,
+    `stations_completed` INT UNSIGNED NOT NULL DEFAULT 0,
+    `quality_sum` INT UNSIGNED NOT NULL DEFAULT 0,
+    `defects` INT UNSIGNED NOT NULL DEFAULT 0,
+    `shift_vehicles` INT UNSIGNED NOT NULL DEFAULT 0,
+    `shift_earnings` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    `shift_bonus_paid` TINYINT(1) NOT NULL DEFAULT 0,
+    `shift_started_at` TIMESTAMP NULL,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`citizenid`,`job`),
+    KEY `idx_progress_job` (`job`,`shift_vehicles`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_production_log` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `station_key` VARCHAR(64) NOT NULL,
+    `quality` INT UNSIGNED NOT NULL DEFAULT 100,
+    `defect` TINYINT(1) NOT NULL DEFAULT 0,
+    `reward` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_prodlog_citizen` (`citizenid`,`created_at`),
+    KEY `idx_prodlog_station` (`station_key`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- MDT-Vertiefung: Notizen zur Buergerakte und Fahrzeug-Fahndungsflags.
+CREATE TABLE IF NOT EXISTS `rp_mdt_notes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `subject_citizenid` VARCHAR(32) NOT NULL,
+    `author_citizenid` VARCHAR(32) NOT NULL,
+    `note` VARCHAR(512) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_mdt_notes_subject` (`subject_citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_vehicle_flags` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `plate` VARCHAR(16) NOT NULL,
+    `flag` VARCHAR(32) NOT NULL COMMENT 'gestohlen/gesucht/kontrolle',
+    `reason` VARCHAR(255) NOT NULL DEFAULT '',
+    `author_citizenid` VARCHAR(32) NOT NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `cleared_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_vehicle_flags_plate` (`plate`,`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Fahrzeug-Servicehistorie (Werkstatt, Garagenwechsel, Umbenennung).
+CREATE TABLE IF NOT EXISTS `rp_vehicle_service_log` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `vehicle_id` INT UNSIGNED NOT NULL,
+    `plate` VARCHAR(16) NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `service` VARCHAR(64) NOT NULL,
+    `detail` VARCHAR(255) NOT NULL DEFAULT '',
+    `cost` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_service_vehicle` (`vehicle_id`,`created_at`),
+    KEY `idx_service_plate` (`plate`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+ALTER TABLE `rp_mdt_reports`
+    ADD COLUMN IF NOT EXISTS `status` VARCHAR(32) NOT NULL DEFAULT 'offen',
+    ADD COLUMN IF NOT EXISTS `priority` TINYINT UNSIGNED NOT NULL DEFAULT 2 COMMENT '1 hoch, 2 normal, 3 niedrig',
+    ADD COLUMN IF NOT EXISTS `plate` VARCHAR(16) NULL,
+    ADD INDEX IF NOT EXISTS `idx_mdt_reports_status` (`status`,`priority`,`created_at`);
+
+
+ALTER TABLE `rp_player_vehicles`
+    ADD COLUMN IF NOT EXISTS `nickname` VARCHAR(64) NULL,
+    ADD COLUMN IF NOT EXISTS `last_service_at` TIMESTAMP NULL;
+
+
+-- Die 7 Stationen der Opel-Produktionskette (Orte rund ums Opel-Werk).
+INSERT INTO `rp_production_stations`
+    (`station_key`,`job`,`sort_order`,`label`,`description`,`x`,`y`,`z`,`heading`,`min_grade`,`duration_sec`,`reward`,`xp`,`skill`,`defect_chance`,`is_delivery`) VALUES
+('opel_lager','opel',1,'Teile aus Lager holen','Teilesatz fuer das naechste Fahrzeug zusammenstellen.',1086,-1992,30,90,0,15,25,10,'handwerk',5,0),
+('opel_karosserie','opel',2,'Karosserie montieren','Karosserie auf dem Foerderband montieren.',1094,-1996,30,90,0,25,45,15,'handwerk',10,0),
+('opel_motor','opel',3,'Motor einbauen','Motor einsetzen und anschliessen.',1102,-2000,30,90,1,30,60,20,'handwerk',12,0),
+('opel_raeder','opel',4,'Raeder montieren','Vier Raeder montieren und Drehmoment pruefen.',1110,-2004,30,90,0,20,40,12,'handwerk',8,0),
+('opel_lack','opel',5,'Lackierung pruefen','Lack auf Fehler pruefen und polieren.',1118,-2008,30,90,1,20,45,15,'handwerk',10,0),
+('opel_endkontrolle','opel',6,'Endkontrolle','Fahrzeug komplett pruefen und freigeben.',1126,-2012,30,90,2,25,70,25,'handwerk',6,0),
+('opel_auslieferung','opel',7,'Auf Auslieferungsplatz fahren','Fertiges Fahrzeug auf den Auslieferungsplatz fahren.',1140,-2025,30,90,0,10,80,20,'fahren',3,1)
+ON DUPLICATE KEY UPDATE `sort_order`=VALUES(`sort_order`),`label`=VALUES(`label`),
+`description`=VALUES(`description`),`x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),
+`heading`=VALUES(`heading`),`min_grade`=VALUES(`min_grade`),
+`duration_sec`=VALUES(`duration_sec`),`reward`=VALUES(`reward`),`xp`=VALUES(`xp`),
+`skill`=VALUES(`skill`),`defect_chance`=VALUES(`defect_chance`),
+`is_delivery`=VALUES(`is_delivery`),`active`=1;
+
+
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('opel_shift_goal_vehicles','3','number','Opel Schichtziel: Fahrzeuge pro Schicht'),
+('opel_shift_bonus','250','number','Opel Schichtbonus bei Zielerreichung'),
+('opel_quality_bonus_threshold','90','number','Opel Qualitaetsbonus ab Durchschnittsqualitaet'),
+('opel_quality_bonus','100','number','Opel Qualitaetsbonus pro Fahrzeug'),
+('opel_defect_penalty_percent','50','number','Opel Ausschuss: Belohnung wird um Prozent gekuerzt'),
+('opel_station_distance','5','number','Opel Station: maximale Entfernung in Metern'),
+('opel_finished_model','asea','text','Opel fertiges Fahrzeug-Modell (GTA-Modellname)'),
+('garage_transfer_fee','50','number','Garagenwechsel Gebuehr'),
+('mdt_max_notes','20','number','MDT: maximale Notizen in der Anzeige')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('hilfe_opel','Opel-Werk Eisenach','Dienst am Werk mit /dienst starten. Produktionskette mit /opel ansehen, naechste Station ist markiert. Stationen der Reihe nach abarbeiten: Teile holen, Karosserie, Motor, Raeder, Lack, Endkontrolle, Auslieferung. Schichtziel und Bonus zeigt /schichtziel.'),
+('hilfe_jobs','Jobs','/dienst /arbeit /jobhilfe /skills /zweitjob - Opel: /opel fuer die Produktionskette')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+
+INSERT INTO `rp_locations` (`loc_key`,`category`,`name`,`ref_id`,`x`,`y`,`z`,`heading`,`sprite`,`color`) VALUES
+('opel_auslieferung','place','Opel Auslieferungsplatz','',1140,-2025,30,90,446,2)
+ON DUPLICATE KEY UPDATE `category`=VALUES(`category`),`name`=VALUES(`name`),`x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),`active`=1;
+
+
+-- /arbeit verweist beim Opel-Job auf die Produktionskette.
+UPDATE `rp_job_tasks` SET `label`='Produktionskette Opel-Werk (/opel)', `reward`=0 WHERE `job`='opel';
+
+
+DELETE FROM `rp_announcements` WHERE `sort_order` = 6;
+
+INSERT IGNORE INTO `rp_announcements` (`body`,`sort_order`) VALUES
+('Opel-Werk Eisenach sucht Produktionshelfer: Produktionskette mit /opel, Schichtbonus inklusive!',6);
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('05_opel_produktion')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 06_gotha.sql
+-- ============================================================
+
+
+CREATE TABLE IF NOT EXISTS `rp_cities` (
+    `city_key` VARCHAR(64) NOT NULL, `name` VARCHAR(128) NOT NULL,
+    `description` VARCHAR(512) NOT NULL DEFAULT '',
+    `center_x` DOUBLE NOT NULL, `center_y` DOUBLE NOT NULL, `center_z` DOUBLE NOT NULL,
+    `radius` DOUBLE NOT NULL DEFAULT 1000, `is_capital` TINYINT(1) NOT NULL DEFAULT 0,
+    `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`city_key`), KEY `idx_cities_active` (`active`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_city_services` (
+    `city_key` VARCHAR(64) NOT NULL, `agency` VARCHAR(32) NOT NULL,
+    `label` VARCHAR(191) NOT NULL, `loc_key` VARCHAR(64) NOT NULL DEFAULT '',
+    `description` VARCHAR(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (`city_key`,`agency`), KEY `idx_city_services_agency` (`agency`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_transport_routes` (
+    `route_key` VARCHAR(64) NOT NULL, `label` VARCHAR(191) NOT NULL,
+    `transport_type` VARCHAR(32) NOT NULL COMMENT 'bus/taxi/strassenbahn',
+    `from_city` VARCHAR(64) NOT NULL, `to_city` VARCHAR(64) NOT NULL,
+    `from_loc` VARCHAR(64) NOT NULL, `to_loc` VARCHAR(64) NOT NULL,
+    `price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `duration_sec` INT UNSIGNED NOT NULL DEFAULT 60,
+    `driver_job` VARCHAR(64) NOT NULL DEFAULT '',
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`route_key`), KEY `idx_routes_from` (`from_city`,`active`),
+    KEY `idx_routes_to` (`to_city`,`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_transport_trips` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL, `route_key` VARCHAR(64) NOT NULL,
+    `price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `paid_with` VARCHAR(32) NOT NULL DEFAULT 'bargeld' COMMENT 'bargeld/fahrkarte',
+    `status` VARCHAR(32) NOT NULL DEFAULT 'unterwegs' COMMENT 'unterwegs/angekommen/abgebrochen',
+    `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `arrived_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`), KEY `idx_trips_citizen` (`citizenid`,`started_at`),
+    KEY `idx_trips_route` (`route_key`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+ALTER TABLE `rp_locations`
+    ADD COLUMN IF NOT EXISTS `city_key` VARCHAR(64) NOT NULL DEFAULT 'eisenach',
+    ADD INDEX IF NOT EXISTS `idx_locations_city` (`city_key`,`category`,`active`);
+
+ALTER TABLE `rp_houses`
+    ADD COLUMN IF NOT EXISTS `city_key` VARCHAR(64) NOT NULL DEFAULT 'eisenach',
+    ADD INDEX IF NOT EXISTS `idx_houses_city` (`city_key`,`district`);
+
+ALTER TABLE `rp_house_requests`
+    ADD COLUMN IF NOT EXISTS `city_key` VARCHAR(64) NOT NULL DEFAULT 'eisenach';
+
+ALTER TABLE `rp_dispatch_calls`
+    ADD COLUMN IF NOT EXISTS `city_key` VARCHAR(64) NOT NULL DEFAULT 'eisenach',
+    ADD COLUMN IF NOT EXISTS `city_name` VARCHAR(128) NOT NULL DEFAULT 'Eisenach',
+    ADD COLUMN IF NOT EXISTS `station_label` VARCHAR(191) NOT NULL DEFAULT '',
+    ADD INDEX IF NOT EXISTS `idx_dispatch_city` (`city_key`,`agency`,`status`);
+
+
+INSERT INTO `rp_cities` (`city_key`,`name`,`description`,`center_x`,`center_y`,`center_z`,`radius`,`is_capital`,`sort_order`) VALUES
+('eisenach','Eisenach','Hauptstadt der Region: Wartburg, Opel-Werk, Polizei und St. Georg Klinikum.',-552,-190,38,2200,1,1),
+('gotha','Gotha','Zweite Stadt der Region: Schloss Friedenstein, Hauptmarkt, Bahnhof, Polizeiinspektion als Aussenstelle und Helios Klinikum Gotha. Thematisch auf der GTA-Karte (Sandy Shores/Blaine County) platziert.',1968,3748,32,950,0,2)
+ON DUPLICATE KEY UPDATE `name`=VALUES(`name`),`description`=VALUES(`description`),
+`center_x`=VALUES(`center_x`),`center_y`=VALUES(`center_y`),`center_z`=VALUES(`center_z`),
+`radius`=VALUES(`radius`),`is_capital`=VALUES(`is_capital`),`sort_order`=VALUES(`sort_order`),`active`=1;
+
+
+UPDATE `rp_locations` SET `city_key`='eisenach' WHERE `city_key`='' OR `city_key` IS NULL;
+
+UPDATE `rp_houses` SET `city_key`='eisenach' WHERE `city_key`='' OR `city_key` IS NULL;
+
+
+-- Gothaer Orte/Blips und Dienstpunkte. Kategorien steuern die Resources:
+-- place=Blip/Stadtmenue, shop/bank/garage/dealer/workshop/jobcenter/makler/
+-- clothing=Interaktionspunkte, duty=Dienstbeginn fuer den Job in ref_id.
+INSERT INTO `rp_locations` (`loc_key`,`category`,`name`,`ref_id`,`x`,`y`,`z`,`heading`,`sprite`,`color`,`city_key`) VALUES
+('gotha_schloss','place','Schloss Friedenstein Gotha','',2445,3860,38,220,486,46,'gotha'),
+('gotha_hauptmarkt','place','Hauptmarkt Gotha','',1968,3748,32.2,0,419,5,'gotha'),
+('gotha_bahnhof','place','Bahnhof Gotha','',1748,3538,35,90,357,5,'gotha'),
+('gotha_polizei','place','Polizeiinspektion Gotha (Aussenstelle)','',1853,3689,34.3,0,60,3,'gotha'),
+('gotha_klinikum','place','Helios Klinikum Gotha','',1815,3648,34,0,61,1,'gotha'),
+('gotha_rathaus','place','Rathaus Gotha','',1935,3775,32.5,0,419,2,'gotha'),
+('gotha_tram','place','Thueringerwaldbahn Haltestelle Hauptmarkt Gotha','',1905,3718,32.5,0,513,2,'gotha'),
+('gotha_arbeitsagentur','jobcenter','Arbeitsagentur Gotha (Aussenstelle)','',2005,3705,32.5,0,351,2,'gotha'),
+('gotha_autohaus','dealer','Autohaus Gotha','gotha',1720,3610,35,0,225,2,'gotha'),
+('gotha_werkstatt','workshop','Werkstatt Gotha','gotha',1705,3665,35,0,446,5,'gotha'),
+('garage_gotha_bahnhof','garage','Garage Bahnhof Gotha','gotha_bahnhof',1765,3560,35,0,357,2,'gotha'),
+('garage_gotha_hauptmarkt','garage','Garage Hauptmarkt Gotha','gotha_hauptmarkt',1985,3765,32.2,0,357,2,'gotha'),
+('shop_gotha_supermarkt','shop','Supermarkt Gotha','gotha_supermarkt',2025,3745,32.5,0,52,2,'gotha'),
+('shop_gotha_tankstelle','shop','Tankstelle Gotha','gotha_tankstelle',1690,3590,35,0,52,2,'gotha'),
+('shop_gotha_kiosk','shop','Kiosk Bahnhof Gotha','gotha_kiosk',1755,3525,35,0,52,2,'gotha'),
+('bank_gotha','bank','Sparkasse Gotha','',1950,3730,32.2,0,108,2,'gotha'),
+('kleidung_gotha','clothing','Kleidungsgeschaeft Gotha','',1995,3760,32.5,0,73,6,'gotha'),
+('makler_gotha','makler','Immobilien Gotha','',1920,3790,32.5,0,374,2,'gotha'),
+('duty_gotha_police','duty','Polizeiinspektion Gotha','police',1853,3689,34.3,0,60,3,'gotha'),
+('duty_gotha_ambulance','duty','Helios Klinikum Gotha','ambulance',1815,3648,34,0,61,1,'gotha'),
+('duty_gotha_feuerwehr','duty','Feuerwehr Gotha','feuerwehr',1880,3620,34,0,436,1,'gotha'),
+('duty_gotha_taxi','duty','Taxi Gotha (Bahnhof)','taxi',1748,3538,35,0,198,5,'gotha'),
+('duty_gotha_bus','duty','Bus Gotha (Bahnhof)','bus',1748,3538,35,0,513,2,'gotha'),
+('duty_gotha_mechanic','duty','Werkstatt Gotha','mechanic',1705,3665,35,0,446,5,'gotha')
+ON DUPLICATE KEY UPDATE `category`=VALUES(`category`),`name`=VALUES(`name`),`ref_id`=VALUES(`ref_id`),
+`x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),`heading`=VALUES(`heading`),
+`sprite`=VALUES(`sprite`),`color`=VALUES(`color`),`city_key`=VALUES(`city_key`),`active`=1;
+
+
+INSERT INTO `rp_city_services` (`city_key`,`agency`,`label`,`loc_key`,`description`) VALUES
+('eisenach','police','Polizei Eisenach','polizei','Hauptwache Eisenach, Leitstelle 110'),
+('eisenach','rettung','Rettungsdienst/Feuerwehr Eisenach (St. Georg Klinikum)','klinikum','Leitstelle 112 Eisenach'),
+('gotha','police','Polizeiinspektion Gotha (Aussenstelle)','gotha_polizei','Zustaendig fuer Notrufe 110 aus Gotha'),
+('gotha','rettung','Helios Klinikum Gotha / Rettung Gotha','gotha_klinikum','Zustaendig fuer Notrufe 112 aus Gotha')
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`loc_key`=VALUES(`loc_key`),`description`=VALUES(`description`);
+
+
+UPDATE `rp_agencies` SET `label`='Polizei Eisenach/Gotha' WHERE `number`='110';
+
+UPDATE `rp_agencies` SET `label`='Rettungsdienst/Feuerwehr Eisenach/Gotha' WHERE `number`='112';
+
+
+-- Verbindung Eisenach <-> Gotha: Bus, Taxi und Thueringerwaldbahn in Gotha.
+INSERT INTO `rp_transport_routes`
+    (`route_key`,`label`,`transport_type`,`from_city`,`to_city`,`from_loc`,`to_loc`,`price`,`duration_sec`,`driver_job`) VALUES
+('bus_eisenach_gotha','Bus Eisenach Bahnhof -> Gotha Bahnhof','bus','eisenach','gotha','bahnhof','gotha_bahnhof',12.00,90,'bus'),
+('bus_gotha_eisenach','Bus Gotha Bahnhof -> Eisenach Bahnhof','bus','gotha','eisenach','gotha_bahnhof','bahnhof',12.00,90,'bus'),
+('taxi_eisenach_gotha','Taxi Eisenach Bahnhof -> Gotha Hauptmarkt','taxi','eisenach','gotha','bahnhof','gotha_hauptmarkt',85.00,45,'taxi'),
+('taxi_gotha_eisenach','Taxi Gotha Hauptmarkt -> Eisenach Bahnhof','taxi','gotha','eisenach','gotha_hauptmarkt','bahnhof',85.00,45,'taxi'),
+('tram_gotha_schloss','Thueringerwaldbahn Hauptmarkt -> Schloss Friedenstein','strassenbahn','gotha','gotha','gotha_tram','gotha_schloss',4.00,30,'bus'),
+('tram_gotha_hauptmarkt','Thueringerwaldbahn Schloss Friedenstein -> Hauptmarkt','strassenbahn','gotha','gotha','gotha_schloss','gotha_tram',4.00,30,'bus')
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`transport_type`=VALUES(`transport_type`),
+`from_city`=VALUES(`from_city`),`to_city`=VALUES(`to_city`),`from_loc`=VALUES(`from_loc`),
+`to_loc`=VALUES(`to_loc`),`price`=VALUES(`price`),`duration_sec`=VALUES(`duration_sec`),
+`driver_job`=VALUES(`driver_job`),`active`=1;
+
+
+-- 24 kaufbare Gothaer Haeuser (alle Haeuser bleiben kaufbar, inkl. /hauskauf).
+INSERT INTO `rp_houses` (`address`,`district`,`city_key`,`price`,`rooms`,`garage`,`x`,`y`,`z`,`monthly_costs`) VALUES
+('Hauptmarkt 1, Altstadt Gotha, Gotha','Altstadt Gotha','gotha',420000.00,2,1,1920,3780,34,504.00),
+('Friedensteinstraße 2, Altstadt Gotha, Gotha','Altstadt Gotha','gotha',438000.00,3,0,1975,3780,34,525.60),
+('Bahnhofstraße 3, Altstadt Gotha, Gotha','Altstadt Gotha','gotha',456000.00,4,1,2030,3780,34,547.20),
+('Erfurter Straße 4, Altstadt Gotha, Gotha','Altstadt Gotha','gotha',474000.00,5,0,1920,3850,34,568.80),
+('Gartenstraße 5, Altstadt Gotha, Gotha','Altstadt Gotha','gotha',492000.00,6,1,1975,3850,34,590.40),
+('Schloßberg 6, Altstadt Gotha, Gotha','Altstadt Gotha','gotha',510000.00,2,0,2030,3850,34,612.00),
+('Hauptmarkt 1, Schlossviertel Gotha, Gotha','Schlossviertel Gotha','gotha',560000.00,2,1,2320,3810,34,672.00),
+('Friedensteinstraße 2, Schlossviertel Gotha, Gotha','Schlossviertel Gotha','gotha',578000.00,3,0,2375,3810,34,693.60),
+('Bahnhofstraße 3, Schlossviertel Gotha, Gotha','Schlossviertel Gotha','gotha',596000.00,4,1,2430,3810,34,715.20),
+('Erfurter Straße 4, Schlossviertel Gotha, Gotha','Schlossviertel Gotha','gotha',614000.00,5,0,2320,3880,34,736.80),
+('Gartenstraße 5, Schlossviertel Gotha, Gotha','Schlossviertel Gotha','gotha',632000.00,6,1,2375,3880,34,758.40),
+('Schloßberg 6, Schlossviertel Gotha, Gotha','Schlossviertel Gotha','gotha',650000.00,2,0,2430,3880,34,780.00),
+('Hauptmarkt 1, Bahnhofsviertel Gotha, Gotha','Bahnhofsviertel Gotha','gotha',260000.00,2,1,1780,3580,34,312.00),
+('Friedensteinstraße 2, Bahnhofsviertel Gotha, Gotha','Bahnhofsviertel Gotha','gotha',278000.00,3,0,1835,3580,34,333.60),
+('Bahnhofstraße 3, Bahnhofsviertel Gotha, Gotha','Bahnhofsviertel Gotha','gotha',296000.00,4,1,1890,3580,34,355.20),
+('Erfurter Straße 4, Bahnhofsviertel Gotha, Gotha','Bahnhofsviertel Gotha','gotha',314000.00,5,0,1780,3650,34,376.80),
+('Gartenstraße 5, Bahnhofsviertel Gotha, Gotha','Bahnhofsviertel Gotha','gotha',332000.00,6,1,1835,3650,34,398.40),
+('Schloßberg 6, Bahnhofsviertel Gotha, Gotha','Bahnhofsviertel Gotha','gotha',350000.00,2,0,1890,3650,34,420.00),
+('Hauptmarkt 1, Weststadt Gotha, Gotha','Weststadt Gotha','gotha',300000.00,2,1,1680,3750,34,360.00),
+('Friedensteinstraße 2, Weststadt Gotha, Gotha','Weststadt Gotha','gotha',318000.00,3,0,1735,3750,34,381.60),
+('Bahnhofstraße 3, Weststadt Gotha, Gotha','Weststadt Gotha','gotha',336000.00,4,1,1790,3750,34,403.20),
+('Erfurter Straße 4, Weststadt Gotha, Gotha','Weststadt Gotha','gotha',354000.00,5,0,1680,3820,34,424.80),
+('Gartenstraße 5, Weststadt Gotha, Gotha','Weststadt Gotha','gotha',372000.00,6,1,1735,3820,34,446.40),
+('Schloßberg 6, Weststadt Gotha, Gotha','Weststadt Gotha','gotha',390000.00,2,0,1790,3820,34,468.00)
+ON DUPLICATE KEY UPDATE `district`=VALUES(`district`),`city_key`=VALUES(`city_key`),
+`price`=VALUES(`price`),`rooms`=VALUES(`rooms`),`garage`=VALUES(`garage`),
+`x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),`monthly_costs`=VALUES(`monthly_costs`);
+
+
+-- Neue Items nur mit Bild (SVG in items/html/images/).
+INSERT INTO `rp_items` (`item_key`,`label`,`description`,`category`,`weight`,`price`,`sell_price`,`stackable`,`usable`,`need_type`,`need_amount`,`image`,`active`) VALUES
+('andenken_friedenstein','Schloss-Friedenstein-Andenken','Erinnerung an Schloss Friedenstein in Gotha.','Sonstiges',200,12.00,5.00,1,0,NULL,0,'images/andenken_friedenstein.svg',1),
+('fahrkarte_eisenach_gotha','Fahrkarte Eisenach-Gotha','Gueltig fuer eine Busfahrt zwischen Eisenach und Gotha.','Alltag',20,12.00,0.00,1,1,NULL,0,'images/fahrkarte_eisenach_gotha.svg',1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`description`=VALUES(`description`),`category`=VALUES(`category`),
+`weight`=VALUES(`weight`),`price`=VALUES(`price`),`sell_price`=VALUES(`sell_price`),
+`stackable`=VALUES(`stackable`),`usable`=VALUES(`usable`),`image`=VALUES(`image`),`active`=1;
+
+
+-- Gothaer Shops (Sortiment/Preise/Bestand in SQL, Namen/Bilder aus rp_items).
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`,`stock`) VALUES
+('gotha_supermarkt','wasser','Wasserflasche',0.90,100),
+('gotha_supermarkt','brot','Brot',2.20,100),
+('gotha_supermarkt','apfel','Apfel',0.60,100),
+('gotha_supermarkt','fertiggericht','Fertiggericht',4.50,100),
+('gotha_supermarkt','andenken_friedenstein','Schloss-Friedenstein-Andenken',12.00,50),
+('gotha_tankstelle','wasser','Wasserflasche',1.50,100),
+('gotha_tankstelle','schokoriegel','Schokoriegel',1.30,100),
+('gotha_tankstelle','kaffee','Kaffee to go',2.80,100),
+('gotha_tankstelle','benzin_kanister','Benzinkanister',25.00,30),
+('gotha_kiosk','wasser','Wasserflasche',1.20,100),
+('gotha_kiosk','broetchen','Belegtes Brötchen',0.80,100),
+('gotha_kiosk','kaffee','Kaffee to go',2.50,100),
+('gotha_kiosk','fahrkarte_eisenach_gotha','Fahrkarte Eisenach-Gotha',12.00,100)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`price`=VALUES(`price`),`stock`=VALUES(`stock`);
+
+-- Fahrkarte auch am Eisenacher Bahnhofskiosk.
+INSERT INTO `rp_shop_items` (`shop`,`item`,`label`,`price`,`stock`) VALUES
+('kiosk','fahrkarte_eisenach_gotha','Fahrkarte Eisenach-Gotha',12.00,100)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`price`=VALUES(`price`),`stock`=VALUES(`stock`);
+
+
+INSERT INTO `rp_leases_catalog` (`lease_key`,`label`,`rent`) VALUES
+('supermarkt_gotha','Supermarkt Gotha',3500),
+('tankstelle_gotha','Tankstelle Gotha',2600),
+('werkstatt_gotha','Werkstatt Gotha',2200),
+('kiosk_gotha','Kiosk Bahnhof Gotha',1000)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`rent`=VALUES(`rent`),`active`=1;
+
+
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('transport_ticket_item','fahrkarte_eisenach_gotha','text','Item, das eine Busfahrt Eisenach-Gotha bezahlt'),
+('transport_departure_distance','12','number','Maximale Entfernung zur Abfahrtshaltestelle in Metern'),
+('transport_cooldown_sec','30','number','Cooldown zwischen Fahrten in Sekunden'),
+('city_outskirts_suffix','Umland','text','Zusatz, wenn ein Notruf ausserhalb der Stadtgebiete kommt')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('hilfe_staedte','Staedte: Eisenach & Gotha','/stadt zeigt beide Staedte mit Orten und Wegpunkten, /gotha nur Gotha. Bus/Taxi zwischen Eisenach Bahnhof und Gotha: /verbindung. Haeuser in Gotha: /haeuserliste gotha, Kauf wie in Eisenach, /hauskauf geht auch in Gotha.'),
+('hilfe_gotha','Gotha','Schloss Friedenstein, Hauptmarkt, Bahnhof Gotha, Polizeiinspektion Gotha (Aussenstelle), Helios Klinikum Gotha, Rathaus, Thueringerwaldbahn, Arbeitsagentur-Aussenstelle, Autohaus/Werkstatt, Shops und Tankstelle. Notruf 110/112 aus Gotha geht an die Gothaer Stellen.')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+
+DELETE FROM `rp_announcements` WHERE `sort_order` IN (7, 8);
+
+INSERT IGNORE INTO `rp_announcements` (`body`,`sort_order`) VALUES
+('Neu: Gotha ist die zweite Stadt! /gotha zeigt alle Orte, Bus ab Eisenach Bahnhof mit /verbindung.',7),
+('Haeuser in Gotha sind kaufbar: /haeuserliste gotha. Notruf aus Gotha geht an Polizeiinspektion/Helios Klinikum Gotha.',8);
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('06_gotha')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 07_fraktionen_jobcenter.sql
+-- ============================================================
+
+
+-- Beitrittsweg je Job: 'fraktion' (Bewerbung/Einladung/Leitung/Admin),
+-- 'jobcenter' (direkt annehmbar) oder 'none' (arbeitslos).
+ALTER TABLE `rp_jobs`
+    ADD COLUMN IF NOT EXISTS `join_type` VARCHAR(24) NOT NULL DEFAULT 'jobcenter' AFTER `whitelist`,
+    ADD COLUMN IF NOT EXISTS `description` VARCHAR(512) NOT NULL DEFAULT '' AFTER `join_type`,
+    ADD COLUMN IF NOT EXISTS `sort_order` INT UNSIGNED NOT NULL DEFAULT 100 AFTER `description`,
+    ADD INDEX IF NOT EXISTS `idx_jobs_join_type` (`join_type`,`sort_order`,`name`);
+
+
+-- Staatliche Fraktionen / Jobs mit Verantwortung: NICHT im Jobcenter.
+-- Polizei, Rettungsdienst, Feuerwehr, Gericht, Makler (Hausfreigaben),
+-- Presse (Stadtnachrichten). Beitritt nur ueber /fraktion.
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=10,
+    `description`='Streife, Verkehrskontrollen, Festnahmen, Leitstelle 110, MDT und Bussgelder. Nur per Bewerbung/Einladung.'
+    WHERE `name`='police';
+
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=20,
+    `description`='Patienten versorgen, Krankentransporte, Leitstelle 112 im St. Georg Klinikum. Nur per Bewerbung/Einladung.'
+    WHERE `name`='ambulance';
+
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=30,
+    `description`='Braende loeschen, technische Hilfeleistung, Einsaetze ueber 112. Nur per Bewerbung/Einladung.'
+    WHERE `name`='feuerwehr';
+
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=40,
+    `description`='Verhandlungen fuehren, Urteile sprechen, Kaution festlegen. Nur per Bewerbung/Einladung.'
+    WHERE `name`='richter';
+
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=50,
+    `description`='Haeuser verkaufen und Kaufanfragen an beliebigen Wohnhaeusern freigeben oder ablehnen. Nur per Bewerbung/Einladung.'
+    WHERE `name`='makler';
+
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=60,
+    `description`='Stadtnachrichten recherchieren und veroeffentlichen. Nur per Bewerbung/Einladung.'
+    WHERE `name`='presse';
+
+
+-- Jobcenter-Jobs: direkt annehmbar, ohne Bewerbung.
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=110,
+    `description`='Autos am Fliessband bauen: 7 Stationen von Teile holen bis Auslieferung, Schichtbonus.'
+    WHERE `name`='opel';
+
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=120,
+    `description`='Fahrzeuge reparieren, warten und Kundenfahrzeuge instand setzen.'
+    WHERE `name`='mechanic';
+
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=130,
+    `description`='Mülltonnen leeren und Touren durch Eisenach fahren.'
+    WHERE `name`='muell';
+
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=140,
+    `description`='Fahrgaeste sicher durch Eisenach und Gotha befoerdern.'
+    WHERE `name`='taxi';
+
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=150,
+    `description`='Buslinien fahren und Haltestellen in Eisenach/Gotha bedienen.'
+    WHERE `name`='bus';
+
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=160,
+    `description`='Pakete sortieren und an Kunden in der Stadt zustellen.'
+    WHERE `name`='paket';
+
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=170,
+    `description`='Ware an Firmen, Shops und Tankstellen ausliefern.'
+    WHERE `name`='lieferant';
+
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=180,
+    `description`='Kunden bedienen, Kasse fuehren, Regale und Tankstelle betreuen.'
+    WHERE `name`='shop';
+
+UPDATE `rp_jobs` SET `join_type`='none', `whitelist`=0, `sort_order`=999,
+    `description`='Startstatus ohne Job. Jobcenter: /jobcenter, Fraktionen: /fraktion.'
+    WHERE `name`='arbeitslos';
+
+
+-- Bewerbungen an Fraktionen. Nur eine offene Bewerbung je Spieler+Fraktion
+-- (generierte Spalte + Unique-Index, race-sicher).
+CREATE TABLE IF NOT EXISTS `rp_faction_applications` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `job` VARCHAR(64) NOT NULL,
+    `applicant_name` VARCHAR(128) NOT NULL DEFAULT '',
+    `message` VARCHAR(1000) NOT NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'offen' COMMENT 'offen/angenommen/abgelehnt/zurueckgezogen',
+    `decided_by` VARCHAR(32) NULL,
+    `decision_note` VARCHAR(255) NOT NULL DEFAULT '',
+    `pending_key` VARCHAR(128) GENERATED ALWAYS AS
+        (CASE WHEN `status`='offen' THEN CONCAT(`citizenid`,':',`job`) ELSE NULL END) STORED,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `decided_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_faction_app_pending` (`pending_key`),
+    KEY `idx_faction_app_job_status` (`job`,`status`,`created_at`),
+    KEY `idx_faction_app_citizen` (`citizenid`,`status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Einladungen durch die Fraktionsleitung (Boss). Nur eine offene je Spieler+Fraktion.
+CREATE TABLE IF NOT EXISTS `rp_faction_invites` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `job` VARCHAR(64) NOT NULL,
+    `invited_by` VARCHAR(32) NOT NULL,
+    `inviter_name` VARCHAR(128) NOT NULL DEFAULT '',
+    `status` VARCHAR(24) NOT NULL DEFAULT 'offen' COMMENT 'offen/angenommen/abgelehnt/abgelaufen',
+    `pending_key` VARCHAR(128) GENERATED ALWAYS AS
+        (CASE WHEN `status`='offen' THEN CONCAT(`citizenid`,':',`job`) ELSE NULL END) STORED,
+    `expires_at` TIMESTAMP NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL 72 HOUR),
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `decided_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_faction_invite_pending` (`pending_key`),
+    KEY `idx_faction_invite_citizen` (`citizenid`,`status`,`expires_at`),
+    KEY `idx_faction_invite_job` (`job`,`status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Verlauf: Bewerbung, Annahme, Ablehnung, Einladung, Beitritt, Austritt,
+-- Entlassung, Admin-Setzung. Bleibt als Akte in der Datenbank.
+CREATE TABLE IF NOT EXISTS `rp_faction_history` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `job` VARCHAR(64) NOT NULL,
+    `action` VARCHAR(48) NOT NULL,
+    `actor_citizenid` VARCHAR(32) NULL,
+    `note` VARCHAR(512) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_faction_history_citizen` (`citizenid`,`created_at`),
+    KEY `idx_faction_history_job` (`job`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('fraktion_bewerbung_min_zeichen','20','number','Fraktion: Mindestlaenge Bewerbungstext'),
+('fraktion_bewerbung_max_zeichen','1000','number','Fraktion: Maximallaenge Bewerbungstext'),
+('fraktion_einladung_stunden','72','number','Fraktion: Einladung gueltig in Stunden'),
+('fraktion_bewerbung_cooldown_minuten','5','number','Fraktion: Wartezeit zwischen Bewerbungen in Minuten')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('hilfe_fraktionen','Fraktionen','Staatliche Fraktionen (Polizei, Rettungsdienst, Feuerwehr, Gericht, Makler, Presse) gibt es NICHT im Jobcenter. Mit /fraktion bewerben oder Einladung annehmen. Die Leitung entscheidet ueber Bewerbungen.'),
+('hilfe_jobcenter','Jobcenter','Normale Jobs direkt annehmen: /jobcenter (Opel-Werk, Werkstatt, Müllabfuhr, Taxi, Bus, Paketdienst, Lieferfahrer, Tankstelle & Shop). Kuendigen mit /kuendigen.'),
+('hilfe_jobs','Jobs & Fraktionen','Jobcenter-Jobs: /jobcenter direkt annehmen. Fraktionen (Polizei/Rettung/Feuerwehr/Gericht/Makler/Presse): nur /fraktion mit Bewerbung/Einladung. Dienst /dienst, Aufgabe /arbeit, Opel /opel, Kuendigen /kuendigen.')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+
+-- Jobcenter-Standort eindeutig benennen (Aussenstelle Gotha bleibt Jobcenter).
+UPDATE `rp_locations` SET `name`='Jobcenter Eisenach'
+    WHERE `loc_key` IN ('jobcenter','arbeitsagentur');
+
+UPDATE `rp_locations` SET `name`='Jobcenter Gotha (Aussenstelle)'
+    WHERE `loc_key`='gotha_arbeitsagentur';
+
+
+DELETE FROM `rp_announcements` WHERE `sort_order` = 7;
+
+INSERT IGNORE INTO `rp_announcements` (`body`,`sort_order`) VALUES
+('Jobs: Normale Arbeit im Jobcenter (/jobcenter). Polizei, Rettung, Feuerwehr, Gericht, Makler und Presse nur per Bewerbung ueber /fraktion!',7);
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('07_fraktionen_jobcenter')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 08_design_tasten.sql
+-- ============================================================
+
+
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('key_handy','I','text','Taste: Handy oeffnen/schliessen (nur auf Aufruf, ESC schliesst)'),
+('key_charakter','F5','text','Taste: Charakter-Menue oeffnen (nur auf Aufruf)'),
+('key_inventar','F2','text','Taste: Inventar oeffnen (nur auf Aufruf)'),
+('key_hud','F9','text','Taste: kleines HUD oben rechts ein/aus'),
+('key_items','F6','text','Taste: Item-Katalog mit Bildern oeffnen (nur auf Aufruf)')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('hilfe_handy','Handy','Handy mit Taste I oeffnen/schliessen (ESC schliesst), oder /handy. Anrufen, SMS, Posteingang, Apps und Notruf 110/112 im Handy. Das Handy ist nur sichtbar, wenn du es aufrufst.'),
+('hilfe_charakter','Charakter & Inventar','Charakter-Menue mit F5 oder /charakter, Inventar mit F2 oder /inventar, Items mit F6 oder /items. Alles nur auf Aufruf - dauerhaft sichtbar ist nur das kleine HUD oben rechts (/hud oder F9).')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('08_design_tasten')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+
+-- Handy-Marken/Modelle: bekannte Marken/Modelle als Namen (Daniel-Wunsch),
+-- Bilder sind eigene generische SVG-Handys ohne kopierte Marken-Logos.
+-- Jedes Modell: Preis, Farbe/Design, Speicher, Kamera, Akku, eigener
+-- Klingelton (Name + Tonfolge fuer WebAudio, keine fremden Audiodateien).
+-- Besitz steht am Charakter (phone_model).
+CREATE TABLE IF NOT EXISTS `rp_phone_models` (
+    `model_key` VARCHAR(64) NOT NULL,
+    `brand` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `price` DECIMAL(10,2) NOT NULL,
+    `color` VARCHAR(64) NOT NULL DEFAULT 'Schwarz',
+    `accent` VARCHAR(16) NOT NULL DEFAULT '#c9a227' COMMENT 'UI-Akzentfarbe als Hex',
+    `storage_gb` INT UNSIGNED NOT NULL DEFAULT 64,
+    `camera` VARCHAR(64) NOT NULL DEFAULT 'Standardkamera',
+    `battery_mah` INT UNSIGNED NOT NULL DEFAULT 4000,
+    `ringtone_name` VARCHAR(64) NOT NULL,
+    `ringtone_pattern` VARCHAR(255) NOT NULL COMMENT 'Frequenzen in Hz, komma-getrennt, 0 = Pause',
+    `image` VARCHAR(255) NOT NULL,
+    `sort_order` INT UNSIGNED NOT NULL DEFAULT 100,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`model_key`),
+    KEY `idx_phone_models_active` (`active`,`sort_order`,`price`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+ALTER TABLE `rp_characters`
+    ADD COLUMN IF NOT EXISTS `phone_model` VARCHAR(64) NOT NULL DEFAULT 'nokia_g42' AFTER `phone`,
+    ADD COLUMN IF NOT EXISTS `phone_battery` TINYINT UNSIGNED NOT NULL DEFAULT 100 AFTER `phone_model`;
+
+
+INSERT INTO `rp_phone_models`
+    (`model_key`,`brand`,`label`,`price`,`color`,`accent`,`storage_gb`,`camera`,`battery_mah`,`ringtone_name`,`ringtone_pattern`,`image`,`sort_order`) VALUES
+('nokia_g42','Nokia','Nokia G42',179.00,'Grau','#9aa3a8',128,'50 MP Kamera',5000,'Nokia Klingelton','1318,1046,880,659,0,880','images/handy_nokia_g42.svg',10),
+('samsung_galaxy_a55','Samsung','Samsung Galaxy A55',379.00,'Dunkelblau','#4d7dd1',128,'50 MP Kamera',5000,'Samsung Klingelton','1046,880,1046,1318,0,1046','images/handy_samsung_galaxy_a55.svg',20),
+('motorola_edge_50','Motorola','Motorola Edge 50',449.00,'Grün','#57c46a',256,'50 MP Kamera',5000,'Motorola Klingelton','784,988,1174,0,988,784','images/handy_motorola_edge_50.svg',30),
+('xiaomi_14','Xiaomi','Xiaomi 14',699.00,'Schwarz','#e8e8e8',256,'50 MP Leica-Kamera',4610,'Xiaomi Klingelton','880,1108,1318,1108,880,0','images/handy_xiaomi_14.svg',40),
+('google_pixel_9','Google','Google Pixel 9',649.00,'Hellgrün','#8fd0a8',128,'50 MP Kamera',4700,'Pixel Klingelton','659,784,988,784,659,0','images/handy_google_pixel_9.svg',50),
+('huawei_pura_70','Huawei','Huawei Pura 70',749.00,'Weiß','#f2f2f2',256,'50 MP Kamera',4900,'Huawei Klingelton','740,988,1244,988,740,0','images/handy_huawei_pura_70.svg',60),
+('oneplus_12','OnePlus','OnePlus 12',699.00,'Schwarz','#e74c3c',256,'50 MP Hasselblad-Kamera',5400,'OnePlus Klingelton','988,1244,1480,1244,988,0','images/handy_oneplus_12.svg',70),
+('iphone_15','Apple','iPhone 15',749.00,'Blau','#6db3e8',128,'48 MP Kamera',3349,'iPhone Klingelton','1174,880,1174,880,0,1174','images/handy_iphone_15.svg',80),
+('samsung_galaxy_s24','Samsung','Samsung Galaxy S24',699.00,'Grau','#c9a227',256,'50 MP Kamera',4000,'Galaxy Klingelton','1318,1046,1318,1568,0,1318','images/handy_samsung_galaxy_s24.svg',90),
+('iphone_16','Apple','iPhone 16',949.00,'Schwarz','#ffd94d',128,'48 MP Kamera',3561,'iPhone 16 Klingelton','1318,988,1318,988,0,1568','images/handy_iphone_16.svg',100)
+ON DUPLICATE KEY UPDATE `brand`=VALUES(`brand`),`label`=VALUES(`label`),`price`=VALUES(`price`),
+`color`=VALUES(`color`),`accent`=VALUES(`accent`),`storage_gb`=VALUES(`storage_gb`),
+`camera`=VALUES(`camera`),`battery_mah`=VALUES(`battery_mah`),
+`ringtone_name`=VALUES(`ringtone_name`),`ringtone_pattern`=VALUES(`ringtone_pattern`),
+`image`=VALUES(`image`),`sort_order`=VALUES(`sort_order`),`active`=1;
+
+
+-- Jedes Handy-Modell auch als Item mit eigenem generischem Bild.
+INSERT INTO `rp_items` (`item_key`,`label`,`description`,`category`,`weight`,`price`,`sell_price`,`stackable`,`usable`,`need_type`,`need_amount`,`image`,`active`) VALUES
+('handy_nokia_g42','Nokia G42','Grau, 128 GB, 50 MP Kamera, Klingelton Nokia Klingelton.','Alltag',195,179.00,54.00,0,1,NULL,0,'images/handy_nokia_g42.svg',1),
+('handy_samsung_galaxy_a55','Samsung Galaxy A55','Dunkelblau, 128 GB, 50 MP Kamera, Klingelton Samsung Klingelton.','Alltag',195,379.00,114.00,0,1,NULL,0,'images/handy_samsung_galaxy_a55.svg',1),
+('handy_motorola_edge_50','Motorola Edge 50','Grün, 256 GB, 50 MP Kamera, Klingelton Motorola Klingelton.','Alltag',195,449.00,135.00,0,1,NULL,0,'images/handy_motorola_edge_50.svg',1),
+('handy_xiaomi_14','Xiaomi 14','Schwarz, 256 GB, 50 MP Leica-Kamera, Klingelton Xiaomi Klingelton.','Alltag',195,699.00,210.00,0,1,NULL,0,'images/handy_xiaomi_14.svg',1),
+('handy_google_pixel_9','Google Pixel 9','Hellgrün, 128 GB, 50 MP Kamera, Klingelton Pixel Klingelton.','Alltag',195,649.00,195.00,0,1,NULL,0,'images/handy_google_pixel_9.svg',1),
+('handy_huawei_pura_70','Huawei Pura 70','Weiß, 256 GB, 50 MP Kamera, Klingelton Huawei Klingelton.','Alltag',195,749.00,225.00,0,1,NULL,0,'images/handy_huawei_pura_70.svg',1),
+('handy_oneplus_12','OnePlus 12','Schwarz, 256 GB, 50 MP Hasselblad-Kamera, Klingelton OnePlus Klingelton.','Alltag',195,699.00,210.00,0,1,NULL,0,'images/handy_oneplus_12.svg',1),
+('handy_iphone_15','iPhone 15','Blau, 128 GB, 48 MP Kamera, Klingelton iPhone Klingelton.','Alltag',195,749.00,225.00,0,1,NULL,0,'images/handy_iphone_15.svg',1),
+('handy_samsung_galaxy_s24','Samsung Galaxy S24','Grau, 256 GB, 50 MP Kamera, Klingelton Galaxy Klingelton.','Alltag',195,699.00,210.00,0,1,NULL,0,'images/handy_samsung_galaxy_s24.svg',1),
+('handy_iphone_16','iPhone 16','Schwarz, 128 GB, 48 MP Kamera, Klingelton iPhone 16 Klingelton.','Alltag',195,949.00,285.00,0,1,NULL,0,'images/handy_iphone_16.svg',1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`description`=VALUES(`description`),
+`category`=VALUES(`category`),`weight`=VALUES(`weight`),`price`=VALUES(`price`),
+`sell_price`=VALUES(`sell_price`),`image`=VALUES(`image`),`active`=1;
+
+
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('start_phone_model','nokia_g42','text','Start-Handy fuer neue Spieler (guenstigstes Modell)'),
+('phone_tradein_percent','30','number','Handyladen: Altes Handy wird mit Prozent des Preises angerechnet'),
+('phone_ringtone_volume','70','number','Klingelton-Lautstaerke in Prozent'),
+('phone_ringtone_muted','0','bool','Klingelton stumm an/aus')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+-- Bestehende Charaktere ohne Modell bekommen das Start-Handy.
+UPDATE `rp_characters` SET `phone_model`='nokia_g42'
+    WHERE `phone_model` IS NULL OR `phone_model`='';
+
+
+INSERT INTO `rp_locations` (`loc_key`,`category`,`name`,`ref_id`,`x`,`y`,`z`,`heading`,`sprite`,`color`) VALUES
+('handyladen','phoneshop','Handyladen Eisenach','',-180,-320,39,0,459,2)
+ON DUPLICATE KEY UPDATE `category`=VALUES(`category`),`name`=VALUES(`name`),
+`x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),`active`=1;
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('hilfe_handy','Handy','Handy mit Taste I oeffnen/schliessen (ESC schliesst), oder /handy. Dein Modell mit Farbe, Akku und Klingelton wird angezeigt. Neues Handy im Handyladen Eisenach kaufen: /handyladen. Anrufen, SMS, Posteingang, Apps und Notruf 110/112 im Handy.')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+
+-- SIM-Karten: alle bekannten Anbieter als Namen (Daniel-Wunsch), keine
+-- kopierten Logos. Jeder Anbieter mit Prepaid- und/oder Vertragstarifen,
+-- Rufnummern-Vorwahl und Netzqualitaet/Empfang in Eisenach als Wert.
+CREATE TABLE IF NOT EXISTS `rp_sim_providers` (
+    `provider_key` VARCHAR(64) NOT NULL,
+    `name` VARCHAR(64) NOT NULL,
+    `prefixes` VARCHAR(128) NOT NULL COMMENT 'Vorwahlen, komma-getrennt',
+    `network_quality` TINYINT UNSIGNED NOT NULL DEFAULT 80 COMMENT 'Empfang in Eisenach in Prozent',
+    `color` VARCHAR(16) NOT NULL DEFAULT '#c9a227',
+    `sort_order` INT UNSIGNED NOT NULL DEFAULT 100,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`provider_key`),
+    KEY `idx_sim_providers_active` (`active`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_sim_providers` (`provider_key`,`name`,`prefixes`,`network_quality`,`color`,`sort_order`) VALUES
+('telekom','Telekom','0151,0160,0170,0171,0175',98,'#e20074',10),
+('vodafone','Vodafone','0152,0162,0172,0173,0174',94,'#e60000',20),
+('o2','O2','0157,0159,0176,0179',90,'#0019a5',30),
+('einsundeins','1&1','0155,0156',88,'#003d8f',40),
+('congstar','Congstar','0151,0160,0170',96,'#00a651',50),
+('aldi_talk','Aldi Talk','0157,0176',90,'#00549f',60),
+('lidl_connect','Lidl Connect','0152,0172',92,'#0050aa',70),
+('blau','Blau','0157,0176',89,'#009ee3',80),
+('simyo','Simyo','0157,0176',89,'#ff6600',90),
+('freenet','Freenet','0151,0152,0157',91,'#7ab929',100)
+ON DUPLICATE KEY UPDATE `name`=VALUES(`name`),`prefixes`=VALUES(`prefixes`),
+`network_quality`=VALUES(`network_quality`),`color`=VALUES(`color`),
+`sort_order`=VALUES(`sort_order`),`active`=1;
+
+
+CREATE TABLE IF NOT EXISTS `rp_sim_plans` (
+    `plan_key` VARCHAR(64) NOT NULL,
+    `provider_key` VARCHAR(64) NOT NULL,
+    `type` VARCHAR(24) NOT NULL COMMENT 'prepaid/vertrag',
+    `label` VARCHAR(128) NOT NULL,
+    `price` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Prepaid: Kaufpreis mit Guthaben, Vertrag: Anschlusspreis',
+    `monthly_price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `credit` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Startguthaben Prepaid',
+    `data_gb` DECIMAL(8,2) NOT NULL DEFAULT 0,
+    `minutes` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 = Flat bei Vertrag, sonst inklusive',
+    `sms` INT UNSIGNED NOT NULL DEFAULT 0,
+    `flat_calls` TINYINT(1) NOT NULL DEFAULT 0,
+    `flat_sms` TINYINT(1) NOT NULL DEFAULT 0,
+    `min_term_months` INT UNSIGNED NOT NULL DEFAULT 0,
+    `sort_order` INT UNSIGNED NOT NULL DEFAULT 100,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`plan_key`),
+    KEY `idx_sim_plans_provider` (`provider_key`,`type`,`active`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_sim_plans`
+    (`plan_key`,`provider_key`,`type`,`label`,`price`,`monthly_price`,`credit`,`data_gb`,`minutes`,`sms`,`flat_calls`,`flat_sms`,`min_term_months`,`sort_order`) VALUES
+('telekom_prepaid','telekom','prepaid','Telekom Prepaid',9.99,0,10.00,5,100,100,0,0,0,10),
+('telekom_vertrag_m','telekom','vertrag','Telekom Vertrag M',0,39.99,0,25,0,0,1,1,24,11),
+('telekom_vertrag_l','telekom','vertrag','Telekom Vertrag L',0,59.99,0,100,0,0,1,1,24,12),
+('vodafone_prepaid','vodafone','prepaid','Vodafone Prepaid',9.99,0,10.00,6,100,100,0,0,0,20),
+('vodafone_vertrag_m','vodafone','vertrag','Vodafone Vertrag M',0,34.99,0,25,0,0,1,1,24,21),
+('vodafone_vertrag_xl','vodafone','vertrag','Vodafone Vertrag XL',0,59.99,0,150,0,0,1,1,24,22),
+('o2_prepaid','o2','prepaid','O2 Prepaid',9.99,0,10.00,8,100,100,0,0,0,30),
+('o2_vertrag_m','o2','vertrag','O2 Vertrag M',0,24.99,0,20,0,0,1,1,24,31),
+('o2_vertrag_l','o2','vertrag','O2 Vertrag L',0,39.99,0,60,0,0,1,1,24,32),
+('einsundeins_prepaid','einsundeins','prepaid','1&1 Prepaid',9.99,0,10.00,7,100,100,0,0,0,40),
+('einsundeins_vertrag','einsundeins','vertrag','1&1 Vertrag M',0,24.99,0,25,0,0,1,1,24,41),
+('congstar_prepaid','congstar','prepaid','Congstar Prepaid Basic',9.99,0,10.00,5,100,100,0,0,0,50),
+('congstar_vertrag','congstar','vertrag','Congstar Vertrag M',0,24.99,0,20,0,0,1,1,24,51),
+('aldi_talk_prepaid_basic','aldi_talk','prepaid','Aldi Talk Prepaid Basic',9.99,0,10.00,6,100,100,0,0,0,60),
+('aldi_talk_prepaid_plus','aldi_talk','prepaid','Aldi Talk Prepaid Plus',14.99,0,15.00,15,300,300,0,0,0,61),
+('lidl_connect_prepaid','lidl_connect','prepaid','Lidl Connect Prepaid',9.99,0,10.00,7,100,100,0,0,0,70),
+('lidl_connect_vertrag','lidl_connect','vertrag','Lidl Connect Vertrag',0,19.99,0,15,0,0,1,1,24,71),
+('blau_prepaid','blau','prepaid','Blau Prepaid',9.99,0,10.00,8,100,100,0,0,0,80),
+('blau_vertrag','blau','vertrag','Blau Vertrag M',0,19.99,0,20,0,0,1,1,24,81),
+('simyo_prepaid','simyo','prepaid','Simyo Prepaid',9.99,0,10.00,8,100,100,0,0,0,90),
+('simyo_vertrag','simyo','vertrag','Simyo Vertrag',0,17.99,0,15,0,0,1,1,24,91),
+('freenet_prepaid','freenet','prepaid','Freenet Prepaid',9.99,0,10.00,6,100,100,0,0,0,100),
+('freenet_vertrag_xl','freenet','vertrag','Freenet Vertrag XL',0,59.99,0,120,0,0,1,1,24,101)
+ON DUPLICATE KEY UPDATE `provider_key`=VALUES(`provider_key`),`type`=VALUES(`type`),
+`label`=VALUES(`label`),`price`=VALUES(`price`),`monthly_price`=VALUES(`monthly_price`),
+`credit`=VALUES(`credit`),`data_gb`=VALUES(`data_gb`),`minutes`=VALUES(`minutes`),
+`sms`=VALUES(`sms`),`flat_calls`=VALUES(`flat_calls`),`flat_sms`=VALUES(`flat_sms`),
+`min_term_months`=VALUES(`min_term_months`),`sort_order`=VALUES(`sort_order`),`active`=1;
+
+
+-- SIM-Besitz je Charakter: Anbieter, Tarif, Rufnummer, Guthaben/Verbrauch,
+-- Status, Abbuchung und Kuendigung. Ohne SIM keine Anrufe/SMS (Notruf immer).
+CREATE TABLE IF NOT EXISTS `rp_player_sims` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `provider_key` VARCHAR(64) NOT NULL,
+    `plan_key` VARCHAR(64) NOT NULL,
+    `number` VARCHAR(24) NOT NULL,
+    `credit` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `data_used_mb` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `minutes_used` INT UNSIGNED NOT NULL DEFAULT 0,
+    `sms_used` INT UNSIGNED NOT NULL DEFAULT 0,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'aktiv' COMMENT 'aktiv/gesperrt/gekuendigt',
+    `warnings` INT UNSIGNED NOT NULL DEFAULT 0,
+    `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `next_billing_at` TIMESTAMP NULL,
+    `contract_end_at` TIMESTAMP NULL,
+    `cancel_at` TIMESTAMP NULL,
+    `last_billing_at` TIMESTAMP NULL,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`citizenid`),
+    UNIQUE KEY `uq_sim_number` (`number`),
+    KEY `idx_sim_billing` (`status`,`next_billing_at`),
+    KEY `idx_sim_provider` (`provider_key`,`plan_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('sim_call_cost_per_minute','0.09','number','Prepaid: Kosten pro Anrufminute in Euro'),
+('sim_sms_cost','0.09','number','Prepaid: Kosten pro SMS in Euro'),
+('sim_data_per_call_mb','1','number','Datenverbrauch pro Anruf in MB'),
+('sim_data_per_sms_mb','0.01','number','Datenverbrauch pro SMS in MB'),
+('sim_billing_days','30','number','Vertrag: Abbuchung alle X Tage (RP-Monat)'),
+('sim_topup_amounts','10,20,50','text','Prepaid-Aufladebetraege in Euro')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+-- Bestehende Charaktere behalten ihre Nummer als Aldi-Talk-Prepaid,
+-- neue Spieler kaufen ihre SIM im Handyladen.
+INSERT IGNORE INTO `rp_player_sims` (`citizenid`,`provider_key`,`plan_key`,`number`,`credit`,`status`)
+SELECT `citizenid`,'aldi_talk','aldi_talk_prepaid_basic',`phone`,10.00,'aktiv'
+FROM `rp_characters` WHERE `phone` IS NOT NULL AND `phone` <> '';
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('hilfe_sim','SIM-Karte','SIM im Handyladen Eisenach kaufen (/handyladen): Anbieter Telekom, Vodafone, O2, 1&1, Aldi Talk, Lidl Connect, Congstar, Blau, Simyo, Freenet - Prepaid oder Vertrag. Ohne SIM keine Anrufe/SMS, Notruf 110/112 geht immer. Prepaid aufladen im Handyladen, Vertrag wird monatlich vom Konto abgebucht. Anzeige mit Taste I.')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+-- ============================================================
+-- Stufe: 09_bezahlen_schulden_schufa.sql
+-- ============================================================
+
+
+CREATE TABLE IF NOT EXISTS rp_payment_methods (
+  method_key VARCHAR(32) PRIMARY KEY, label VARCHAR(80) NOT NULL, description VARCHAR(255) NOT NULL DEFAULT '',
+  fee_percent DECIMAL(5,2) NOT NULL DEFAULT 0, min_amount DECIMAL(12,2) NOT NULL DEFAULT 0.01,
+  max_amount DECIMAL(12,2) NOT NULL DEFAULT 100000, requires_account TINYINT(1) NOT NULL DEFAULT 0,
+  requires_pin_above DECIMAL(12,2) NULL, active TINYINT(1) NOT NULL DEFAULT 1, sort_order INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+
+INSERT INTO rp_payment_methods (method_key,label,description,fee_percent,max_amount,requires_account,requires_pin_above,sort_order) VALUES
+ ('bargeld','Bargeld','Barzahlung aus der Geldboerse',0,5000,0,NULL,1),
+ ('ec','EC-Karte / Girocard','Sparkassen-EC-Karte, kontaktlos bis Limit, darueber PIN',0,2000,1,50,2),
+ ('visa','Kreditkarte Visa','Ingame-Kreditkarte mit Monatsabrechnung',0,5000,1,NULL,3),
+ ('mastercard','Kreditkarte Mastercard','Ingame-Kreditkarte mit Monatsabrechnung',0,5000,1,NULL,4),
+ ('paypal','PayPal','Ingame-PayPal-Konto, Aufladung vom Girokonto',0,5000,1,NULL,5),
+ ('klarna_rechnung','Klarna Rechnung','Jetzt kaufen, in 30 Tagen zahlen (Bonitaet noetig)',0,2000,1,NULL,6),
+ ('klarna_raten','Klarna Ratenkauf','Raten mit Zinsen, Bonitaet noetig',0,5000,1,NULL,7),
+ ('sepa','SEPA-Ueberweisung','Direkt vom Sparkassen-Girokonto',0,100000,0,NULL,8),
+ ('nfc','Handy-Bezahlen (NFC)','Mit Handy am Terminal, Bestaetigung im Handy',0,500,1,50,9),
+ ('gutschein','Gutschein','Gutschein-Guthaben einloesen',0,1000,1,NULL,10)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),fee_percent=VALUES(fee_percent),max_amount=VALUES(max_amount),requires_account=VALUES(requires_account),requires_pin_above=VALUES(requires_pin_above),sort_order=VALUES(sort_order);
+
+
+CREATE TABLE IF NOT EXISTS rp_player_payment_accounts (
+  citizenid VARCHAR(32) NOT NULL, provider VARCHAR(32) NOT NULL,
+  account_name VARCHAR(120) NOT NULL DEFAULT '', balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+  credit_limit DECIMAL(12,2) NOT NULL DEFAULT 0, status ENUM('aktiv','gesperrt','gekuendigt') NOT NULL DEFAULT 'aktiv',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (citizenid, provider), INDEX idx_payacc_provider (provider)
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS rp_ec_cards (
+  citizenid VARCHAR(32) PRIMARY KEY, card_number VARCHAR(32) NOT NULL UNIQUE,
+  pin_hash VARCHAR(128) NOT NULL, status ENUM('aktiv','gesperrt') NOT NULL DEFAULT 'aktiv',
+  contactless_limit DECIMAL(12,2) NOT NULL DEFAULT 50, daily_limit DECIMAL(12,2) NOT NULL DEFAULT 1000,
+  spent_today DECIMAL(12,2) NOT NULL DEFAULT 0, spent_date DATE NULL,
+  pin_failures INT NOT NULL DEFAULT 0, issued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, expires_at DATE NULL
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS rp_payment_transactions (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, citizenid VARCHAR(32) NOT NULL,
+  method_key VARCHAR(32) NOT NULL, amount DECIMAL(12,2) NOT NULL, fee DECIMAL(12,2) NOT NULL DEFAULT 0,
+  purpose VARCHAR(255) NOT NULL DEFAULT '', status ENUM('ok','abgelehnt','rueckbuchung') NOT NULL DEFAULT 'ok',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_paytx_citizen (citizenid, created_at)
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS rp_credit_scores (
+  citizenid VARCHAR(32) PRIMARY KEY, score INT NOT NULL DEFAULT 750,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS rp_schufa_entries (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, citizenid VARCHAR(32) NOT NULL,
+  kind VARCHAR(48) NOT NULL, delta INT NOT NULL DEFAULT 0, score_after INT NOT NULL,
+  note VARCHAR(255) NOT NULL DEFAULT '', created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_schufa_citizen (citizenid, created_at)
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS rp_debts (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, citizenid VARCHAR(32) NOT NULL,
+  kind ENUM('sparkasse_kredit','klarna_rechnung','klarna_raten','handyvertrag','hausfinanzierung','bussgeld','inkasso') NOT NULL,
+  label VARCHAR(160) NOT NULL, principal DECIMAL(12,2) NOT NULL, interest_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
+  total_amount DECIMAL(12,2) NOT NULL, remaining DECIMAL(12,2) NOT NULL,
+  monthly_rate DECIMAL(12,2) NOT NULL, months INT NOT NULL DEFAULT 12, paid_months INT NOT NULL DEFAULT 0,
+  reminder_level INT NOT NULL DEFAULT 0,
+  status ENUM('aktiv','mahnung','inkasso','gepfaendet','abbezahlt') NOT NULL DEFAULT 'aktiv',
+  next_due_at TIMESTAMP NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_debts_citizen (citizenid, status), INDEX idx_debts_due (status, next_due_at)
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS rp_debt_installments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, debt_id BIGINT UNSIGNED NOT NULL, citizenid VARCHAR(32) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL, fee DECIMAL(12,2) NOT NULL DEFAULT 0,
+  status ENUM('offen','bezahlt','verspaetet','inkasso') NOT NULL DEFAULT 'offen',
+  due_at TIMESTAMP NULL, paid_at TIMESTAMP NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_install_debt (debt_id), INDEX idx_install_citizen (citizenid, status)
+) ENGINE=InnoDB;
+
+
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+ ('ec_card_fee','10','number','Gebuehr EC-Karte beantragen/Ersatz in Euro'),
+ ('ec_contactless_limit','50','number','Kontaktlos-Limit EC-Karte ohne PIN'),
+ ('ec_daily_limit','1000','number','Tageslimit EC-Karte'),
+ ('schufa_start_score','750','number','Start-Schufa-Score neuer Charaktere (0-1000)'),
+ ('schufa_min_klarna','600','number','Mindest-Score fuer Klarna'),
+ ('schufa_min_kredit','650','number','Mindest-Score fuer Sparkassen-Kredit'),
+ ('schufa_min_handyvertrag','550','number','Mindest-Score fuer Handyvertrag (darunter nur Prepaid)'),
+ ('schufa_min_hausfinanzierung','700','number','Mindest-Score fuer Hausfinanzierung'),
+ ('kredit_max_betrag','50000','number','Maximaler Sparkassen-Kredit'),
+ ('kredit_basis_zins','6.9','number','Basiszins Kredit Prozent, je nach Schufa angepasst'),
+ ('klarna_raten_zins','11.9','number','Zins Klarna Ratenkauf Prozent'),
+ ('mahngebuehr_1','5','number','Mahngebuehr Stufe 1'),
+ ('mahngebuehr_2','15','number','Mahngebuehr Stufe 2'),
+ ('mahngebuehr_3','35','number','Mahngebuehr Stufe 3 / Inkasso'),
+ ('pfaendungsgrenze','1500','number','Pfändungsgrenze: so viel bleibt auf dem Konto'),
+ ('schulden_abbuchung_tage','30','number','Abstand der Schulden-Raten in Tagen')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),description=VALUES(description);
+
+
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+ ('ec_karte','EC-Karte','Sparkassen-EC-Karte / Girocard. PIN niemals weitergeben!','Dokumente',10,10,0,'images/ec_karte.svg',0,1),
+ ('kreditkarte_visa','Kreditkarte Visa','Ingame-Kreditkarte Visa mit Monatsabrechnung.','Dokumente',10,0,0,'images/kreditkarte_visa.svg',0,1),
+ ('kreditkarte_mastercard','Kreditkarte Mastercard','Ingame-Kreditkarte Mastercard mit Monatsabrechnung.','Dokumente',10,0,0,'images/kreditkarte_mastercard.svg',0,1),
+ ('gutschein','Gutschein','Gutschein zum Einloesen in Shops.','Sonstiges',10,25,0,'images/gutschein.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),image=VALUES(image),active=1;
+
+
+INSERT INTO rp_texts (text_key, title, body) VALUES
+ ('hilfe_bezahlen','Bezahlen: EC, PayPal, Klarna & Co.','Alles Ingame, kein echtes Geld. EC-Karte bei der Sparkasse: /eckarte beantragen PIN (4 Ziffern), /eckarte sperren|entsperren|ersatz. Ingame-Konten: /paypal eroeffnen NAME, /paypal aufladen BETRAG, /klarna eroeffnen. Im Shop Bezahlmethode waehlen: Bargeld, EC (ueber 50 Euro mit PIN), Visa/Mastercard, PayPal, Klarna Rechnung/Raten, SEPA, Handy-NFC, Gutschein. Kontoauszug: /kontoauszug.'),
+ ('hilfe_schulden','Schulden & Schufa','Dein Schufa-Score (0-1000) steht in /charakter und /bankmenu, Verlauf mit /schufa. Kredit bei der Sparkasse: /kredit BETRAG MONATE (Warnung mit Gesamtkosten). Schulden/Raten: /schulden, Rate zahlen: /schulden zahlen ID. Schlechter Score = kein Klarna/Kredit/Handyvertrag/Hausfinanzierung oder hoehere Zinsen. Mahnungen Stufe 1-3, dann Inkasso und Pfaendung bis zur Pfaendungsgrenze. Pünktliche Raten verbessern den Score langsam.')
+ON DUPLICATE KEY UPDATE title=VALUES(title), body=VALUES(body);
+
+
+INSERT INTO rp_migrations (`version`) VALUES ('09_bezahlen_schulden_schufa')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 10_aktivitaeten_crime_zeugen.sql
+-- ============================================================
+
+
+CREATE TABLE IF NOT EXISTS `rp_activities` (
+    `activity_key` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(128) NOT NULL,
+    `category` VARCHAR(24) NOT NULL COMMENT 'crime/neutral',
+    `description` VARCHAR(512) NOT NULL DEFAULT '',
+    `loc_key` VARCHAR(64) NOT NULL,
+    `finish_loc_key` VARCHAR(64) NOT NULL DEFAULT '',
+    `city_key` VARCHAR(64) NOT NULL DEFAULT 'eisenach',
+    `radius_m` INT UNSIGNED NOT NULL DEFAULT 35,
+    `min_police` INT UNSIGNED NOT NULL DEFAULT 0,
+    `min_team` INT UNSIGNED NOT NULL DEFAULT 1,
+    `max_team` INT UNSIGNED NOT NULL DEFAULT 4,
+    `duration_sec` INT UNSIGNED NOT NULL DEFAULT 60,
+    `gather_sec` INT UNSIGNED NOT NULL DEFAULT 120,
+    `global_cooldown_sec` INT UNSIGNED NOT NULL DEFAULT 900,
+    `player_cooldown_sec` INT UNSIGNED NOT NULL DEFAULT 1800,
+    `reward_min` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `reward_max` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `reward_item` VARCHAR(64) NOT NULL DEFAULT '',
+    `item_min` INT UNSIGNED NOT NULL DEFAULT 0,
+    `item_max` INT UNSIGNED NOT NULL DEFAULT 0,
+    `required_item` VARCHAR(64) NOT NULL DEFAULT '',
+    `required_amount` INT UNSIGNED NOT NULL DEFAULT 0,
+    `consume_required` TINYINT(1) NOT NULL DEFAULT 0,
+    `entry_fee` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `success_chance` INT UNSIGNED NOT NULL DEFAULT 100 COMMENT 'Prozent',
+    `alarm` TINYINT(1) NOT NULL DEFAULT 0,
+    `witness_chance` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Prozent, 0 = Einstellung',
+    `wanted_level` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `fine_min` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `fine_max` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `jail_min` INT UNSIGNED NOT NULL DEFAULT 0,
+    `jail_max` INT UNSIGNED NOT NULL DEFAULT 0,
+    `schufa_delta` INT NOT NULL DEFAULT 0,
+    `skill` VARCHAR(64) NOT NULL DEFAULT '',
+    `xp` INT UNSIGNED NOT NULL DEFAULT 0,
+    `minigame` VARCHAR(32) NOT NULL DEFAULT '' COMMENT 'tresor/vitrine/schloss',
+    `sort_order` INT UNSIGNED NOT NULL DEFAULT 100,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`activity_key`),
+    KEY `idx_activities_cat` (`category`,`active`,`sort_order`),
+    KEY `idx_activities_loc` (`loc_key`,`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_activity_sessions` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `activity_key` VARCHAR(64) NOT NULL,
+    `leader_citizenid` VARCHAR(32) NOT NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'sammeln' COMMENT 'sammeln/aktiv/abgeschlossen/abgebrochen/fehlgeschlagen',
+    `city_key` VARCHAR(64) NOT NULL DEFAULT 'eisenach',
+    `x` DOUBLE NOT NULL DEFAULT 0, `y` DOUBLE NOT NULL DEFAULT 0, `z` DOUBLE NOT NULL DEFAULT 0,
+    `loot_amount` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `hostage_count` INT UNSIGNED NOT NULL DEFAULT 0,
+    `minigame_done` TINYINT(1) NOT NULL DEFAULT 0,
+    `alarm_sent` TINYINT(1) NOT NULL DEFAULT 0,
+    `dispatch_call_id` BIGINT UNSIGNED NULL,
+    `suspect_description` VARCHAR(512) NOT NULL DEFAULT '',
+    `vehicle_plate` VARCHAR(16) NOT NULL DEFAULT '',
+    `vehicle_model` VARCHAR(64) NOT NULL DEFAULT '',
+    `weapon` TINYINT(1) NOT NULL DEFAULT 0,
+    `masked` TINYINT(1) NOT NULL DEFAULT 0,
+    `started_at` TIMESTAMP NULL,
+    `ends_at` TIMESTAMP NULL,
+    `finished_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_activity_sessions_status` (`status`,`ends_at`),
+    KEY `idx_activity_sessions_leader` (`leader_citizenid`,`status`),
+    KEY `idx_activity_sessions_key` (`activity_key`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_activity_participants` (
+    `session_id` BIGINT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `role` VARCHAR(32) NOT NULL DEFAULT 'teilnehmer',
+    `reward_claimed` TINYINT(1) NOT NULL DEFAULT 0,
+    `joined_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`session_id`,`citizenid`),
+    KEY `idx_activity_participants_citizen` (`citizenid`,`joined_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_activity_hostages` (
+    `session_id` BIGINT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `taken_by` VARCHAR(32) NOT NULL,
+    `released_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`session_id`,`citizenid`),
+    KEY `idx_hostages_citizen` (`citizenid`,`released_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_activity_cooldowns` (
+    `scope_type` VARCHAR(24) NOT NULL COMMENT 'global/player/location',
+    `scope_key` VARCHAR(96) NOT NULL,
+    `activity_key` VARCHAR(64) NOT NULL,
+    `available_at` TIMESTAMP NOT NULL,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`scope_type`,`scope_key`,`activity_key`),
+    KEY `idx_activity_cooldowns_until` (`available_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_activity_log` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `session_id` BIGINT UNSIGNED NULL,
+    `activity_key` VARCHAR(64) NOT NULL DEFAULT '',
+    `citizenid` VARCHAR(32) NOT NULL DEFAULT '',
+    `action` VARCHAR(48) NOT NULL,
+    `amount` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `item_key` VARCHAR(64) NOT NULL DEFAULT '',
+    `item_amount` INT NOT NULL DEFAULT 0,
+    `note` VARCHAR(512) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_activity_log_citizen` (`citizenid`,`created_at`),
+    KEY `idx_activity_log_session` (`session_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_activity_stats` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `activity_key` VARCHAR(64) NOT NULL,
+    `completions` INT UNSIGNED NOT NULL DEFAULT 0,
+    `failures` INT UNSIGNED NOT NULL DEFAULT 0,
+    `earned` DECIMAL(14,2) NOT NULL DEFAULT 0,
+    `last_at` TIMESTAMP NULL,
+    PRIMARY KEY (`citizenid`,`activity_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_wanted_levels` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `level` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `reason` VARCHAR(512) NOT NULL DEFAULT '',
+    `expires_at` TIMESTAMP NULL,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`citizenid`),
+    KEY `idx_wanted_level` (`level`,`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_crime_traces` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `session_id` BIGINT UNSIGNED NULL,
+    `activity_key` VARCHAR(64) NOT NULL DEFAULT '',
+    `citizenid` VARCHAR(32) NOT NULL DEFAULT '' COMMENT 'vermuteter Taeter, wenn bekannt',
+    `trace_type` VARCHAR(48) NOT NULL COMMENT 'fingerabdruck/dna/kamera/fussabdruck/fahrzeugspur/werkzeugspur',
+    `description` VARCHAR(512) NOT NULL DEFAULT '',
+    `x` DOUBLE NOT NULL DEFAULT 0, `y` DOUBLE NOT NULL DEFAULT 0, `z` DOUBLE NOT NULL DEFAULT 0,
+    `collected_by` VARCHAR(32) NULL,
+    `collected_at` TIMESTAMP NULL,
+    `expires_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_traces_open` (`collected_at`,`expires_at`),
+    KEY `idx_traces_citizen` (`citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_witness_reports` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `source` VARCHAR(32) NOT NULL DEFAULT 'npc_zeuge' COMMENT 'npc_zeuge/fehlalarm/alarm',
+    `agency` VARCHAR(32) NOT NULL DEFAULT 'police' COMMENT 'police/rettung',
+    `event_type` VARCHAR(64) NOT NULL,
+    `session_id` BIGINT UNSIGNED NULL,
+    `activity_key` VARCHAR(64) NOT NULL DEFAULT '',
+    `caller_name` VARCHAR(128) NOT NULL DEFAULT 'NPC-Zeuge',
+    `description` VARCHAR(768) NOT NULL DEFAULT '',
+    `suspect_description` VARCHAR(512) NOT NULL DEFAULT '',
+    `suspect_count` INT UNSIGNED NOT NULL DEFAULT 1,
+    `weapon` TINYINT(1) NOT NULL DEFAULT 0,
+    `vehicle_model` VARCHAR(64) NOT NULL DEFAULT '',
+    `vehicle_plate` VARCHAR(16) NOT NULL DEFAULT '',
+    `city_key` VARCHAR(64) NOT NULL DEFAULT 'eisenach',
+    `city_name` VARCHAR(128) NOT NULL DEFAULT 'Eisenach',
+    `station_label` VARCHAR(191) NOT NULL DEFAULT '',
+    `x` DOUBLE NOT NULL DEFAULT 0, `y` DOUBLE NOT NULL DEFAULT 0, `z` DOUBLE NOT NULL DEFAULT 0,
+    `dispatch_call_id` BIGINT UNSIGNED NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'gemeldet',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_witness_agency` (`agency`,`created_at`),
+    KEY `idx_witness_session` (`session_id`),
+    KEY `idx_witness_place` (`event_type`,`x`,`y`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_witness_cooldowns` (
+    `cooldown_key` VARCHAR(191) NOT NULL,
+    `available_at` TIMESTAMP NOT NULL,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`cooldown_key`),
+    KEY `idx_witness_cooldowns_until` (`available_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_blackmarket_items` (
+    `item_key` VARCHAR(64) NOT NULL,
+    `price` DECIMAL(12,2) NOT NULL,
+    `stock` INT NOT NULL DEFAULT 10,
+    `min_wanted` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    `sort_order` INT UNSIGNED NOT NULL DEFAULT 100,
+    PRIMARY KEY (`item_key`),
+    KEY `idx_blackmarket_active` (`active`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_fence_prices` (
+    `item_key` VARCHAR(64) NOT NULL,
+    `price_percent` INT UNSIGNED NOT NULL DEFAULT 45 COMMENT 'Prozent vom Item-Verkaufswert',
+    `fixed_price` DECIMAL(12,2) NULL,
+    `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`item_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_bribe_offers` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `from_citizenid` VARCHAR(32) NOT NULL,
+    `to_citizenid` VARCHAR(32) NOT NULL,
+    `amount` DECIMAL(12,2) NOT NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'offen',
+    `expires_at` TIMESTAMP NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `decided_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_bribe_to` (`to_citizenid`,`status`,`expires_at`),
+    KEY `idx_bribe_from` (`from_citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_auction_listings` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `seller_citizenid` VARCHAR(32) NOT NULL,
+    `item_key` VARCHAR(64) NOT NULL,
+    `amount` INT UNSIGNED NOT NULL DEFAULT 1,
+    `start_price` DECIMAL(12,2) NOT NULL,
+    `current_bid` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `highest_bidder` VARCHAR(32) NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'offen',
+    `ends_at` TIMESTAMP NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `settled_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_auction_status` (`status`,`ends_at`),
+    KEY `idx_auction_seller` (`seller_citizenid`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_auction_bids` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `listing_id` BIGINT UNSIGNED NOT NULL,
+    `bidder_citizenid` VARCHAR(32) NOT NULL,
+    `amount` DECIMAL(12,2) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_auction_bids_listing` (`listing_id`,`amount`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_lottery_draws` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `jackpot` DECIMAL(14,2) NOT NULL DEFAULT 0,
+    `ticket_price` DECIMAL(12,2) NOT NULL DEFAULT 10,
+    `winning_number` INT UNSIGNED NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'offen',
+    `draw_at` TIMESTAMP NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_lottery_status` (`status`,`draw_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_lottery_tickets` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `draw_id` BIGINT UNSIGNED NOT NULL,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `number` INT UNSIGNED NOT NULL,
+    `price` DECIMAL(12,2) NOT NULL,
+    `won_amount` DECIMAL(14,2) NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_lottery_tickets_draw` (`draw_id`,`number`),
+    KEY `idx_lottery_tickets_citizen` (`citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_casino_plays` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `citizenid` VARCHAR(32) NOT NULL,
+    `game` VARCHAR(32) NOT NULL DEFAULT 'roulette',
+    `bet` DECIMAL(12,2) NOT NULL,
+    `choice` VARCHAR(32) NOT NULL,
+    `result` VARCHAR(32) NOT NULL,
+    `payout` DECIMAL(12,2) NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_casino_citizen` (`citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_dating_profiles` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `profile_text` VARCHAR(512) NOT NULL DEFAULT '',
+    `looking_for` VARCHAR(128) NOT NULL DEFAULT 'Freunde',
+    `visible` TINYINT(1) NOT NULL DEFAULT 1,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`citizenid`),
+    KEY `idx_dating_visible` (`visible`,`updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_dating_likes` (
+    `from_citizenid` VARCHAR(32) NOT NULL,
+    `to_citizenid` VARCHAR(32) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`from_citizenid`,`to_citizenid`),
+    KEY `idx_dating_likes_to` (`to_citizenid`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `rp_garden_plots` (
+    `citizenid` VARCHAR(32) NOT NULL,
+    `plot_key` VARCHAR(64) NOT NULL DEFAULT 'garten_eisenach',
+    `crop_item` VARCHAR(64) NOT NULL DEFAULT '',
+    `planted_at` TIMESTAMP NULL,
+    `ready_at` TIMESTAMP NULL,
+    `watered` TINYINT(1) NOT NULL DEFAULT 0,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`citizenid`,`plot_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Dispatch erkennt die Quelle (Spieler, NPC-Zeuge, Fehlalarm, Alarm).
+ALTER TABLE `rp_dispatch_calls`
+    ADD COLUMN IF NOT EXISTS `source` VARCHAR(32) NOT NULL DEFAULT 'spieler',
+    ADD COLUMN IF NOT EXISTS `witness_report_id` BIGINT UNSIGNED NULL,
+    ADD INDEX IF NOT EXISTS `idx_dispatch_source` (`source`,`status`,`created_at`);
+
+
+-- Einstellungen: Zeugen, Balance und neutrale Systeme.
+INSERT INTO `rp_settings` (`setting_key`,`value`,`value_type`,`description`) VALUES
+('witness_enabled','1','bool','NPC-Zeugen rufen Polizei/Rettung an'),
+('witness_chance_crime','65','number','Zeugen-Chance Straftaten Prozent'),
+('witness_chance_shots','85','number','Zeugen-Chance Schuesse Prozent'),
+('witness_chance_fight','55','number','Zeugen-Chance Schlaegerei Prozent'),
+('witness_chance_accident','75','number','Zeugen-Chance Unfall/Verletzte Prozent'),
+('witness_delay_min_sec','8','number','NPC-Zeuge minimale Verzoegerung Sekunden'),
+('witness_delay_max_sec','35','number','NPC-Zeuge maximale Verzoegerung Sekunden'),
+('witness_night_factor_percent','45','number','Nachts Zeugen-Chance mal Prozent'),
+('witness_night_start_hour','22','number','Nacht beginnt Stunde'),
+('witness_night_end_hour','6','number','Nacht endet Stunde'),
+('witness_mask_description_percent','35','number','Maskiert: Beschreibung nur so genau Prozent'),
+('witness_false_alarm_chance','3','number','Fehlalarm-Chance Prozent'),
+('witness_cooldown_sec','180','number','Cooldown pro Tat/Ort gegen Zeugen-Spam'),
+('witness_radius_m','90','number','Zeugenradius fuer Client-Ereignisse Meter'),
+('crime_trace_chance','70','number','Chance auf Spur bei Straftat Prozent'),
+('crime_trace_expire_minutes','90','number','Spuren verfallen nach Minuten'),
+('wanted_decay_minutes','45','number','Fahndungslevel sinkt alle X Minuten um 1'),
+('arrest_radius_m','4','number','Festnahme-Reichweite Meter'),
+('bribe_expire_sec','120','number','Bestechungsangebot gueltig Sekunden'),
+('bribe_witness_chance','35','number','Zeugen-Chance bei Bestechung Prozent'),
+('money_laundry_fee_percent','25','number','Geldwaesche Gebuehr Prozent'),
+('marked_money_value','100','number','Ein markiertes Geldbuendel ist so viel Euro wert'),
+('fence_default_percent','45','number','Hehler zahlt Prozent vom Verkaufswert'),
+('blackmarket_restock_stock','10','number','Schwarzmarkt Standardbestand bei SQL-Seed'),
+('casino_min_bet','5','number','Casino Mindesteinsatz'),
+('casino_max_bet','500','number','Casino Maximaleinsatz'),
+('casino_house_edge_percent','5','number','Casino Hausvorteil Prozent'),
+('lottery_ticket_price','10','number','Lotterie Lospreis'),
+('lottery_jackpot_start','5000','number','Lotterie Start-Jackpot'),
+('lottery_draw_hours','24','number','Lotterie Ziehung alle X Stunden'),
+('auction_duration_hours','6','number','Auktion Laufzeit Stunden'),
+('auction_fee_percent','5','number','Auktionsgebuehr Prozent'),
+('garden_grow_minutes','30','number','Garten Wachstum Minuten'),
+('bike_rental_fee','15','number','Fahrradverleih Gebuehr'),
+('bike_rental_deposit','50','number','Fahrradverleih Kaution'),
+('activity_tick_sec','5','number','Aktivitaeten Server-Pruefintervall Sekunden')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),`value_type`=VALUES(`value_type`),`description`=VALUES(`description`);
+
+
+-- Neue Orte fuer Crime und Alltag. Kategorie activity wird vom Client als
+-- Interaktionspunkt gezeigt; crime/neutral steuert die Menuefilterung.
+INSERT INTO `rp_locations` (`loc_key`,`category`,`name`,`ref_id`,`x`,`y`,`z`,`heading`,`sprite`,`color`,`city_key`) VALUES
+('juwelier_eisenach','activity','Juwelier Eisenach','crime',-320,-210,38,0,617,5,'eisenach'),
+('juwelier_gotha','activity','Juwelier Gotha','crime',2015,3735,32.5,0,617,5,'gotha'),
+('geldtransporter_route','activity','Geldtransporter-Route Eisenach','crime',-80,-1080,29,0,67,1,'eisenach'),
+('parkplatz_altstadt','activity','Parkplatz Altstadt Eisenach','crime',-650,-260,38,0,357,5,'eisenach'),
+('wohngebiet_eisenach','activity','Wohngebiet Eisenach','crime',-900,120,52,0,40,5,'eisenach'),
+('drogenlabor','activity','Verstecktes Labor ausserhalb Eisenach','crime',-1550,-850,12,0,499,1,'eisenach'),
+('drogenverkauf_ecke','activity','Abgelegene Ecke Bahnhof Eisenach','crime',-1080,-2620,20,0,499,1,'eisenach'),
+('schwarzmarkt','activity','Schwarzmarkt Eisenach','crime',-420,-1650,25,0,500,1,'eisenach'),
+('hehler','activity','Hehler Eisenach','crime',-390,-1680,25,0,500,5,'eisenach'),
+('geldwaesche','activity','Waschsalon Eisenach','crime',-360,-1710,25,0,500,2,'eisenach'),
+('rennen_start','activity','Illegales Rennen Start Eisenach','crime',-980,-2100,20,0,315,1,'eisenach'),
+('rennen_ziel','activity','Illegales Rennen Ziel Wartburg','crime',-1450,520,90,0,315,2,'eisenach'),
+('schmuggel_start','activity','Schmuggel Treffpunkt Eisenach','crime',-1200,-2500,20,0,500,1,'eisenach'),
+('schmuggel_ziel','activity','Schmuggel Treffpunkt Gotha','crime',1748,3538,35,0,500,1,'gotha'),
+('gefaengnis_ausbruch','activity','Gefängnis Eisenach/Gotha','crime',1641,2571,45,0,60,1,'gotha'),
+('angelplatz_hoersel','activity','Angelplatz Hörsel Eisenach','neutral',-1350,-450,8,0,68,3,'eisenach'),
+('jagdgebiet_thueringer_wald','activity','Jagdgebiet Thüringer Wald','neutral',-1900,600,80,0,141,2,'eisenach'),
+('bergbau_stollen','activity','Alter Stollen Eisenach','neutral',-1750,-300,35,0,478,5,'eisenach'),
+('wald_holzfaellen','activity','Wald bei Eisenach','neutral',-1600,250,60,0,141,2,'eisenach'),
+('bauernhof_eisenach','activity','Bauernhof Eisenach','neutral',-1200,-650,25,0,141,2,'eisenach'),
+('schatzsuche_wartburg','activity','Schatzsuche Wartburg','neutral',-1450,520,90,0,478,46,'eisenach'),
+('foto_spot_wartburg','activity','Foto-Spot Wartburg','neutral',-1450,520,90,0,135,46,'eisenach'),
+('zeitung_depot','activity','Zeitungsdepot Eisenach','neutral',-300,-980,29,0,351,5,'eisenach'),
+('strassenmusik_markt','activity','Straßenmusik Marktplatz Eisenach','neutral',-540,-230,38,0,136,5,'eisenach'),
+('fitnessstudio_eisenach','activity','Fitnessstudio Eisenach','neutral',-700,-350,38,0,311,2,'eisenach'),
+('schwimmbad_eisenach','activity','Schwimmbad Eisenach','neutral',-850,-500,30,0,68,3,'eisenach'),
+('fahrradverleih_bahnhof','activity','Fahrradverleih Bahnhof Eisenach','neutral',-1037,-2738,20,0,348,2,'eisenach'),
+('flohmarkt_eisenach','activity','Flohmarkt Eisenach','neutral',-560,-260,38,0,52,5,'eisenach'),
+('auktionshaus_eisenach','activity','Auktionshaus Eisenach','neutral',-500,-300,38,0,374,5,'eisenach'),
+('lotterie_kiosk','activity','Lotterie-Kiosk Eisenach','neutral',-1045,-2750,20,0,52,2,'eisenach'),
+('casino_eisenach','activity','Casino Eisenach (light)','neutral',-450,-350,38,0,617,46,'eisenach'),
+('dating_cafe','activity','Dating-Café Eisenach','neutral',-560,-260,38,0,136,6,'eisenach'),
+('tierheim_aktivitaet','activity','Tierheim Eisenach','neutral',-700,-1000,29,0,141,6,'eisenach'),
+('garten_eisenach','activity','Gemeinschaftsgarten Eisenach','neutral',-950,-100,45,0,141,2,'eisenach'),
+('angelplatz_gotha','activity','Angelplatz Gotha','neutral',2100,3900,32,0,68,3,'gotha'),
+('flohmarkt_gotha','activity','Flohmarkt Hauptmarkt Gotha','neutral',1968,3748,32.2,0,52,5,'gotha'),
+('fitnessstudio_gotha','activity','Fitnessstudio Gotha','neutral',2050,3700,32.5,0,311,2,'gotha')
+ON DUPLICATE KEY UPDATE `category`=VALUES(`category`),`name`=VALUES(`name`),`ref_id`=VALUES(`ref_id`),
+`x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),`heading`=VALUES(`heading`),
+`sprite`=VALUES(`sprite`),`color`=VALUES(`color`),`city_key`=VALUES(`city_key`),`active`=1;
+
+
+-- Neue Items mit eigenen SVG-Bildern.
+INSERT INTO `rp_items` (`item_key`,`label`,`description`,`category`,`weight`,`price`,`sell_price`,`stackable`,`usable`,`need_type`,`need_amount`,`image`,`active`) VALUES
+('markiertes_geld','Markiertes Geld','Geldbuendel aus einem Raub. Muss gewaschen werden.','Illegal',500,0,100,1,0,NULL,0,'images/markiertes_geld.svg',1),
+('geldtasche','Geldtasche','Tasche voller Bargeld aus einem Ueberfall.','Illegal',2500,0,500,1,0,NULL,0,'images/geldtasche.svg',1),
+('goldbarren','Goldbarren','Schwerer Goldbarren aus einem Tresor.','Illegal',1000,0,2500,1,0,NULL,0,'images/goldbarren.svg',1),
+('schmuck','Schmuck','Gestohlener Schmuck vom Juwelier.','Illegal',200,0,450,1,0,NULL,0,'images/schmuck.svg',1),
+('diamant','Diamant','Kleiner, wertvoller Diamant.','Illegal',50,0,900,1,0,NULL,0,'images/diamant.svg',1),
+('luxusuhr','Luxusuhr','Teure Uhr aus einer Vitrine.','Illegal',150,0,650,1,0,NULL,0,'images/luxusuhr.svg',1),
+('dietrich','Dietrich-Set','Werkzeug fuer Schloesser. Illegaler Besitz kann auffaellig sein.','Illegal',200,180,60,1,1,NULL,0,'images/dietrich.svg',1),
+('hack_tablet','Hack-Tablet','Tablet fuer Tresor- und Alarmanlagen-Minispiele.','Illegal',700,850,300,0,1,NULL,0,'images/hack_tablet.svg',1),
+('bohrer','Bohrer','Schwerer Bohrer fuer Tresore und Vitrinen.','Illegal',3500,650,220,0,1,NULL,0,'images/bohrer.svg',1),
+('maske','Maske','Verdeckt das Gesicht und verringert Zeugenbeschreibungen.','Illegal',100,60,20,0,1,NULL,0,'images/maske.svg',1),
+('handschuhe','Handschuhe','Weniger Fingerabdruecke, aber nicht unsichtbar.','Illegal',100,35,10,1,1,NULL,0,'images/handschuhe.svg',1),
+('brecheisen','Brecheisen','Zum Aufhebeln von Tueren und Kisten.','Illegal',1800,120,40,0,1,NULL,0,'images/brecheisen.svg',1),
+('gestohlenes_handy','Gestohlenes Handy','Hehlerware. Seriennummer ist heiss.','Illegal',200,0,120,1,0,NULL,0,'images/gestohlenes_handy.svg',1),
+('autoteile','Autoteile','Ausgebaute Fahrzeugteile fuer den Hehler.','Illegal',4000,0,280,1,0,NULL,0,'images/autoteile.svg',1),
+('drogenpaket','Illegales Paket','Versiegeltes Paket fuer Schmuggel oder Verkauf.','Illegal',800,0,350,1,0,NULL,0,'images/drogenpaket.svg',1),
+('chemikalien','Chemikalien','Behaelter fuer ein Labor. Vorsicht, illegal.','Illegal',1000,220,70,1,0,NULL,0,'images/chemikalien.svg',1),
+('schmuggelware','Schmuggelware','Ware fuer die Strecke Eisenach-Gotha.','Illegal',1500,0,500,1,0,NULL,0,'images/schmuggelware.svg',1),
+('angelrute','Angelrute','Rute fuer die Hoersel und Gothaer Gewaesser.','Freizeit',1200,140,45,0,1,NULL,0,'images/angelrute.svg',1),
+('koeder','Köder','Köder fuer Fische.','Freizeit',100,8,2,1,1,NULL,0,'images/koeder.svg',1),
+('wildfleisch','Wildfleisch','Frisch aus dem Thueringer Wald.','Essen',900,0,55,1,1,'hunger',45,'images/wildfleisch.svg',1),
+('fell','Fell','Fell fuer Verkauf oder Crafting.','Material',700,0,70,1,0,NULL,0,'images/fell.svg',1),
+('erz','Erz','Roherz aus dem alten Stollen.','Material',1500,0,65,1,0,NULL,0,'images/erz.svg',1),
+('edelstein','Edelstein','Seltener Stein aus dem Bergbau.','Material',100,0,320,1,0,NULL,0,'images/edelstein.svg',1),
+('saatgut','Saatgut','Samen fuer Farming und Gartenbau.','Garten',200,25,8,1,1,NULL,0,'images/saatgut.svg',1),
+('gemuese','Gemüse','Frisch geerntetes Gemuese.','Essen',500,0,35,1,1,'hunger',30,'images/gemuese.svg',1),
+('schatzkarte','Schatzkarte','Alte Karte rund um die Wartburg.','Freizeit',50,90,25,1,1,NULL,0,'images/schatzkarte.svg',1),
+('goldmuenze','Goldmünze','Alte Muenze aus einer Schatzsuche.','Freizeit',50,0,180,1,0,NULL,0,'images/goldmuenze.svg',1),
+('kamera','Kamera','Kamera fuer Fotografie-Auftraege.','Freizeit',800,420,150,0,1,NULL,0,'images/kamera.svg',1),
+('foto','Foto','Verkaufbares Foto von Eisenach oder Gotha.','Freizeit',20,0,45,1,0,NULL,0,'images/foto.svg',1),
+('zeitung','Zeitung','Aktuelle Eisenacher Zeitung zum Austragen.','Alltag',100,2,0.5,1,1,NULL,0,'images/zeitung.svg',1),
+('gitarre','Gitarre','Instrument fuer Strassenmusik.','Freizeit',2500,260,90,0,1,NULL,0,'images/gitarre.svg',1),
+('fitness_pass','Fitness-Pass','Monatspass fuer das Fitnessstudio.','Freizeit',20,45,0,0,1,NULL,0,'images/fitness_pass.svg',1),
+('badehose','Badesachen','Fuer das Schwimmbad Eisenach.','Freizeit',300,35,10,0,1,NULL,0,'images/badehose.svg',1),
+('fahrrad_ticket','Fahrrad-Ticket','Beleg fuer ein geliehenes Fahrrad.','Alltag',20,15,0,1,0,NULL,0,'images/fahrrad_ticket.svg',1),
+('flohmarkt_ware','Flohmarkt-Ware','Kiste mit verkaufbaren Sachen.','Alltag',2000,0,60,1,0,NULL,0,'images/flohmarkt_ware.svg',1),
+('lotterie_los','Lotterie-Los','Los fuer die Eisenach-Lotterie.','Freizeit',10,10,0,1,1,NULL,0,'images/lotterie_los.svg',1),
+('casino_chip','Casino-Chip','Chip fuer das Casino light.','Freizeit',20,25,25,1,1,NULL,0,'images/casino_chip.svg',1),
+('gartenwerkzeug','Gartenwerkzeug','Werkzeug fuer Gartenbau und Farming.','Garten',1500,85,30,0,1,NULL,0,'images/gartenwerkzeug.svg',1),
+('duenger','Dünger','Laesst Pflanzen schneller wachsen.','Garten',1000,30,10,1,1,NULL,0,'images/duenger.svg',1),
+('blumen','Blumen','Frische Blumen aus dem Garten.','Garten',300,0,28,1,1,NULL,0,'images/blumen.svg',1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`description`=VALUES(`description`),`category`=VALUES(`category`),
+`weight`=VALUES(`weight`),`price`=VALUES(`price`),`sell_price`=VALUES(`sell_price`),
+`stackable`=VALUES(`stackable`),`usable`=VALUES(`usable`),`need_type`=VALUES(`need_type`),
+`need_amount`=VALUES(`need_amount`),`image`=VALUES(`image`),`active`=1;
+
+
+-- Aktivitaeten-Katalog. reward_amount wird bei Crime als Gesamtbeute auf das
+-- Team verteilt; reward_item bekommt jeder anwesende Teilnehmer.
+INSERT INTO `rp_activities`
+(`activity_key`,`label`,`category`,`description`,`loc_key`,`finish_loc_key`,`city_key`,`radius_m`,`min_police`,`min_team`,`max_team`,`duration_sec`,`gather_sec`,`global_cooldown_sec`,`player_cooldown_sec`,`reward_min`,`reward_max`,`reward_item`,`item_min`,`item_max`,`required_item`,`required_amount`,`consume_required`,`entry_fee`,`success_chance`,`alarm`,`witness_chance`,`wanted_level`,`fine_min`,`fine_max`,`jail_min`,`jail_max`,`schufa_delta`,`skill`,`xp`,`minigame`,`sort_order`) VALUES
+('bankraub_eisenach','Bankraub Sparkasse Eisenach','crime','Team, Geiseln optional, Tresor-Hack, markiertes Geld, Alarm und Flucht.','bank_sparkasse','','eisenach',45,2,2,5,180,180,3600,7200,0,0,'markiertes_geld',45,90,'hack_tablet',1,0,0,82,1,80,5,5000,15000,45,90,-90,'handwerk',80,'tresor',10),
+('bankraub_gotha','Bankraub Sparkasse Gotha','crime','Tresor der Sparkasse Gotha. Meldung an Polizeiinspektion Gotha.','bank_gotha','','gotha',45,2,2,5,180,180,3600,7200,0,0,'markiertes_geld',40,80,'hack_tablet',1,0,0,82,1,75,5,5000,14000,45,90,-90,'handwerk',80,'tresor',11),
+('juwelenraub_eisenach','Juwelenraub Eisenach','crime','Vitrinen knacken, Schmuck und Diamanten einsacken, Alarm droht.','juwelier_eisenach','','eisenach',35,2,1,4,120,120,2700,5400,0,0,'schmuck',3,7,'bohrer',1,0,0,85,1,75,4,3000,9000,30,60,-70,'handwerk',60,'vitrine',20),
+('juwelenraub_gotha','Juwelenraub Gotha','crime','Juwelier am Hauptmarkt Gotha. Polizeiinspektion Gotha wird alarmiert.','juwelier_gotha','','gotha',35,2,1,4,120,120,2700,5400,0,0,'schmuck',3,6,'bohrer',1,0,0,85,1,70,4,3000,8500,30,60,-70,'handwerk',60,'vitrine',21),
+('tankstellen_ueberfall','Tankstellen-Überfall','crime','Kasse der Tankstelle Eisenach ausrauben.','shop_tankstelle','','eisenach',30,1,1,3,60,60,1200,3600,350,900,'',0,0,'maske',1,0,0,88,1,65,3,1000,3500,15,35,-45,'',35,'',30),
+('shop_ueberfall','Shop-Überfall','crime','Supermarkt-Kasse in Eisenach ausrauben.','shop_supermarkt','','eisenach',30,1,1,3,60,60,1200,3600,300,800,'',0,0,'maske',1,0,0,88,1,65,3,1000,3200,15,35,-45,'',35,'',31),
+('geldtransporter','Geldtransporter überfallen','crime','Geldtransporter stoppen und Geldtaschen sichern.','geldtransporter_route','','eisenach',55,3,3,6,180,180,5400,10800,0,0,'geldtasche',3,6,'hack_tablet',1,0,0,78,1,85,5,6000,18000,50,100,-100,'fahren',90,'tresor',40),
+('autodiebstahl','Autodiebstahl','crime','Fahrzeug am Parkplatz knacken und Teile/Beute sichern.','parkplatz_altstadt','','eisenach',40,1,1,3,90,60,1500,3600,0,0,'autoteile',1,3,'dietrich',1,0,0,84,0,60,3,1200,4500,20,45,-50,'handwerk',45,'schloss',50),
+('hauseinbruch','Hauseinbruch','crime','In ein Wohnhaus einbrechen. Alarmanlagen und Zeugen sind Gefahr.','wohngebiet_eisenach','','eisenach',45,1,1,3,120,60,1800,5400,500,1800,'schmuck',0,2,'dietrich',1,0,0,80,0,55,4,2000,7000,30,60,-65,'handwerk',55,'schloss',60),
+('drogenlabor','Drogenlabor','crime','Illegale Pakete herstellen. Chemikalien werden verbraucht.','drogenlabor','','eisenach',40,1,1,4,180,60,2700,7200,0,0,'drogenpaket',2,5,'chemikalien',2,1,0,86,0,35,4,2500,8000,35,70,-70,'handwerk',60,'',70),
+('drogenverkauf','Drogenverkauf','crime','Illegale Pakete an der Ecke verkaufen. Zeugen/Polizei moeglich.','drogenverkauf_ecke','','eisenach',30,1,1,2,60,30,900,2700,600,1400,'',0,0,'drogenpaket',1,1,0,82,0,50,3,1500,5000,20,50,-55,'verkauf',40,'',71),
+('schwarzmarkt_besuch','Schwarzmarkt-Handel','crime','Illegale Waren kaufen oder Kontakte pflegen. Kauf per /schwarzmarkt.','schwarzmarkt','','eisenach',30,0,1,4,30,30,300,900,0,0,'',0,0,'',0,0,0,100,0,25,1,500,2000,5,15,-20,'verkauf',15,'',80),
+('illegales_rennen','Illegales Rennen','crime','Rennen Eisenach zur Wartburg. Zielbereich rechtzeitig erreichen.','rennen_start','rennen_ziel','eisenach',70,1,2,8,240,120,1800,3600,800,2500,'',0,0,'',0,0,100,90,0,65,3,1000,4000,10,30,-35,'fahren',60,'',90),
+('schmuggel','Schmuggel Eisenach-Gotha','crime','Schmuggelware von Eisenach nach Gotha bringen.','schmuggel_start','schmuggel_ziel','eisenach',60,1,1,4,300,60,2700,7200,1200,3000,'',0,0,'schmuggelware',1,1,0,84,0,45,4,2500,8000,30,60,-65,'fahren',70,'',100),
+('bestechung','Bestechung','crime','Beamten bestechen: /bestechen ID BETRAG. Annahme ist riskant.','polizei','','eisenach',35,0,1,2,30,30,600,3600,0,0,'',0,0,'',0,0,0,100,0,35,3,1500,6000,20,50,-60,'verkauf',30,'',110),
+('gefaengnisausbruch','Gefängnisausbruch','crime','Event: Ausbruch aus dem Gefängnis, nur mit genug Polizei online.','gefaengnis_ausbruch','','gotha',60,3,1,5,180,120,7200,14400,0,0,'',0,0,'dietrich',1,0,0,65,1,90,5,5000,15000,60,120,-100,'sport',90,'schloss',120),
+('geldwaesche','Geldwäsche','crime','Markiertes Geld im Waschsalon waschen. Gebuehr in SQL.','geldwaesche','','eisenach',30,1,1,3,90,30,900,3600,0,0,'',0,0,'markiertes_geld',5,1,0,92,0,30,3,1500,6000,20,50,-55,'verkauf',40,'',130),
+('hehler_verkauf','Hehler-Verkauf','crime','Beute beim Hehler verkaufen: /hehler ITEM ANZAHL.','hehler','','eisenach',30,0,1,4,30,30,300,900,0,0,'',0,0,'',0,0,0,100,0,25,2,800,3000,10,25,-35,'verkauf',20,'',140),
+('angeln','Angeln','neutral','An der Hoersel fischen. Angelschein, Rute und Koeder helfen.','angelplatz_hoersel','','eisenach',35,0,1,6,60,30,300,900,40,140,'fisch',1,3,'angelrute',1,0,0,88,0,0,0,0,0,0,0,0,'sport',25,'',200),
+('jagen','Jagen','neutral','Im Thueringer Wald jagen und Fleisch/Fell sichern.','jagdgebiet_thueringer_wald','','eisenach',70,0,1,4,120,30,900,3600,80,220,'wildfleisch',1,2,'',0,0,0,80,0,0,0,0,0,0,0,0,'sport',35,'',210),
+('bergbau','Bergbau','neutral','Erz und seltene Edelsteine im alten Stollen abbauen.','bergbau_stollen','','eisenach',45,0,1,5,120,30,600,1800,70,200,'erz',2,5,'werkzeug',1,0,0,86,0,0,0,0,0,0,0,0,'handwerk',35,'',220),
+('holzfaellen','Holzfällen','neutral','Holz im Wald bei Eisenach schlagen.','wald_holzfaellen','','eisenach',55,0,1,5,90,30,600,1800,50,150,'holz',2,5,'werkzeug',1,0,0,90,0,0,0,0,0,0,0,0,'handwerk',30,'',230),
+('farming','Farming','neutral','Auf dem Bauernhof arbeiten und Gemuese ernten.','bauernhof_eisenach','','eisenach',55,0,1,6,120,30,900,3600,60,180,'gemuese',2,5,'saatgut',1,1,0,90,0,0,0,0,0,0,0,0,'handwerk',35,'',240),
+('schatzsuche','Schatzsuche','neutral','Mit Schatzkarte rund um die Wartburg suchen.','schatzsuche_wartburg','','eisenach',70,0,1,4,120,30,1800,7200,100,600,'goldmuenze',0,3,'schatzkarte',1,1,0,75,0,0,0,0,0,0,0,0,'sport',40,'',250),
+('fotografie','Fotografie','neutral','Fotos von Wartburg/Eisenach fuer Auftraggeber machen.','foto_spot_wartburg','','eisenach',60,0,1,4,60,30,600,1800,50,180,'foto',1,3,'kamera',1,0,0,92,0,0,0,0,0,0,0,0,'verkauf',25,'',260),
+('zeitungsaustragen','Zeitungsaustragen','neutral','Zeitungen vom Depot in der Stadt verteilen.','zeitung_depot','','eisenach',60,0,1,6,120,30,900,3600,45,120,'',0,0,'zeitung',5,1,0,95,0,0,0,0,0,0,0,0,'sport',25,'',270),
+('strassenmusik','Straßenmusik','neutral','Am Marktplatz musizieren und Trinkgeld sammeln.','strassenmusik_markt','','eisenach',35,0,1,4,90,30,600,1800,30,160,'',0,0,'gitarre',1,0,0,90,0,0,0,0,0,0,0,0,'verkauf',25,'',280),
+('fitnessstudio','Fitnessstudio','neutral','Trainieren, Stress abbauen und Sport-XP sammeln.','fitnessstudio_eisenach','','eisenach',35,0,1,8,90,30,600,1800,0,0,'',0,0,'fitness_pass',1,0,10,100,0,0,0,0,0,0,0,0,'sport',40,'',290),
+('schwimmen','Schwimmen','neutral','Bahnen im Schwimmbad Eisenach schwimmen.','schwimmbad_eisenach','','eisenach',40,0,1,8,90,30,600,1800,0,0,'',0,0,'badehose',1,0,8,100,0,0,0,0,0,0,0,0,'sport',35,'',300),
+('fahrradverleih','Fahrradverleih','neutral','Fahrrad am Bahnhof leihen: /fahrradverleih mieten|zurueck.','fahrradverleih_bahnhof','','eisenach',35,0,1,6,30,30,300,900,0,0,'fahrrad_ticket',1,1,'',0,0,0,100,0,0,0,0,0,0,0,0,'sport',10,'',310),
+('flohmarkt','Flohmarkt','neutral','Ware auf dem Flohmarkt verkaufen.','flohmarkt_eisenach','','eisenach',40,0,1,8,90,30,900,3600,40,220,'',0,0,'flohmarkt_ware',1,1,0,88,0,0,0,0,0,0,0,0,'verkauf',30,'',320),
+('auktionen','Auktionen','neutral','Im Auktionshaus bieten und einstellen: /auktion.','auktionshaus_eisenach','','eisenach',35,0,1,12,30,30,300,900,0,0,'',0,0,'',0,0,0,100,0,0,0,0,0,0,0,0,'verkauf',15,'',330),
+('lotterie','Lotterie','neutral','Los kaufen und auf die Ziehung hoffen: /lotterie.','lotterie_kiosk','','eisenach',30,0,1,12,30,30,300,900,0,0,'lotterie_los',1,1,'',0,0,0,100,0,0,0,0,0,0,0,0,'',5,'',340),
+('casino_light','Casino light','neutral','Roulette light mit kleinen Einsaetzen: /casino BETRAG rot|schwarz|zahl.','casino_eisenach','','eisenach',35,0,1,12,30,30,300,900,0,0,'',0,0,'',0,0,0,100,0,0,0,0,0,0,0,0,'',5,'',350),
+('dating_app','Dating-App','neutral','Profil im Handy/Cafe pflegen und Matches finden: /dating.','dating_cafe','','eisenach',35,0,1,12,30,30,300,900,0,0,'',0,0,'',0,0,0,100,0,0,0,0,0,0,0,0,'verkauf',10,'',360),
+('haustier_pflege','Haustiere pflegen','neutral','Im Tierheim helfen oder eigenes Tier pflegen.','tierheim_aktivitaet','','eisenach',40,0,1,6,90,30,900,3600,35,110,'',0,0,'tierfutter',1,1,0,95,0,0,0,0,0,0,0,0,'sport',25,'',370),
+('gartenbau','Gartenbau','neutral','Im Gemeinschaftsgarten pflanzen, giessen und ernten: /garten.','garten_eisenach','','eisenach',45,0,1,8,90,30,900,3600,40,150,'gemuese',1,4,'saatgut',1,1,0,90,0,0,0,0,0,0,0,0,'handwerk',30,'',380)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`category`=VALUES(`category`),`description`=VALUES(`description`),
+`loc_key`=VALUES(`loc_key`),`finish_loc_key`=VALUES(`finish_loc_key`),`city_key`=VALUES(`city_key`),
+`radius_m`=VALUES(`radius_m`),`min_police`=VALUES(`min_police`),`min_team`=VALUES(`min_team`),`max_team`=VALUES(`max_team`),
+`duration_sec`=VALUES(`duration_sec`),`gather_sec`=VALUES(`gather_sec`),
+`global_cooldown_sec`=VALUES(`global_cooldown_sec`),`player_cooldown_sec`=VALUES(`player_cooldown_sec`),
+`reward_min`=VALUES(`reward_min`),`reward_max`=VALUES(`reward_max`),`reward_item`=VALUES(`reward_item`),
+`item_min`=VALUES(`item_min`),`item_max`=VALUES(`item_max`),`required_item`=VALUES(`required_item`),
+`required_amount`=VALUES(`required_amount`),`consume_required`=VALUES(`consume_required`),`entry_fee`=VALUES(`entry_fee`),
+`success_chance`=VALUES(`success_chance`),`alarm`=VALUES(`alarm`),`witness_chance`=VALUES(`witness_chance`),
+`wanted_level`=VALUES(`wanted_level`),`fine_min`=VALUES(`fine_min`),`fine_max`=VALUES(`fine_max`),
+`jail_min`=VALUES(`jail_min`),`jail_max`=VALUES(`jail_max`),`schufa_delta`=VALUES(`schufa_delta`),
+`skill`=VALUES(`skill`),`xp`=VALUES(`xp`),`minigame`=VALUES(`minigame`),`sort_order`=VALUES(`sort_order`),`active`=1;
+
+
+INSERT INTO `rp_blackmarket_items` (`item_key`,`price`,`stock`,`sort_order`) VALUES
+('dietrich',180,20,10),('hack_tablet',850,6,20),('bohrer',650,6,30),('maske',60,30,40),
+('handschuhe',35,40,50),('brecheisen',120,15,60),('chemikalien',220,12,70),('schmuggelware',400,8,80)
+ON DUPLICATE KEY UPDATE `price`=VALUES(`price`),`stock`=GREATEST(`stock`,VALUES(`stock`)),
+`sort_order`=VALUES(`sort_order`),`active`=1;
+
+
+INSERT INTO `rp_fence_prices` (`item_key`,`price_percent`,`fixed_price`) VALUES
+('schmuck',45,NULL),('diamant',50,NULL),('luxusuhr',45,NULL),('goldbarren',55,NULL),
+('gestohlenes_handy',45,NULL),('autoteile',50,NULL),('drogenpaket',60,NULL),
+('schmuggelware',55,NULL),('geldtasche',70,NULL)
+ON DUPLICATE KEY UPDATE `price_percent`=VALUES(`price_percent`),`fixed_price`=VALUES(`fixed_price`),`active`=1;
+
+
+INSERT INTO `rp_fines_catalog` (`offense_key`,`label`,`min_amount`,`max_amount`) VALUES
+('bankraub','Bankraub',5000,15000),('juwelenraub','Juwelenraub',3000,9000),
+('ueberfall','Ueberfall',1000,3500),('einbruch','Einbruch',2000,7000),
+('autodiebstahl','Autodiebstahl',1200,4500),('drogenhandel','Drogenhandel',1500,8000),
+('schmuggel','Schmuggel',2500,8000),('bestechung','Bestechung',1500,6000),
+('gefaengnisausbruch','Gefängnisausbruch',5000,15000),('geldwaesche','Geldwäsche',1500,6000),
+('fahrerflucht','Unfall mit Fahrerflucht',500,3000)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`min_amount`=VALUES(`min_amount`),
+`max_amount`=VALUES(`max_amount`),`active`=1;
+
+
+INSERT INTO `rp_texts` (`text_key`,`title`,`body`) VALUES
+('hilfe_aktivitaeten','Aktivitäten & Crime','/aktivitaeten zeigt neutrale und boese Aktionen mit Ort/Wegpunkt. Start am Ort mit [E] oder /aktivitaet KEY. Team: /aktivitaet beitreten ID, Leiter /aktivitaet los, Status /aktivitaet status, Abbruch /aktivitaet abbrechen. Grosse Raube brauchen Mindest-Polizei online, Cooldowns und oft Werkzeug. Beute wie markiertes Geld muss gewaschen (/geldwaesche) oder beim Hehler verkauft werden (/hehler ITEM ANZAHL). Schwarzmarkt: /schwarzmarkt. Neutral: Angeln, Jagen, Bergbau, Holz, Farming, Schatzsuche, Foto, Zeitung, Musik, Fitness, Schwimmen, Fahrrad, Flohmarkt, Auktion, Lotterie, Casino light, Dating, Haustiere, Garten.'),
+('hilfe_zeugen','NPC-Zeugen & Notrufe','NPC-Zeugen in der Naehe von Bankraub, Juwelenraub, Ueberfall, Einbruch, Autodiebstahl, Schuessen, Schlaegerei und Unfall mit Fahrerflucht rufen nach kurzer Verzoegerung die Polizei (110) an: Ort, Tat, Taeterbeschreibung, Anzahl, Waffen, Fahrzeug/Kennzeichen wenn sichtbar. Maskierung verringert die Beschreibung, nachts gibt es weniger Zeugen. In Gotha geht die Meldung an die Polizeiinspektion Gotha. Bei Verletzten/Unfaellen rufen NPCs auch Rettung 112. Polizei sieht Quelle NPC-Zeuge im Dispatch/MDT und mit /zeugen die letzten Meldungen. Fehlalarme sind selten moeglich.'),
+('hilfe_fahndung','Fahndung, Spuren & Festnahme','/fahndung zeigt dein Fahndungslevel. Polizei: /spuren zeigt offene Spuren in der Naehe, /spuren sammeln sichert sie als Beweis. Festnahme durch Polizei im Dienst: /festnehmen ID GRUND. Folgen: Haft, Kaution, Bussgeld/Schulden, Gerichtstermin und Schufa-Minus. Geiseln bei Rauben: /geisel nehmen ID, /geisel frei; Polizei kann /verhandeln ID TEXT. Bestechung: /bestechen ID BETRAG, Ziel /bestechung annehmen|ablehnen.')
+ON DUPLICATE KEY UPDATE `title`=VALUES(`title`),`body`=VALUES(`body`);
+
+
+INSERT IGNORE INTO `rp_announcements` (`body`,`sort_order`) VALUES
+('Neu: /aktivitaeten - Bankraub, Juwelenraub, Angeln, Farming, Casino light und vieles mehr.',10),
+('NPC-Zeugen rufen bei Straftaten die Polizei an. Maske hilft, ist aber kein Freifahrtschein.',11);
+
+
+INSERT INTO `rp_migrations` (`version`) VALUES ('10_aktivitaeten_crime_zeugen')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 11_fehlende_teile.sql
+-- ============================================================
+
+
+-- 1) ox_target-Ziele: Labels/Aktionen aus SQL, Orte aus rp_locations
+CREATE TABLE IF NOT EXISTS rp_target_points (
+  point_key VARCHAR(80) PRIMARY KEY, loc_key VARCHAR(64) NOT NULL,
+  label VARCHAR(128) NOT NULL, icon VARCHAR(64) NOT NULL DEFAULT 'fa-solid fa-hand',
+  action_key VARCHAR(48) NOT NULL, command_hint VARCHAR(80) NOT NULL DEFAULT '',
+  radius DECIMAL(5,2) NOT NULL DEFAULT 2.50, job_required VARCHAR(48) NOT NULL DEFAULT '',
+  active TINYINT(1) NOT NULL DEFAULT 1, INDEX idx_target_loc (loc_key, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_target_points (point_key,loc_key,label,icon,action_key,command_hint,radius) VALUES
+ ('jobcenter','jobcenter','Jobcenter oeffnen','fa-solid fa-briefcase','jobcenter','/jobcenter',3),
+ ('rathaus','rathaus','Rathaus / Fraktionen','fa-solid fa-landmark','fraktion','/fraktion',3),
+ ('polizei','polizei','Polizei Eisenach','fa-solid fa-shield-halved','polizei','/mdt',3),
+ ('klinikum','klinikum','St. Georg Klinikum','fa-solid fa-hospital','klinikum','/dienst',3),
+ ('handyladen','handyladen','Handyladen','fa-solid fa-mobile-screen','handyladen','/handyladen',3),
+ ('autohaus','autohaus','Autohaus','fa-solid fa-car','autohaus','/autohaus',4),
+ ('werkbank','werkbank','Werkbank / Crafting','fa-solid fa-screwdriver-wrench','crafting','/crafting',3),
+ ('makler','makler','Immobilien Eisenach','fa-solid fa-house','makler','/haeuserliste',3)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),action_key=VALUES(action_key),command_hint=VALUES(command_hint),radius=VALUES(radius),active=1;
+
+-- Alle weiteren Orte automatisch als Zielpunkte (Label = Ortsname aus SQL)
+INSERT IGNORE INTO rp_target_points (point_key,loc_key,label,icon,action_key,command_hint,radius)
+SELECT CONCAT('loc_',loc_key),loc_key,name,'fa-solid fa-location-dot','ort',CONCAT('/orte ',loc_key),3
+FROM rp_locations WHERE active=1 AND category IN ('place','shop','bank','garage','dealer','clothing','restaurant','phoneshop','jobcenter','makler','workshop','workbench','activity');
+
+
+-- 2) ox_inventory-Stashes (Definitionen in SQL; ox_inventory verwaltet Inhalte)
+CREATE TABLE IF NOT EXISTS rp_stashes (
+  stash_key VARCHAR(96) PRIMARY KEY, stash_type ENUM('haus','firma','gang','polizei','npc','allgemein') NOT NULL,
+  owner_ref VARCHAR(96) NOT NULL DEFAULT '', label VARCHAR(128) NOT NULL,
+  slots INT NOT NULL DEFAULT 50, max_weight INT NOT NULL DEFAULT 100000,
+  loc_key VARCHAR(64) NOT NULL DEFAULT '', job_required VARCHAR(48) NOT NULL DEFAULT '',
+  active TINYINT(1) NOT NULL DEFAULT 1, INDEX idx_stash_type (stash_type, owner_ref)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_stashes (stash_key,stash_type,owner_ref,label,slots,max_weight,loc_key,job_required) VALUES
+ ('polizei_assevaten_eisenach','polizei','eisenach','Asservatenkammer Polizei Eisenach',200,500000,'polizei','police'),
+ ('polizei_assevaten_gotha','polizei','gotha','Asservatenkammer Polizei Gotha',200,500000,'gotha_polizei','police'),
+ ('rettung_lager','allgemein','klinikum','Medizinlager St. Georg Klinikum',100,200000,'klinikum','ambulance'),
+ ('feuerwehr_lager','allgemein','feuerwehr','Geraetelager Feuerwehr Eisenach',100,200000,'','feuerwehr')
+ON DUPLICATE KEY UPDATE label=VALUES(label),slots=VALUES(slots),max_weight=VALUES(max_weight),loc_key=VALUES(loc_key),job_required=VALUES(job_required),active=1;
+
+-- Fallback-Inhalte, falls ox_inventory nicht laeuft (gleiche SQL-Wahrheit)
+CREATE TABLE IF NOT EXISTS rp_stash_items (
+  stash_key VARCHAR(96) NOT NULL, item VARCHAR(64) NOT NULL, amount INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (stash_key,item), INDEX idx_stash_item (item)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- 3) pma-voice / Funkkanaele
+CREATE TABLE IF NOT EXISTS rp_radio_channels (
+  channel INT PRIMARY KEY, label VARCHAR(96) NOT NULL, job VARCHAR(48) NOT NULL DEFAULT '',
+  encrypted TINYINT(1) NOT NULL DEFAULT 1, active TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_radio_channels (channel,label,job,encrypted) VALUES
+ (1,'Leitstelle Eisenach (110/112)','leitstelle',1),(2,'Polizei Eisenach','police',1),
+ (3,'Rettungsdienst St. Georg','ambulance',1),(4,'Feuerwehr Eisenach','feuerwehr',1),
+ (5,'Polizei Gotha','police',1),(6,'Rettung Gotha','ambulance',1),
+ (7,'Stadtverwaltung / Gericht','richter',1),(8,'Opel-Werk Schichtfunk','opel',0),
+ (9,'Taxi Eisenach','taxi',0),(10,'Stadtverkehr Eisenach','bus',0)
+ON DUPLICATE KEY UPDATE label=VALUES(label),job=VALUES(job),encrypted=VALUES(encrypted),active=1;
+
+CREATE TABLE IF NOT EXISTS rp_radio_log (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, citizenid VARCHAR(32) NOT NULL,
+  channel INT NOT NULL, action VARCHAR(32) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_radio_log (citizenid,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- 4) Tuning + Fahrzeug-Schluessel vertieft
+CREATE TABLE IF NOT EXISTS rp_tuning_catalog (
+  tuning_key VARCHAR(48) PRIMARY KEY, label VARCHAR(96) NOT NULL,
+  category ENUM('optik','leistung','sicherheit') NOT NULL, price DECIMAL(12,2) NOT NULL,
+  mod_type INT NOT NULL DEFAULT -1, mod_index INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_tuning_catalog (tuning_key,label,category,price,mod_type,mod_index) VALUES
+ ('spoiler','Spoiler','optik',850,0,2),('frontschuerze','Frontschuerze','optik',650,1,1),
+ ('heckschuerze','Heckschuerze','optik',650,2,1),('seitenschweller','Seitenschweller','optik',450,3,1),
+ ('auspuff_sport','Sportauspuff','optik',700,4,1),('felgen_sport','Sportfelgen','optik',1200,23,5),
+ ('lack_metallic','Metallic-Lackierung','optik',900,-1,0),('scheiben_toenung','Scheibentoenung','optik',400,-1,1),
+ ('motor_stufe1','Motor Stufe 1','leistung',3500,11,0),('motor_stufe2','Motor Stufe 2','leistung',6500,11,1),
+ ('motor_stufe3','Motor Stufe 3','leistung',11000,11,2),('turbo','Turbolader','leistung',7500,18,0),
+ ('getriebe_sport','Sportgetriebe','leistung',2800,13,1),('bremsen_sport','Sportbremsen','sicherheit',1800,12,1),
+ ('fahrwerk_sport','Sportfahrwerk','leistung',2200,15,1),('panzerung','Verstaerkte Karosserie','sicherheit',5000,16,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),category=VALUES(category),price=VALUES(price),mod_type=VALUES(mod_type),mod_index=VALUES(mod_index),active=1;
+
+CREATE TABLE IF NOT EXISTS rp_vehicle_tuning (
+  vehicle_id BIGINT UNSIGNED NOT NULL, tuning_key VARCHAR(48) NOT NULL,
+  installed_by VARCHAR(32) NOT NULL DEFAULT '', price_paid DECIMAL(12,2) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (vehicle_id,tuning_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE rp_vehicle_keys ADD COLUMN IF NOT EXISTS is_owner TINYINT(1) NOT NULL DEFAULT 0;
+
+ALTER TABLE rp_vehicle_keys ADD COLUMN IF NOT EXISTS shared_by VARCHAR(32) NOT NULL DEFAULT '';
+
+ALTER TABLE rp_vehicle_keys ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP NULL;
+
+
+-- 5) Rechnungs-System (Polizei/Medic/Mechaniker u.a., Schulden/Schufa bei Nichtzahlung)
+CREATE TABLE IF NOT EXISTS rp_invoices (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, issuer_citizenid VARCHAR(32) NOT NULL,
+  issuer_job VARCHAR(48) NOT NULL DEFAULT '', target_citizenid VARCHAR(32) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL, reason VARCHAR(255) NOT NULL DEFAULT '',
+  status ENUM('offen','bezahlt','storniert','inkasso') NOT NULL DEFAULT 'offen',
+  due_at TIMESTAMP NULL, paid_at TIMESTAMP NULL, debt_id BIGINT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_invoice_target (target_citizenid,status), INDEX idx_invoice_issuer (issuer_citizenid,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- 6) Gangs (selbst gebaut, alles SQL)
+CREATE TABLE IF NOT EXISTS rp_gangs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, gang_key VARCHAR(48) NOT NULL UNIQUE,
+  label VARCHAR(96) NOT NULL, leader_citizenid VARCHAR(32) NOT NULL,
+  balance DECIMAL(14,2) NOT NULL DEFAULT 0, color VARCHAR(16) NOT NULL DEFAULT 'gruen',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_gang_ranks (
+  gang_id BIGINT UNSIGNED NOT NULL, grade INT NOT NULL, label VARCHAR(64) NOT NULL,
+  can_invite TINYINT(1) NOT NULL DEFAULT 0, can_kick TINYINT(1) NOT NULL DEFAULT 0,
+  can_stash TINYINT(1) NOT NULL DEFAULT 1, can_money TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (gang_id,grade)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_gang_members (
+  citizenid VARCHAR(32) PRIMARY KEY, gang_id BIGINT UNSIGNED NOT NULL, grade INT NOT NULL DEFAULT 0,
+  joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_gang_member (gang_id,grade)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_gang_invites (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, gang_id BIGINT UNSIGNED NOT NULL,
+  citizenid VARCHAR(32) NOT NULL, invited_by VARCHAR(32) NOT NULL,
+  status ENUM('offen','angenommen','abgelehnt') NOT NULL DEFAULT 'offen',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_gang_invite (citizenid,status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_gang_territories (
+  territory_key VARCHAR(64) PRIMARY KEY, label VARCHAR(96) NOT NULL, city_key VARCHAR(32) NOT NULL DEFAULT 'eisenach',
+  x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, radius DECIMAL(8,2) NOT NULL DEFAULT 120,
+  gang_id BIGINT UNSIGNED NULL, influence INT NOT NULL DEFAULT 0, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_gang_territories (territory_key,label,city_key,x,y,z,radius) VALUES
+ ('eisenach_bahnhof','Bahnhofsviertel Eisenach','eisenach',-1037,-2738,20,150),
+ ('eisenach_markt','Marktplatz Eisenach','eisenach',-552,-190,38,130),
+ ('eisenach_opel','Opel-Werk Umgebung','eisenach',1140,-2025,30,180),
+ ('gotha_hauptmarkt','Hauptmarkt Gotha','gotha',1968,3748,32,140),
+ ('gotha_bahnhof','Bahnhof Gotha','gotha',1748,3538,35,150),
+ ('gotha_schloss','Schloss Friedenstein Umgebung','gotha',2445,3860,38,160)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius);
+
+CREATE TABLE IF NOT EXISTS rp_gang_transactions (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, gang_id BIGINT UNSIGNED NOT NULL,
+  citizenid VARCHAR(32) NOT NULL, amount DECIMAL(12,2) NOT NULL, reason VARCHAR(255) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_gang_tx (gang_id,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- 7) KI-NPCs: lokale Haendler/Questgeber, Dialoge/Quests aus SQL
+CREATE TABLE IF NOT EXISTS rp_npc_defs (
+  npc_key VARCHAR(64) PRIMARY KEY, name VARCHAR(96) NOT NULL, model VARCHAR(64) NOT NULL DEFAULT 'a_m_m_business_01',
+  role ENUM('haendler','questgeber','info','empfang') NOT NULL DEFAULT 'info',
+  loc_key VARCHAR(64) NOT NULL DEFAULT '', x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL,
+  heading DOUBLE NOT NULL DEFAULT 0, city_key VARCHAR(32) NOT NULL DEFAULT 'eisenach',
+  greeting VARCHAR(255) NOT NULL DEFAULT '', active TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_npc_defs (npc_key,name,model,role,loc_key,x,y,z,heading,city_key,greeting) VALUES
+ ('npc_rathaus','Frau Berger (Rathaus)','a_f_m_business_02','empfang','rathaus',-552,-190,38.2,0,'eisenach','Guten Tag! Fraktionen, Firmen und Fragen zur Stadt gibt es hier.'),
+ ('npc_bahnhof','Herr Klein (Bahnhof)','a_m_m_business_01','info','bahnhof',-1037,-2738,20,330,'eisenach','Willkommen in Eisenach! Bus, Taxi und Zug nach Gotha findest du hier.'),
+ ('npc_haendler_markt','Markthaendlerin Lena','a_f_y_business_01','haendler','rathaus',-545,-185,38.2,90,'eisenach','Frische Ware aus der Region, schau dich um!'),
+ ('npc_quest_wartburg','Wartburg-Fuehrer Jonas','a_m_y_business_01','questgeber','rathaus',-560,-195,38.2,180,'eisenach','Die Wartburg hat viele Geschichten. Hilfst du mir bei einer Aufgabe?'),
+ ('npc_gotha_markt','Haendler am Hauptmarkt','a_m_m_business_01','haendler','gotha_hauptmarkt',1968,3748,32.2,0,'gotha','Willkommen in Gotha! Brauchst du etwas?'),
+ ('npc_gotha_schloss','Schlossfuehrerin Mia','a_f_y_business_02','questgeber','gotha_schloss',2445,3860,38,220,'gotha','Schloss Friedenstein wartet. Ich haette eine Aufgabe fuer dich.')
+ON DUPLICATE KEY UPDATE name=VALUES(name),model=VALUES(model),role=VALUES(role),loc_key=VALUES(loc_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),heading=VALUES(heading),city_key=VALUES(city_key),greeting=VALUES(greeting),active=1;
+
+CREATE TABLE IF NOT EXISTS rp_npc_dialogs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, npc_key VARCHAR(64) NOT NULL,
+  keyword VARCHAR(64) NOT NULL DEFAULT '', answer TEXT NOT NULL, sort_order INT NOT NULL DEFAULT 0,
+  INDEX idx_npc_dialog (npc_key,keyword)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO rp_npc_dialogs (npc_key,keyword,answer,sort_order) VALUES
+ ('npc_rathaus','fraktion','Staatliche Fraktionen nur per /fraktion mit Bewerbung. Normale Jobs gibt es im Jobcenter.',1),
+ ('npc_rathaus','firma','Eine Firma gruendest du am Rathaus. Kosten und Arten stehen in der Datenbank.',2),
+ ('npc_bahnhof','gotha','Nach Gotha kommst du per Bus, Taxi oder Thueringerwaldbahn. /verbindung zeigt alles.',1),
+ ('npc_bahnhof','job','Das Jobcenter ist dein erster Anlaufpunkt: /jobcenter.',2),
+ ('npc_haendler_markt','angebot','Ich kaufe regionale Ware und verkaufe Alltagssachen. Preise stehen in SQL.',1),
+ ('npc_quest_wartburg','quest','Nimm meine Quest an, dann zeige ich dir das Ziel auf der Karte.',1),
+ ('npc_gotha_schloss','quest','Meine Quest fuehrt dich durch Gotha. Belohnung gibt es bei Abschluss.',1);
+
+CREATE TABLE IF NOT EXISTS rp_npc_quests (
+  quest_key VARCHAR(64) PRIMARY KEY, npc_key VARCHAR(64) NOT NULL, label VARCHAR(128) NOT NULL,
+  description TEXT NOT NULL, target_loc_key VARCHAR(64) NOT NULL DEFAULT '',
+  reward_money DECIMAL(12,2) NOT NULL DEFAULT 0, reward_item VARCHAR(64) NOT NULL DEFAULT '',
+  reward_amount INT NOT NULL DEFAULT 0, cooldown_hours INT NOT NULL DEFAULT 24, active TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_npc_quests (quest_key,npc_key,label,description,target_loc_key,reward_money,reward_item,reward_amount,cooldown_hours) VALUES
+ ('wartburg_besuch','npc_quest_wartburg','Besuch die Wartburg','Fahre zur Wartburg und melde dich danach wieder bei Jonas.','rathaus',150,'andenken_wartburg',1,24),
+ ('markt_lieferung','npc_haendler_markt','Lieferung zum Markt','Bring die Ware zum Marktplatz Eisenach und komm zurueck.','rathaus',90,'',0,12),
+ ('friedenstein_besuch','npc_gotha_schloss','Besuch Schloss Friedenstein','Besuche Schloss Friedenstein und melde dich bei Mia zurueck.','gotha_schloss',150,'andenken_friedenstein',1,24),
+ ('bahnhof_hilfe','npc_bahnhof','Hilfe am Bahnhof','Schau am Bahnhof Eisenach nach dem Rechten und berichte Herrn Klein.','bahnhof',60,'',0,8)
+ON DUPLICATE KEY UPDATE npc_key=VALUES(npc_key),label=VALUES(label),description=VALUES(description),target_loc_key=VALUES(target_loc_key),reward_money=VALUES(reward_money),reward_item=VALUES(reward_item),reward_amount=VALUES(reward_amount),cooldown_hours=VALUES(cooldown_hours),active=1;
+
+CREATE TABLE IF NOT EXISTS rp_npc_quest_progress (
+  citizenid VARCHAR(32) NOT NULL, quest_key VARCHAR(64) NOT NULL,
+  status ENUM('aktiv','fertig') NOT NULL DEFAULT 'aktiv', visited TINYINT(1) NOT NULL DEFAULT 0,
+  started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at TIMESTAMP NULL,
+  PRIMARY KEY (citizenid,quest_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_npc_shop_items (
+  npc_key VARCHAR(64) NOT NULL, item VARCHAR(64) NOT NULL,
+  buy_price DECIMAL(12,2) NOT NULL DEFAULT 0, sell_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (npc_key,item)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_npc_shop_items (npc_key,item,buy_price,sell_price) VALUES
+ ('npc_haendler_markt','wasser',2,0),('npc_haendler_markt','broetchen',3,0),
+ ('npc_haendler_markt','apfel',2,1),('npc_haendler_markt','fisch',0,12),
+ ('npc_haendler_markt','gemuese',0,6),('npc_gotha_markt','wasser',2,0),
+ ('npc_gotha_markt','kaffee',4,0),('npc_gotha_markt','holz',0,8)
+ON DUPLICATE KEY UPDATE buy_price=VALUES(buy_price),sell_price=VALUES(sell_price);
+
+
+-- Neue Items mit eigenen Bildern
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+ ('rechnung','Rechnung','Offene Rechnung. Bezahlen mit /rechnungen.','Dokumente',10,0,0,'images/rechnung.svg',1,1),
+ ('gang_tuch','Gang-Tuch','Zeichen deiner Gang.','Alltag',100,50,0,'images/gang_tuch.svg',1,1),
+ ('quest_marke','Quest-Marke','Marke eines Questgebers in Eisenach oder Gotha.','Sonstiges',50,0,0,'images/quest_marke.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),image=VALUES(image),active=1;
+
+
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+ ('target_enabled','1','bool','ox_target-Interaktionen aktiv (Fallback [E]/Befehle bleibt)'),
+ ('funk_requires_item','1','bool','Funk nur mit Funkgeraet-Item im Dienst'),
+ ('gang_create_fee','10000','number','Gang gruenden Kosten in Euro'),
+ ('gang_max_members','30','number','Maximale Gang-Mitglieder'),
+ ('invoice_due_days','7','number','Rechnung Zahlungsziel Tage, danach Inkasso/Schulden'),
+ ('invoice_max_amount','50000','number','Maximale Rechnung in Euro'),
+ ('tuning_requires_mechanic','1','bool','Tuning nur durch Mechaniker im Dienst an Werkstatt'),
+ ('npc_ai_enabled','0','bool','Optionale serverseitige KI-API fuer NPCs (Key nur serverseitig, nie im Client)'),
+ ('npc_quest_distance','25','number','Quest-Ziel erreicht ab dieser Entfernung in Metern')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),value_type=VALUES(value_type),description=VALUES(description);
+
+
+INSERT INTO rp_texts (text_key,title,body) VALUES
+ ('hilfe_extras','Target, Funk, Gangs, NPCs','Interaktion per Auge/Alt (ox_target) oder [E] am Ort. Funk: /funk KANAL, /funk aus, /funkkanaele (nur im Dienst mit Funkgeraet). Rechnungen: /rechnungen, /rechnung zahlen ID; Polizei/Medic/Mechaniker: /rechnung stellen SPIELERID BETRAG GRUND. Tuning: /tuning KENNZEICHEN (Mechaniker), Schluessel: /schluessel geben|entziehen SPIELERID KENNZEICHEN. Gangs: /gang erstellen NAME, /gang einladen SPIELERID, /gang kasse einzahlen|auszahlen BETRAG, /gang gebiete. NPCs: /npc oder Auge am NPC, Quests /quests.'),
+ ('hilfe_inventar','Inventar & Lager','Inventar auf F2 (ox_inventory). Lager: /lager am Haus, in der Firma, Gang-Lager /gang lager, Polizei-Asservaten nur Polizei im Dienst. Items und Bilder kommen aus rp_items.')
+ON DUPLICATE KEY UPDATE title=VALUES(title),body=VALUES(body);
+
+
+
+-- 8) E57-Sirene (NUR Feuerwehr) + Divera-24/7-Melder (Feuerwehr + Rettung)
+CREATE TABLE IF NOT EXISTS rp_sirens (
+  siren_key VARCHAR(64) PRIMARY KEY, label VARCHAR(128) NOT NULL, city_key VARCHAR(32) NOT NULL,
+  x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, radius DECIMAL(10,2) NOT NULL DEFAULT 2500,
+  active TINYINT(1) NOT NULL DEFAULT 1, INDEX idx_siren_city (city_key, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_sirens (siren_key,label,city_key,x,y,z,radius) VALUES
+ ('e57_feuerwache_eisenach','E57 Feuerwache Eisenach','eisenach',1193,-1464,34.7,3000),
+ ('e57_rathaus_eisenach','E57 Rathaus Eisenach','eisenach',-552,-190,38.2,3000),
+ ('e57_wartburg','E57 Wartburg Eisenach','eisenach',-700,-250,80,3000),
+ ('e57_hauptmarkt_gotha','E57 Hauptmarkt Gotha','gotha',1968,3748,32.2,3000),
+ ('e57_schloss_gotha','E57 Schloss Friedenstein Gotha','gotha',2445,3860,38,3000),
+ ('e57_bahnhof_gotha','E57 Bahnhof Gotha','gotha',1748,3538,35,3000)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),active=1;
+
+CREATE TABLE IF NOT EXISTS rp_pager_alerts (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, dispatch_call_id BIGINT UNSIGNED NULL,
+  faction ENUM('feuerwehr','rettung') NOT NULL, keyword VARCHAR(96) NOT NULL DEFAULT 'Einsatz',
+  description VARCHAR(500) NOT NULL DEFAULT '', priority INT NOT NULL DEFAULT 2,
+  city_key VARCHAR(32) NOT NULL DEFAULT 'eisenach', x DOUBLE NULL, y DOUBLE NULL, z DOUBLE NULL,
+  siren TINYINT(1) NOT NULL DEFAULT 0, source VARCHAR(32) NOT NULL DEFAULT 'leitstelle',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_pager_faction (faction, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_pager_responses (
+  alert_id BIGINT UNSIGNED NOT NULL, citizenid VARCHAR(32) NOT NULL,
+  response ENUM('komme','komme_nicht','spaeter') NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (alert_id,citizenid), INDEX idx_pager_resp (citizenid,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_pager_readiness (
+  citizenid VARCHAR(32) PRIMARY KEY, job VARCHAR(48) NOT NULL,
+  ready TINYINT(1) NOT NULL DEFAULT 1, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+ ('e57_enabled','1','bool','E57-Sirene nur Feuerwehr bei Alarm aktiv'),
+ ('e57_duration_sec','60','number','E57-Sirene Dauer Sekunden pro Durchlauf'),
+ ('e57_repeats','2','number','E57-Sirene Wiederholungen'),
+ ('e57_volume','80','number','E57-Sirene Maximallautstaerke Prozent (Entfernung senkt sie)'),
+ ('pager_enabled','1','bool','Divera-24/7-Melder Feuerwehr+Rettung aktiv'),
+ ('pager_volume','90','number','Melder-Alarmton Lautstaerke Prozent')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`),value_type=VALUES(value_type),description=VALUES(description);
+
+INSERT INTO rp_texts (text_key,title,body) VALUES
+ ('hilfe_alarm','E57-Sirene & Divera-Melder','Feuerwehr-Alarm (Brand/technische Hilfe/112-Feuerwehr): E57-Sirene heult in der ganzen Stadt (Eisenach/Gotha), nur Feuerwehr. Rettungsdienst bekommt Melder, aber keine Sirene. Polizei bekommt Dispatch/Funk, keine Sirene. Melder wie Divera 24/7: /melder komme|nicht|spaeter, Bereitschaft /melder bereit an|aus, Status /melder status. Probealarm nur Feuerwehr-Leitung/Admin: /probealarm eisenach|gotha.')
+ON DUPLICATE KEY UPDATE title=VALUES(title),body=VALUES(body);
+
+
+INSERT INTO rp_migrations (`version`) VALUES ('11_fehlende_teile')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 12_jobketten_handy_orte.sql
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS rp_job_chains (
+  job VARCHAR(48) PRIMARY KEY, label VARCHAR(128) NOT NULL,
+  shift_goal INT NOT NULL DEFAULT 3, shift_bonus DECIMAL(12,2) NOT NULL DEFAULT 200,
+  rating_enabled TINYINT(1) NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_job_chain_steps (
+  step_key VARCHAR(64) PRIMARY KEY, job VARCHAR(48) NOT NULL, sort_order INT NOT NULL,
+  label VARCHAR(128) NOT NULL, loc_key VARCHAR(64) NOT NULL DEFAULT '',
+  duration_sec INT NOT NULL DEFAULT 30, reward DECIMAL(12,2) NOT NULL DEFAULT 0,
+  xp INT NOT NULL DEFAULT 10, min_grade INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+  UNIQUE KEY uq_chain_step (job,sort_order), INDEX idx_chain_job (job,active,sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_job_chain_progress (
+  citizenid VARCHAR(32) NOT NULL, job VARCHAR(48) NOT NULL,
+  current_step INT NOT NULL DEFAULT 1, chains_completed INT NOT NULL DEFAULT 0,
+  shift_completed INT NOT NULL DEFAULT 0, shift_bonus_paid TINYINT(1) NOT NULL DEFAULT 0,
+  step_started_at TIMESTAMP NULL, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (citizenid,job)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_job_chain_log (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, citizenid VARCHAR(32) NOT NULL,
+  job VARCHAR(48) NOT NULL, step_key VARCHAR(64) NOT NULL, reward DECIMAL(12,2) NOT NULL DEFAULT 0,
+  rating INT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_chain_log (citizenid,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rp_job_ratings (
+  citizenid VARCHAR(32) NOT NULL, job VARCHAR(48) NOT NULL,
+  rating_sum INT NOT NULL DEFAULT 0, rating_count INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (citizenid,job)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_job_chains (job,label,shift_goal,shift_bonus,rating_enabled) VALUES
+('mechanic','Werkstatt-Kette: Diagnose bis Uebergabe',3,200,0),
+('taxi','Taxi-Kette: Fahrgast mit Bewertung',3,200,1),
+('bus','Bus-Linienplan Eisenach',3,200,0),
+('paket','Paket-Tour Eisenach',3,200,0),
+('muell','Muell-Route Eisenach',3,200,0),
+('lieferant','Liefer-Kette Eisenach-Gotha',3,200,0),
+('shop','Shop-Kette: Kasse und Regale',3,200,0),
+('police','Polizei-Streife und Kontrolle',3,200,0),
+('ambulance','Rettung: Behandlung und Transport',3,200,0),
+('feuerwehr','Feuerwehr: Loeschen und Technik',3,200,0),
+('presse','Presse-Kette: Recherche bis Artikel',3,200,0),
+('makler','Makler-Kette: Besichtigung bis Vertrag',3,200,0),
+('richter','Gericht-Kette: Akte bis Urteil',3,200,0)
+ON DUPLICATE KEY UPDATE label=VALUES(label),shift_goal=VALUES(shift_goal),shift_bonus=VALUES(shift_bonus),rating_enabled=VALUES(rating_enabled),active=1;
+
+INSERT INTO rp_job_chain_steps (step_key,job,sort_order,label,loc_key,duration_sec,reward,xp) VALUES
+('mechanic_1','mechanic',1,'Fahrzeug annehmen','werkbank',20,25,10),
+('mechanic_2','mechanic',2,'Diagnose stellen','werkbank',30,35,10),
+('mechanic_3','mechanic',3,'Ersatzteile aus Lager holen','werkbank',20,20,10),
+('mechanic_4','mechanic',4,'Reparatur ausfuehren','werkbank',45,60,10),
+('mechanic_5','mechanic',5,'Probefahrt und Uebergabe','autohaus',30,40,10),
+('taxi_1','taxi',1,'Fahrgast am Bahnhof abholen','bahnhof',20,20,10),
+('taxi_2','taxi',2,'Fahrgast zum Rathaus fahren','rathaus',40,45,10),
+('taxi_3','taxi',3,'Fahrgast zum Klinikum fahren','klinikum',40,45,10),
+('taxi_4','taxi',4,'Abrechnung und Bewertung','bahnhof',15,25,10),
+('bus_1','bus',1,'Linie starten Bahnhof','bahnhof',20,25,10),
+('bus_2','bus',2,'Haltestelle Rathaus','rathaus',25,30,10),
+('bus_3','bus',3,'Haltestelle Klinikum','klinikum',25,30,10),
+('bus_4','bus',4,'Haltestelle Opel-Werk','opel_auslieferung',30,35,10),
+('bus_5','bus',5,'Endstation Bahnhof','bahnhof',20,30,10),
+('paket_1','paket',1,'Pakete im Depot laden','bahnhof',25,25,10),
+('paket_2','paket',2,'Paket Rathaus zustellen','rathaus',30,35,10),
+('paket_3','paket',3,'Paket Klinikum zustellen','klinikum',30,35,10),
+('paket_4','paket',4,'Paket Handyladen zustellen','handyladen',25,30,10),
+('paket_5','paket',5,'Tour im Depot abschliessen','bahnhof',15,25,10),
+('muell_1','muell',1,'Route starten','bahnhof',20,25,10),
+('muell_2','muell',2,'Tonnen Altstadt leeren','rathaus',35,40,10),
+('muell_3','muell',3,'Tonnen Klinikum leeren','klinikum',35,40,10),
+('muell_4','muell',4,'Tonnen Opel-Werk leeren','opel_auslieferung',35,45,10),
+('muell_5','muell',5,'Fahrzeug abstellen','bahnhof',15,25,10),
+('lieferant_1','lieferant',1,'Ware laden','opel_auslieferung',25,30,10),
+('lieferant_2','lieferant',2,'Lieferung Rathaus Eisenach','rathaus',35,40,10),
+('lieferant_3','lieferant',3,'Lieferung Hauptmarkt Gotha','gotha_hauptmarkt',50,70,10),
+('lieferant_4','lieferant',4,'Lieferschein abgeben','bahnhof',15,25,10),
+('shop_1','shop',1,'Kasse oeffnen','handyladen',20,25,10),
+('shop_2','shop',2,'Regale auffuellen','handyladen',35,35,10),
+('shop_3','shop',3,'Kunden bedienen','handyladen',35,40,10),
+('shop_4','shop',4,'Kasse abrechnen','handyladen',20,30,10),
+('police_1','police',1,'Streife Bahnhof Eisenach','bahnhof',30,35,10),
+('police_2','police',2,'Verkehrskontrolle Rathaus','rathaus',35,45,10),
+('police_3','police',3,'Streife Klinikum','klinikum',30,35,10),
+('police_4','police',4,'Bericht auf der Wache','polizei',20,30,10),
+('ambulance_1','ambulance',1,'Patient am Bahnhof versorgen','bahnhof',35,45,10),
+('ambulance_2','ambulance',2,'Transport ins Klinikum','klinikum',40,50,10),
+('ambulance_3','ambulance',3,'Uebergabe im Klinikum','klinikum',20,30,10),
+('ambulance_4','ambulance',4,'Fahrzeug desinfizieren','klinikum',25,30,10),
+('feuerwehr_1','feuerwehr',1,'Einsatzort Rathaus anfahren','rathaus',30,40,10),
+('feuerwehr_2','feuerwehr',2,'Brand loeschen','rathaus',45,60,10),
+('feuerwehr_3','feuerwehr',3,'Technische Hilfe leisten','bahnhof',40,50,10),
+('feuerwehr_4','feuerwehr',4,'Geraete auf der Wache reinigen','klinikum',25,35,10),
+('presse_1','presse',1,'Recherche am Rathaus','rathaus',30,35,10),
+('presse_2','presse',2,'Interview am Bahnhof','bahnhof',30,40,10),
+('presse_3','presse',3,'Artikel schreiben','rathaus',35,50,10),
+('makler_1','makler',1,'Objekt besichtigen','rathaus',30,40,10),
+('makler_2','makler',2,'Kunden beraten','makler',30,45,10),
+('makler_3','makler',3,'Vertrag vorbereiten','makler',25,50,10),
+('richter_1','richter',1,'Akte lesen','rathaus',30,45,10),
+('richter_2','richter',2,'Verhandlung leiten','rathaus',45,70,10),
+('richter_3','richter',3,'Urteil verkuenden','rathaus',20,50,10)
+ON DUPLICATE KEY UPDATE label=VALUES(label),loc_key=VALUES(loc_key),duration_sec=VALUES(duration_sec),reward=VALUES(reward),xp=VALUES(xp),active=1;
+
+
+-- Handy-Apps-Katalog (Anrufe/SMS/Bank/Kleinanzeigen/News/Jobs/Divera)
+CREATE TABLE IF NOT EXISTS rp_phone_apps (
+  app_key VARCHAR(48) PRIMARY KEY, label VARCHAR(96) NOT NULL, icon VARCHAR(64) NOT NULL DEFAULT '',
+  command_hint VARCHAR(80) NOT NULL DEFAULT '', sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+ ('anrufe','Anrufe','fa-solid fa-phone','/anrufe',1),('sms','SMS','fa-solid fa-message','/sms',2),
+ ('bank','Sparkasse / Bank','fa-solid fa-building-columns','/bankmenu',3),
+ ('kleinanzeigen','Kleinanzeigen','fa-solid fa-tags','/kleinanzeigen',4),
+ ('news','Stadtnachrichten','fa-solid fa-newspaper','/news',5),
+ ('jobs','Jobangebote','fa-solid fa-briefcase','/auftrag',6),
+ ('divera','Divera Melder','fa-solid fa-bell','/melder status',7),
+ ('wetter','Wetter','fa-solid fa-cloud-sun','/wetter',8)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+
+
+-- Neue Orte: Waltershausen, Bad Salzungen, Ruhla, Wutha-Farnroda
+INSERT INTO rp_cities (city_key,name,description,center_x,center_y,center_z,radius,is_capital,sort_order) VALUES
+ ('waltershausen','Waltershausen','Stadt zwischen Eisenach und Gotha, thematisch auf der GTA-Karte platziert.',1700,3200,35,700,0,3),
+ ('bad_salzungen','Bad Salzungen','Kurstadt westlich von Eisenach, thematisch auf der GTA-Karte platziert.',-1800,-500,30,800,0,4),
+ ('ruhla','Ruhla','Dorf im Thueringer Wald bei Eisenach, thematisch platziert.',-1200,800,60,600,0,5),
+ ('wutha_farnroda','Wutha-Farnroda','Dorf bei Eisenach, thematisch platziert.',-900,-600,35,600,0,6)
+ON DUPLICATE KEY UPDATE name=VALUES(name),description=VALUES(description),center_x=VALUES(center_x),center_y=VALUES(center_y),center_z=VALUES(center_z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+
+INSERT INTO rp_locations (loc_key,category,name,ref_id,x,y,z,heading,sprite,color,city_key) VALUES
+ ('waltershausen_rathaus','place','Rathaus Waltershausen','',1700,3200,35,0,419,2,'waltershausen'),
+ ('waltershausen_bahnhof','place','Bahnhof Waltershausen','',1650,3150,35,0,357,5,'waltershausen'),
+ ('waltershausen_shop','shop','Shop Waltershausen','',1750,3250,35,0,52,2,'waltershausen'),
+ ('bad_salzungen_rathaus','place','Rathaus Bad Salzungen','',-1800,-500,30,0,419,2,'bad_salzungen'),
+ ('bad_salzungen_bahnhof','place','Bahnhof Bad Salzungen','',-1850,-550,30,0,357,5,'bad_salzungen'),
+ ('bad_salzungen_klinik','place','Klinik Bad Salzungen','',-1750,-450,30,0,61,1,'bad_salzungen'),
+ ('ruhla_rathaus','place','Rathaus Ruhla','',-1200,800,60,0,419,2,'ruhla'),
+ ('ruhla_shop','shop','Dorfladen Ruhla','',-1150,850,60,0,52,2,'ruhla'),
+ ('wutha_rathaus','place','Rathaus Wutha-Farnroda','',-900,-600,35,0,419,2,'wutha_farnroda'),
+ ('wutha_bahnhof','place','Bahnhof Wutha-Farnroda','',-950,-650,35,0,357,5,'wutha_farnroda')
+ON DUPLICATE KEY UPDATE category=VALUES(category),name=VALUES(name),x=VALUES(x),y=VALUES(y),z=VALUES(z),city_key=VALUES(city_key),active=1;
+
+INSERT INTO rp_city_services (city_key,agency,label,loc_key,description) VALUES
+ ('waltershausen','police','Polizei Waltershausen (Aussenstelle)','waltershausen_rathaus','Notrufe 110 Waltershausen'),
+ ('waltershausen','rettung','Rettung Waltershausen','waltershausen_rathaus','Notrufe 112 Waltershausen'),
+ ('bad_salzungen','police','Polizei Bad Salzungen (Aussenstelle)','bad_salzungen_rathaus','Notrufe 110 Bad Salzungen'),
+ ('bad_salzungen','rettung','Klinik Bad Salzungen / Rettung','bad_salzungen_klinik','Notrufe 112 Bad Salzungen'),
+ ('ruhla','police','Polizei Ruhla (Aussenstelle)','ruhla_rathaus','Notrufe 110 Ruhla'),
+ ('ruhla','rettung','Rettung Ruhla','ruhla_rathaus','Notrufe 112 Ruhla'),
+ ('wutha_farnroda','police','Polizei Wutha-Farnroda (Aussenstelle)','wutha_rathaus','Notrufe 110 Wutha-Farnroda'),
+ ('wutha_farnroda','rettung','Rettung Wutha-Farnroda','wutha_rathaus','Notrufe 112 Wutha-Farnroda')
+ON DUPLICATE KEY UPDATE label=VALUES(label),loc_key=VALUES(loc_key),description=VALUES(description);
+
+INSERT INTO rp_transport_routes (route_key,label,transport_type,from_city,to_city,from_loc,to_loc,price,duration_sec,driver_job) VALUES
+ ('bus_eisenach_waltershausen','Bus Eisenach -> Waltershausen','bus','eisenach','waltershausen','bahnhof','waltershausen_bahnhof',8,60,'bus'),
+ ('bus_waltershausen_gotha','Bus Waltershausen -> Gotha','bus','waltershausen','gotha','waltershausen_bahnhof','gotha_bahnhof',8,60,'bus'),
+ ('bus_eisenach_salzungen','Bus Eisenach -> Bad Salzungen','bus','eisenach','bad_salzungen','bahnhof','bad_salzungen_bahnhof',10,75,'bus'),
+ ('bus_eisenach_ruhla','Bus Eisenach -> Ruhla','bus','eisenach','ruhla','bahnhof','ruhla_rathaus',6,45,'bus'),
+ ('bus_eisenach_wutha','Bus Eisenach -> Wutha-Farnroda','bus','eisenach','wutha_farnroda','bahnhof','wutha_bahnhof',5,40,'bus')
+ON DUPLICATE KEY UPDATE label=VALUES(label),price=VALUES(price),duration_sec=VALUES(duration_sec),active=1;
+
+INSERT INTO rp_houses (address,district,price,rooms,garage,x,y,z,monthly_costs) VALUES
+('Hauptstrasse 1, Waltershausen','Waltershausen',272000,3,1,1735,3080,35,326.4),
+('Hauptstrasse 2, Waltershausen','Waltershausen',284000,4,0,1770,3080,35,340.8),
+('Hauptstrasse 3, Waltershausen','Waltershausen',296000,5,1,1805,3080,35,355.2),
+('Hauptstrasse 4, Waltershausen','Waltershausen',308000,2,0,1840,3080,35,369.6),
+('Hauptstrasse 5, Waltershausen','Waltershausen',320000,3,1,1875,3080,35,384.0),
+('Hauptstrasse 6, Waltershausen','Waltershausen',332000,4,0,1910,3080,35,398.4),
+('Hauptstrasse 7, Waltershausen','Waltershausen',344000,5,1,1945,3080,35,412.8),
+('Hauptstrasse 8, Waltershausen','Waltershausen',356000,2,0,1980,3080,35,427.2),
+('Hauptstrasse 1, Bad Salzungen','Bad Salzungen',312000,3,1,-1765,-620,30,374.4),
+('Hauptstrasse 2, Bad Salzungen','Bad Salzungen',324000,4,0,-1730,-620,30,388.8),
+('Hauptstrasse 3, Bad Salzungen','Bad Salzungen',336000,5,1,-1695,-620,30,403.2),
+('Hauptstrasse 4, Bad Salzungen','Bad Salzungen',348000,2,0,-1660,-620,30,417.6),
+('Hauptstrasse 5, Bad Salzungen','Bad Salzungen',360000,3,1,-1625,-620,30,432.0),
+('Hauptstrasse 6, Bad Salzungen','Bad Salzungen',372000,4,0,-1590,-620,30,446.4),
+('Hauptstrasse 7, Bad Salzungen','Bad Salzungen',384000,5,1,-1555,-620,30,460.8),
+('Hauptstrasse 8, Bad Salzungen','Bad Salzungen',396000,2,0,-1520,-620,30,475.2),
+('Hauptstrasse 1, Ruhla','Ruhla',192000,3,1,-1165,680,60,230.4),
+('Hauptstrasse 2, Ruhla','Ruhla',204000,4,0,-1130,680,60,244.8),
+('Hauptstrasse 3, Ruhla','Ruhla',216000,5,1,-1095,680,60,259.2),
+('Hauptstrasse 4, Ruhla','Ruhla',228000,2,0,-1060,680,60,273.6),
+('Hauptstrasse 5, Ruhla','Ruhla',240000,3,1,-1025,680,60,288.0),
+('Hauptstrasse 6, Ruhla','Ruhla',252000,4,0,-990,680,60,302.4),
+('Hauptstrasse 7, Ruhla','Ruhla',264000,5,1,-955,680,60,316.8),
+('Hauptstrasse 8, Ruhla','Ruhla',276000,2,0,-920,680,60,331.2),
+('Hauptstrasse 1, Wutha-Farnroda','Wutha-Farnroda',212000,3,1,-865,-720,35,254.4),
+('Hauptstrasse 2, Wutha-Farnroda','Wutha-Farnroda',224000,4,0,-830,-720,35,268.8),
+('Hauptstrasse 3, Wutha-Farnroda','Wutha-Farnroda',236000,5,1,-795,-720,35,283.2),
+('Hauptstrasse 4, Wutha-Farnroda','Wutha-Farnroda',248000,2,0,-760,-720,35,297.6),
+('Hauptstrasse 5, Wutha-Farnroda','Wutha-Farnroda',260000,3,1,-725,-720,35,312.0),
+('Hauptstrasse 6, Wutha-Farnroda','Wutha-Farnroda',272000,4,0,-690,-720,35,326.4),
+('Hauptstrasse 7, Wutha-Farnroda','Wutha-Farnroda',284000,5,1,-655,-720,35,340.8),
+('Hauptstrasse 8, Wutha-Farnroda','Wutha-Farnroda',296000,2,0,-620,-720,35,355.2)
+ON DUPLICATE KEY UPDATE price=VALUES(price),rooms=VALUES(rooms),garage=VALUES(garage),x=VALUES(x),y=VALUES(y),z=VALUES(z),monthly_costs=VALUES(monthly_costs);
+
+
+INSERT INTO rp_texts (text_key,title,body) VALUES
+ ('hilfe_kette','Job-Ketten','Jeder Job hat eine Kette wie das Opel-Werk: /kette zeigt den naechsten Schritt mit Wegpunkt, am Ort /kette fertig (Dauer und Belohnung aus SQL). 3 Ketten pro Schicht geben Schichtbonus. Taxi-Fahrgaeste geben Sterne-Bewertung.'),
+ ('hilfe_handyapps','Handy-Apps','/handyapps oeffnet alle Apps: Anrufe, SMS, Bank, Kleinanzeigen, Stadtnachrichten, Jobangebote, Divera-Melder und Wetter - mit aktuellen Daten aus SQL.')
+ON DUPLICATE KEY UPDATE title=VALUES(title),body=VALUES(body);
+
+INSERT INTO rp_migrations (`version`) VALUES ('12_jobketten_handy_orte')
+ON DUPLICATE KEY UPDATE `version`=VALUES(`version`);
+
+-- ============================================================
+-- Stufe: 13_struktur_ordner.sql
+-- ============================================================
+-- Eisenach RP v10: Struktur-Registry (eigene Ordner, alles eingetragen)
+-- Jede Resource steht hier mit Kategorie, Ordner und Start-Reihenfolge.
+-- Start selbst: config/custom.cfg (ensure in dieser Reihenfolge).
+CREATE TABLE IF NOT EXISTS rp_resource_registry (
+  category VARCHAR(32) NOT NULL,
+  name VARCHAR(48) NOT NULL,
+  path VARCHAR(128) NOT NULL,
+  start_order INT NOT NULL,
+  PRIMARY KEY (name), INDEX idx_registry_order (start_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO rp_resource_registry (category,name,path,start_order) VALUES
+ ('core','loadscreen','resources/[core]/loadscreen',1),
+ ('core','datenbank','resources/[core]/datenbank',2),
+ ('core','items','resources/[core]/items',3),
+ ('core','core','resources/[core]/core',4),
+ ('spieler','hud','resources/[spieler]/hud',5),
+ ('spieler','inventar','resources/[spieler]/inventar',6),
+ ('spieler','charakter','resources/[spieler]/charakter',7),
+ ('spieler','handy','resources/[spieler]/handy',8),
+ ('wirtschaft','bank','resources/[wirtschaft]/bank',9),
+ ('jobs','jobcenter','resources/[jobs]/jobcenter',10),
+ ('jobs','opel','resources/[jobs]/opel',11),
+ ('jobs','werkstatt','resources/[jobs]/werkstatt',12),
+ ('jobs','taxi','resources/[jobs]/taxi',13),
+ ('jobs','bus','resources/[jobs]/bus',14),
+ ('jobs','muell','resources/[jobs]/muell',15),
+ ('jobs','paket','resources/[jobs]/paket',16),
+ ('jobs','lieferung','resources/[jobs]/lieferung',17),
+ ('jobs','shop','resources/[jobs]/shop',18),
+ ('fraktionen','polizei','resources/[fraktionen]/polizei',19),
+ ('fraktionen','feuerwehr','resources/[fraktionen]/feuerwehr',20),
+ ('fraktionen','rettungsdienst','resources/[fraktionen]/rettungsdienst',21),
+ ('fraktionen','gericht','resources/[fraktionen]/gericht',22),
+ ('fraktionen','presse','resources/[fraktionen]/presse',23),
+ ('fraktionen','makler','resources/[fraktionen]/makler',24),
+ ('fahrzeuge','fahrzeuge','resources/[fahrzeuge]/fahrzeuge',25),
+ ('immobilien','haeuser','resources/[immobilien]/haeuser',26),
+ ('wirtschaft','firmen','resources/[wirtschaft]/firmen',27),
+ ('wirtschaft','markt','resources/[wirtschaft]/markt',28),
+ ('crime','aktivitaeten','resources/[crime]/aktivitaeten',29),
+ ('crime','gangs','resources/[crime]/gangs',30),
+ ('core','stadt','resources/[core]/stadt',31),
+ ('core','admin','resources/[core]/admin',32)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+
+INSERT INTO rp_migrations (`version`) VALUES ('13_struktur_ordner') ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+-- ============================================================
+-- Abschluss v11: eine SQL-Datei
+-- ============================================================
+INSERT INTO rp_migrations (`version`) VALUES ('14_eine_sql_komplett')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+SET UNIQUE_CHECKS = 1;
+SET FOREIGN_KEY_CHECKS = 1;
+-- Fertig: Eisenach RP Datenbank komplett importiert.

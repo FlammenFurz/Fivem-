@@ -79,12 +79,12 @@ Fahrzeug-Fahndungsflags).
 
 | Stufe | Inhalt | Resource / Datei |
 |---|---|---|
-| 1 Grund | Projektstruktur, SQL-Schema (124 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `sql/06_gotha.sql`, `sql/07_fraktionen_jobcenter.sql`, `config/custom.cfg`, `MANIFEST.md` |
+| 1 Grund | Projektstruktur, SQL-Schema (124 Tabellen), Seed-Daten, Migrationen | `sql/eisenach_rp_komplett.sql`, `sql/eisenach_rp_komplett.sql`, `sql/eisenach_rp_komplett.sql`, `sql/eisenach_rp_komplett.sql`, `sql/eisenach_rp_komplett.sql`, `sql/eisenach_rp_komplett.sql`, `sql/eisenach_rp_komplett.sql`, `config/custom.cfg`, `MANIFEST.md` |
 | 10 Gotha (v5) | Zweite Stadt Gotha: 24 Orte/Dienstpunkte, 24 kaufbare Häuser, Bus/Taxi/Thüringerwaldbahn, Leitstelle je Stadt, `/stadt` `/gotha` `/verbindung` | `core`, `polizei`, `haeuser`, `jobcenter`, `fahrzeuge`, `datenbank` |
 | 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `core`, `loadscreen` |
 | 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `handy` |
 | 4 Jobs | 14 Jobs: Fraktionen nur per `/fraktion` (Bewerbung/Einladung), Jobcenter-Jobs direkt, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen, Opel-Produktionskette | `jobcenter` |
-| 11 Fraktionen/Jobcenter (v6) | `/fraktion` Bewerbung/Einladung/Leitung entscheidet, `/jobcenter` Direkt-Jobs, Verlauf in SQL, `MANIFEST.md` | `jobcenter`, `sql/07_fraktionen_jobcenter.sql` |
+| 11 Fraktionen/Jobcenter (v6) | `/fraktion` Bewerbung/Einladung/Leitung entscheidet, `/jobcenter` Direkt-Jobs, Verlauf in SQL, `MANIFEST.md` | `jobcenter`, `sql/eisenach_rp_komplett.sql` |
 | 5 Admin | Rollen Owner/Admin/Mod/Support, Teleport/NoClip/Heal/Revive, Geldlimits, Kick/Ban/Warn (SQL), Jail, Reports mit Priorität, Admin-Notizen, Whitelist, Logging | `admin` |
 | 6 Fahrzeuge & Häuser | Autohaus/Garagen/Abschlepphof/Schlüssel/Verbrauch; **alle Häuser kaufbar** (64er-Katalog + `/hauskauf` an jedem Wohnhaus), Raten/Schlüssel/Weiterverkauf, Innenraum/Lager/Kleiderschrank/Möbel | `fahrzeuge`, `haeuser` |
 | 7 Behörden | Leitstelle 110/112 mit Handy-Anrufen an die Polizei, Leitstelle im Handy übernehmen/abgeben, Klingel-UI/Timeout/Besetzt-Schutz, Einsätze/Einheiten, MDT, Beweise/Gericht/Haft/Kaution | `polizei` |
@@ -95,19 +95,13 @@ Fahrzeug-Fahndungsflags).
 
 1. **MariaDB installieren** (mindestens 10.9, empfohlen 12.3 LTS). Kein XAMPP, kein MySQL.
    Datenbank `eisenach_rp` und einen Benutzer anlegen.
-2. **SQL importieren** – in dieser Reihenfolge:
-   - `sql/01_grund.sql` (53 Grundtabellen)
-   - `sql/02_seed.sql` (Jobs/Ränge, 64 Häuser, 15 Fahrzeuge, Shop-Items, Rezepte)
-   - `sql/03_vertiefung.sql` (v2: 10 weitere Tabellen, Seeds und Indizes)
-   - `sql/04_items_datenbank.sql` (v3: Items mit Bildern + alle Spieldaten-Tabellen)
-   - `sql/05_opel_produktion.sql` (v4: Opel-Stationen/Fortschritt, MDT-Notizen/Flags, Service-Log)
-   - `sql/06_gotha.sql` (v5: Gotha als zweite Stadt, 24 Gothaer Häuser, Bus/Taxi-Linien, Leitstellen-Zuständigkeit)
-   - `sql/07_fraktionen_jobcenter.sql` (v6: `join_type` an `rp_jobs`, Bewerbungen/Einladungen/Verlauf, Hilfe-Texte)
-   - `sql/08_design_tasten.sql` (v6: Tasten, Handy-Modelle, SIM-Anbieter/Tarife, Handyladen)
-   - `sql/09_bezahlen_schulden_schufa.sql` (v6: Bezahlmethoden, EC-Karte, PayPal/Klarna-Konten, Schulden, Schufa; bei Update: 07 + 08 + 09)
-   - `sql/10_aktivitaeten_crime_zeugen.sql` (v7: Aktivitäten/Crime/NPC-Zeugen; bei Update von v6 nur diese Datei)
+2. **Eine SQL importieren** – nur diese eine Datei (v11, alle Stufen 01-13,
+   154 Tabellen, Seeds: 15 Jobs, 120 Häuser, 107 Items mit Bildern, Orte,
+   Aktivitäten, Einstellungen, Registry; erneuter Import idempotent):
+   - `sql/eisenach_rp_komplett.sql`
    Import z. B. mit HeidiSQL/phpMyAdmin oder:
-   `mysql -u BENUTZER -p eisenach_rp < sql/01_grund.sql`
+   `mysql -u BENUTZER -p eisenach_rp < sql/eisenach_rp_komplett.sql`
+   Die alten Einzeldateien liegen nur noch veraltet in `sql/archiv/`.
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
    Cfx.re-Lizenzkey von portal.cfx.re eintragen (niemals in den Chat schreiben),
    „Popular Recipes → QBox Framework“ ausführen, MariaDB-Daten eintragen.
@@ -228,7 +222,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 ## Update auf v2
 
 1. Server stoppen und Datenbank sichern.
-2. Nur `sql/03_vertiefung.sql` importieren (10 neue Tabellen, neue Spalten/Indizes, Seeds für Möbel, Großhandel und Tagesaufgaben).
+2. Nur `sql/eisenach_rp_komplett.sql` importieren (10 neue Tabellen, neue Spalten/Indizes, Seeds für Möbel, Großhandel und Tagesaufgaben).
 3. `resources/`, `config/custom.cfg`, README und Checkliste durch die v2-Dateien ersetzen.
 4. In `config/custom.cfg` die eigene Lizenz als `group.owner` eintragen; Mod/Support bei Bedarf ergänzen.
 5. Server starten und `/adminrolle`, `/hausbetreten`, `/lieferkette katalog`, `/tagesaufgaben` und einen 110-Testanruf prüfen.
@@ -276,7 +270,7 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 ## Update auf v3
 
 1. Server stoppen, Datenbank sichern.
-2. Nur `sql/04_items_datenbank.sql` importieren (14 neue Tabellen,
+2. Nur `sql/eisenach_rp_komplett.sql` importieren (14 neue Tabellen,
    48 Items mit Bildpfaden, alle Einstellungen/Orte/Texte/Kataloge).
 3. `resources/` (neu: `datenbank`, `items` mit
    48 Item-Bildern), `config/custom.cfg`, README, Checkliste ersetzen.
@@ -307,7 +301,7 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 ## Update auf v4
 
 1. Server stoppen, Datenbank sichern.
-2. Nur `sql/05_opel_produktion.sql` importieren (6 neue Tabellen, 83 gesamt,
+2. Nur `sql/eisenach_rp_komplett.sql` importieren (6 neue Tabellen, 83 gesamt,
    7 Opel-Stationen, neue Einstellungen/Texte).
 3. `resources/`, `config/custom.cfg`, README, Checkliste ersetzen.
 4. Server starten, Opel-Job testen: `/dienst` am Werk, `/opel`, erste Station.
@@ -338,7 +332,7 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 ## Update auf v5
 
 1. Server stoppen, Datenbank sichern.
-2. Nur `sql/06_gotha.sql` importieren (4 neue Tabellen, 87 gesamt,
+2. Nur `sql/eisenach_rp_komplett.sql` importieren (4 neue Tabellen, 87 gesamt,
    Gothaer Orte/Häuser/Linien, 2 neue Items mit Bildern).
 3. `resources/`, `config/custom.cfg`, README, Checkliste ersetzen;
    Item-Snippet in ox_inventory um die 2 neuen Items ergänzen und die
@@ -384,8 +378,8 @@ Welcher Job welchen Weg nutzt, steht in `rp_jobs.join_type`
 ## Update auf v6
 
 1. Server stoppen, Datenbank sichern.
-2. `sql/07_fraktionen_jobcenter.sql`, `sql/08_design_tasten.sql` und
-   `sql/09_bezahlen_schulden_schufa.sql` importieren (102 Tabellen gesamt, `join_type` an `rp_jobs`, Tasten,
+2. `sql/eisenach_rp_komplett.sql`, `sql/eisenach_rp_komplett.sql` und
+   `sql/eisenach_rp_komplett.sql` importieren (102 Tabellen gesamt, `join_type` an `rp_jobs`, Tasten,
    Handy-Modelle, SIM-Anbieter/Tarife, Hilfe-Texte, Einstellungen).
 3. `resources/`, `config/custom.cfg`, README, Checkliste und
    `MANIFEST.md` ersetzen; Snippets sind unsere eigenen Datenlisten aus SQL
@@ -476,7 +470,7 @@ Lotterie (`/lotterie kaufen`), Casino light
 Haustiere pflegen und Gartenbau (`/garten pflanzen|ernten|status`).
 
 **Update auf v7:** Server stoppen, Datenbank sichern,
-`sql/10_aktivitaeten_crime_zeugen.sql` importieren (124 Tabellen gesamt),
+`sql/eisenach_rp_komplett.sql` importieren (124 Tabellen gesamt),
 `resources/`, `config/custom.cfg`, README, Checkliste und
 `MANIFEST.md` ersetzen, Item-Snippet aktualisieren, Server starten und
 `/aktivitaeten`, Bankraub mit Mindest-Polizei, NPC-Zeugen-Meldung im
@@ -486,7 +480,7 @@ Dispatch und eine neutrale Aktivität (z. B. Angeln) prüfen.
 
 Daniel: „Nur fehlende einbauen“ – vorhandene Jobs, Häuser, Banking, Handy,
 HUD und MDT bleiben unverändert. Neu ist nur die Resource
-`stadt` plus Migration `sql/11_fehlende_teile.sql`:
+`stadt` plus Migration `sql/eisenach_rp_komplett.sql`:
 
 1. **ox_target-Interaktionen** (`rp_target_points`, Labels aus SQL) an
    Jobcenter, Rathaus/Fraktionen, Polizei, Klinikum, Handyladen, Autohaus,
@@ -536,7 +530,7 @@ Abhängigkeiten (QBox/ox_*/pma-voice/illenium-appearance/
 qbx_multicharacter) installiert Daniel per txAdmin-Rezept; sie gehören
 nicht zu unserem Script (100% Selfmade bleibt).
 
-**Update-Schritte:** `sql/11_fehlende_teile.sql` importieren, Item-Snippet
+**Update-Schritte:** `sql/eisenach_rp_komplett.sql` importieren, Item-Snippet
 um die 3 neuen Items (Rechnung, Gang-Tuch, Quest-Marke) ergänzen und die
 3 SVGs nach `ox_inventory/web/images/` kopieren, `config/custom.cfg`
 übernehmen (neue Startreihenfolge + `ensure stadt`), Server
@@ -582,12 +576,12 @@ neu starten, `/dbreload`.
   gesamt jetzt 120 Häuser, alle kaufbar. Thematisch auf der GTA-Karte
   platziert, keine echte Karte.
 
-**Update v10:** `sql/13_struktur_ordner.sql` importieren, alte `resources/[custom]`-Ordner loeschen, neue Kategorie-Ordner kopieren, Server neu
+**Update v10:** `sql/eisenach_rp_komplett.sql` importieren, alte `resources/[custom]`-Ordner loeschen, neue Kategorie-Ordner kopieren, Server neu
 starten, `/dbreload`.
 
 ## Struktur (v10, eigene Ordner)
 
-Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (sql/13). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
+Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (in sql/eisenach_rp_komplett.sql). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
 
 ```
 resources/
@@ -634,3 +628,13 @@ resources/
 ```
 
 Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Divera ohne Sirene. Polizei: Leitstelle/MDT/Fahndung. Job-Ordner (taxi, bus, muell, paket, lieferung, shop) haben eigenen Dienstplan/Wegpunkt, Dienst/Gehalt/Ketten laufen zentral ueber jobcenter. Opel und Werkstatt haben ihren eigenen Code (Produktionskette bzw. Schluessel/Tuning).
+
+## v11 – Alles als eine SQL
+- **Eine Datei:** `sql/eisenach_rp_komplett.sql` enthält alle Stufen 01-13 in
+  richtiger Reihenfolge: 154 Tabellen, 15 Jobs, 120 Häuser (alle kaufbar),
+  107 Items mit Bildern, 107 Orte, 37 Aktivitäten, Einstellungen und
+  Resource-Registry. Installation: MariaDB anlegen, diese eine SQL
+  importieren, txAdmin QBox, `config/custom.cfg` anpassen.
+- Erneuter Import ist soweit möglich idempotent (CREATE TABLE IF NOT EXISTS,
+  INSERT ... ON DUPLICATE KEY UPDATE / INSERT IGNORE, ADD COLUMN/INDEX
+  IF NOT EXISTS). Alte Einzel-SQLs sind veraltet und liegen in `sql/archiv/`.
