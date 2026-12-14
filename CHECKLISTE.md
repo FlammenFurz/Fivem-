@@ -191,3 +191,8 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
 ## v11 – Alles als eine SQL
 - [ ] Nur `sql/eisenach_rp_komplett.sql` importiert, keine alten Einzeldateien (werden gelöscht)
 - [ ] 154 Tabellen vorhanden, 120 Häuser, 107 Items, 37 Aktivitäten
+
+## v13 prüfen
+- [ ] `/mining` Menü dunkel/orange, Anlage kaufen/starten/stoppen, Wartburg-Coin nur Spielgeld, Verkauf mit Tageslimit
+- [ ] `/einreise` Bewerbung senden, als Admin `/einreise liste` und annehmen/ablehnen
+- [ ] `/notizblock neu Test`, `/notizblock`, `/notizblock loeschen ID`

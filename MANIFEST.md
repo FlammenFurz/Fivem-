@@ -318,3 +318,11 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
 - Server-Status-API/Webhook für Live-Infos und Discord-Bot-Anbindung vorbereiten.
 - API-Key nur serverseitig als Platzhalter, keine Secrets im Client oder Repo.
 - Ehrlich: Direkter Live-Zugriff erst, wenn der Server läuft und Daniel Zugang/API bereitstellt.
+
+## v13: Mining nur als Spielgeld
+
+- Fiktiver Mining-Job mit Wartburg-Coin: nur Spielgeld, kein echtes
+  Bitcoin/Krypto, kein Mining auf Spieler-PCs, keine Auszahlung. Anlagen,
+  Strom, Verschleiß, Wartung, Übertaktung, Kurs und Tageslimit in SQL.
+- Einreise/Whitelist-Menü mit Bewerbung und Team-Entscheidung in SQL.
+- Handy-Notizblock mit eigenen Notizen in SQL.

@@ -118,3 +118,7 @@
 ['gang_tuch'] = { label = 'Gang-Tuch', weight = 100, stack = true, close = true, description = 'Zeichen deiner Gang.' },
 ['quest_marke'] = { label = 'Quest-Marke', weight = 50, stack = true, close = true, description = 'Marke eines Questgebers in Eisenach oder Gotha.' },
 ['rechnung'] = { label = 'Rechnung', weight = 10, stack = true, close = true, description = 'Offene Rechnung. Bezahlen mit /rechnungen.' },
+-- v13 Mining/Einreise/Notizblock (sql komplett)
+['mining_anlage'] = { label = 'Mining-Anlage', weight = 5000, stack = false, close = true, description = 'Fiktive Anlage fuer Wartburg-Coin, nur Spielgeld.', client = { image = 'mining_anlage.svg' } },
+['wartburg_coin'] = { label = 'Wartburg-Coin', weight = 10, stack = true, close = true, description = 'Fiktive Spielwaehrung, kein echtes Krypto.', client = { image = 'wartburg_coin.svg' } },
+['notizbuch_handy'] = { label = 'Notizbuch', weight = 100, stack = true, close = true, description = 'Handy-Notizbuch, /notizblock.', client = { image = 'notizbuch_handy.svg' } },

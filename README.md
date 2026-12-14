@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v12
+# Eisenach RP – SQL-Neuaufbau v13
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -648,3 +648,10 @@ Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Div
 - Animationen `resources/[spieler]/animationen`: `/emote` Menü aus SQL mit Props je Fraktion/Job; echte .ycd-Clips per Sollumz/CodeWalker + Live-Test.
 - Menüs `resources/[spieler]/menues`: Hauptmenü, Job, Fraktion, Handy, Bank, Haus, Fahrzeug, Admin, Emotes, Inventar; dunkles Blau-Schwarz mit Orange, eigenständig, Punkte/Farben in SQL, F1 oder `/menu`.
 - Mega-Server-Ideen nur als Beispiele in MANIFEST/TODO, nichts kopiert.
+
+## v13: Mining-Job (Spielgeld), Einreise, Handy-Notizblock
+
+- **Mining-Job fiktiv:** Wartburg-Coin ist eine erfundene Spielwährung, **kein echtes Bitcoin/Krypto, kein Mining auf Spieler-PCs, keine echte Auszahlung**. Anlagen klein/mittel/groß kaufen (`/mining`), starten/stoppen, Stromkosten und Verschleiß in SQL, Wartung, Übertaktung mit mehr Ertrag/Strom/Verschleiß, Dienst-Bonus als Mining-Job, Coins nur gegen Spielgeld aufs Konto verkaufen mit Tageslimit. Job im Jobcenter, Ränge Mining-Helfer bis Mining-Leiter, Menü dunkel/orange, 3 neue Items mit Bildern.
+- **Einreise/Whitelist-Menü:** `/einreise` mit Regeln und Bewerbung in SQL, Team entscheidet mit `/einreise liste|annehmen|ablehnen ID` (Admin), Annahme trägt die Lizenz in die Whitelist ein.
+- **Handy-Notizblock:** `/notizblock`, `/notizblock neu TEXT`, `/notizblock loeschen ID`, Notizen nur für den eigenen Charakter in SQL, als Handy-App und Menüpunkt eingetragen.
+- Alles in der einen SQL `sql/eisenach_rp_komplett.sql`, eigene Ordner `resources/[jobs]/mining` und `resources/[core]/einreise`, in `config/custom.cfg` und SQL-Registry eingetragen.

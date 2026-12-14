@@ -3787,6 +3787,93 @@ INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
 ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
 INSERT INTO rp_migrations (`version`) VALUES ('17_ki_assistent')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+-- v13 Mining-Job (fiktiv, nur Spielgeld) + Einreise + Handy-Notizblock
+-- WICHTIG: Wartburg-Coin ist eine fiktive Spielwaehrung. Kein echtes
+-- Bitcoin/Krypto, kein Mining auf Spieler-PCs, keine echte Auszahlung.
+CREATE TABLE IF NOT EXISTS `rp_mining_rigs` (
+    `rig_key` VARCHAR(48) NOT NULL, `label` VARCHAR(96) NOT NULL,
+    `price` DECIMAL(12,2) NOT NULL DEFAULT 0, `coins_per_hour` DECIMAL(10,2) NOT NULL DEFAULT 0,
+    `power_cost_hour` DECIMAL(10,2) NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`rig_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_mining_player_rigs` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL,
+    `rig_key` VARCHAR(48) NOT NULL, `condition_pct` DECIMAL(5,2) NOT NULL DEFAULT 100,
+    `running` TINYINT(1) NOT NULL DEFAULT 0, `overclock` TINYINT(1) NOT NULL DEFAULT 0,
+    `last_tick` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), UNIQUE KEY `uq_mining_rig` (`citizenid`,`rig_key`),
+    KEY `idx_mining_running` (`running`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_mining_wallets` (
+    `citizenid` VARCHAR(32) NOT NULL, `coins` DECIMAL(14,2) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_mining_log` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL,
+    `action` VARCHAR(32) NOT NULL, `coins` DECIMAL(14,2) NOT NULL DEFAULT 0,
+    `euro` DECIMAL(14,2) NOT NULL DEFAULT 0, `note` VARCHAR(128) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_mining_log` (`citizenid`,`action`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_einreise_applications` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL,
+    `license` VARCHAR(128) NULL, `text` TEXT NOT NULL,
+    `status` VARCHAR(24) NOT NULL DEFAULT 'offen', `decided_by` VARCHAR(32) NULL,
+    `decided_at` TIMESTAMP NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_einreise_status` (`status`,`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_phone_notes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `citizenid` VARCHAR(32) NOT NULL,
+    `text` VARCHAR(500) NOT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`), KEY `idx_phone_notes` (`citizenid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_mining_rigs (rig_key,label,price,coins_per_hour,power_cost_hour) VALUES
+('rig_klein','Mining-Anlage Klein',2500,2.00,1.50),
+('rig_mittel','Mining-Anlage Mittel',9000,6.00,4.00),
+('rig_gross','Mining-Anlage Gross',25000,16.00,10.00)
+ON DUPLICATE KEY UPDATE label=VALUES(label),price=VALUES(price),coins_per_hour=VALUES(coins_per_hour),power_cost_hour=VALUES(power_cost_hour),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('mining_coin_rate_euro','2.5','number','Wartburg-Coin Kurs in Spielgeld-Euro (fiktiv)'),
+('mining_daily_sell_limit_euro','500','number','Tageslimit Coin-Verkauf in Spielgeld-Euro'),
+('mining_maintenance_cost','75','number','Mining Wartung Kosten Spielgeld'),
+('mining_condition_decay_hour','2','number','Mining Verschleiss Prozent pro Stunde'),
+('mining_overclock_factor','1.5','number','Mining Uebertaktung Faktor Ertrag/Strom'),
+('mining_duty_bonus','1.25','number','Mining Bonus im Dienst als Mining-Job')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES
+('mining','Mining Eisenach (Spielgeld)','civil',0,1200.0,-1800.0,30.0)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+UPDATE `rp_jobs` SET `join_type`='jobcenter', `whitelist`=0, `sort_order`=190,
+ `description`='Fiktives Mining mit Wartburg-Coin, nur Spielgeld. Kein echtes Krypto.' WHERE `name`='mining';
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES
+('mining',0,'Mining-Helfer',14.00,0),('mining',1,'Anlagen-Techniker',19.00,0),
+('mining',2,'Mining-Meister',25.00,0),('mining',3,'Mining-Leiter',32.00,1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+INSERT INTO rp_locations (loc_key,category,name,ref_id,x,y,z,heading,sprite,color) VALUES
+('mining_eisenach','job','Mining Eisenach (Spielgeld)','mining',1200.0,-1800.0,30.0,0,459,47)
+ON DUPLICATE KEY UPDATE category=VALUES(category),name=VALUES(name),ref_id=VALUES(ref_id),x=VALUES(x),y=VALUES(y),z=VALUES(z),sprite=VALUES(sprite),color=VALUES(color),active=1;
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('mining_anlage','Mining-Anlage','Fiktive Anlage fuer Wartburg-Coin, nur Spielgeld.','job',5000,2500,1000,'mining_anlage.svg',0,1),
+('wartburg_coin','Wartburg-Coin','Fiktive Spielwaehrung von Eisenach RP, kein echtes Krypto.','job',10,3,2,'wartburg_coin.svg',1,1),
+('notizbuch_handy','Notizbuch','Handy-Notizbuch, oeffnen mit /notizblock.','spieler',100,15,5,'notizbuch_handy.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('notizblock','Notizblock','fa-solid fa-note-sticky','/notizblock',9),
+('mining','Mining (Spielgeld)','fa-solid fa-coins','/mining',10)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('job_mining','job','Mining','Wartburg-Coin, nur Spielgeld','M','mining',4),
+('haupt_einreise','haupt','Einreise','Whitelist-Bewerbung','E','einreise',5),
+('handy_notizblock','handy','Notizblock','Eigene Handy-Notizen','N','notizblock',3)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order);
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('jobs','mining','resources/[jobs]/mining',37),
+('core','einreise','resources/[core]/einreise',38)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('18_mining_einreise_notizblock')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

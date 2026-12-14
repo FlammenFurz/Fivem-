@@ -166,4 +166,15 @@
             ['0'] = { name = 'Makler', payment = 0 },
             ['1'] = { name = 'Immobilienleiter', payment = 0, isboss = true },
         },
+    },    ['mining'] = {
+        label = 'Mining Eisenach (Spielgeld)',
+        defaultDuty = false,
+        offDutyPay = false,
+        grades = {
+            ['0'] = { name = 'Mining-Helfer', payment = 0 },
+            ['1'] = { name = 'Anlagen-Techniker', payment = 0 },
+            ['2'] = { name = 'Mining-Meister', payment = 0 },
+            ['3'] = { name = 'Mining-Leiter', payment = 0, isboss = true },
+        },
     },
+}

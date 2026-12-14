@@ -553,3 +553,21 @@ RegisterCommand('zweitjob', function(src, args)
     notify(src, 'Zweitjob gesetzt: ' .. args[1], 'success')
 end, false)
 
+
+-- v13 Handy-Notizblock (SQL): eigene Notizen, nur fuer den Charakter sichtbar
+RegisterCommand('notizblock', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    if args[1] == 'neu' then
+        local text = table.concat(args, ' ', 2):sub(1, 500)
+        if #text < 2 then notify(src, '/notizblock neu TEXT', 'error') return end
+        MySQL.insert.await('INSERT INTO rp_phone_notes (citizenid, text) VALUES (?, ?)', { citizenid, text })
+        notify(src, 'Notiz gespeichert.', 'success')
+    elseif args[1] == 'loeschen' and tonumber(args[2]) then
+        local changed = MySQL.update.await('DELETE FROM rp_phone_notes WHERE id = ? AND citizenid = ?', { tonumber(args[2]), citizenid })
+        notify(src, changed and changed > 0 and 'Notiz geloescht.' or 'Notiz nicht gefunden.', changed and changed > 0 and 'success' or 'error')
+    else
+        local rows = MySQL.query.await('SELECT id, text FROM rp_phone_notes WHERE citizenid = ? ORDER BY id DESC LIMIT 10', { citizenid }) or {}
+        if #rows == 0 then notify(src, 'Keine Notizen. Neu: /notizblock neu TEXT') return end
+        for _, r in ipairs(rows) do notify(src, '#' .. r.id .. ' ' .. r.text) end
+    end
+end, false)
