@@ -149,18 +149,111 @@ RegisterCommand('spielerliste', function(src)
     notify(src, 'Spieler online: ' .. #GetPlayers())
 end, false)
 
-RegisterCommand('orte', function(src)
+-- v5: Staedte Eisenach (Hauptstadt) + Gotha, alles aus SQL (rp_cities,
+-- rp_locations.city_key, rp_transport_routes). /dbreload laedt neue Daten.
+local function cityAt(x, y)
+    local best, bestDist
+    for _, c in ipairs(Config.Cities or {}) do
+        local dx, dy = x - c.x, y - c.y
+        local dist = math.sqrt(dx * dx + dy * dy)
+        if not bestDist or dist < bestDist then best, bestDist = c, dist end
+    end
+    return best, bestDist
+end
+local function sendCityMenu(src, onlyCity)
     local citizenid = cid(src); if not citizenid then return end
     local c = GetEntityCoords(GetPlayerPed(src))
+    local current = cityAt(c.x, c.y)
+    local places = {}
+    for _, place in ipairs(Config.CityPlaces or {}) do
+        if not onlyCity or place.city == onlyCity then places[#places + 1] = place end
+    end
+    TriggerClientEvent('eisenach_core:cityMenu', src, {
+        cities = Config.Cities or {}, places = places,
+        routes = Config.TransportRoutes or {},
+        currentCity = current and current.key or nil,
+        currentCityName = current and current.name or nil,
+        onlyCity = onlyCity,
+    })
+end
+RegisterCommand('stadt', function(src) sendCityMenu(src, nil) end, false)
+RegisterCommand('gotha', function(src) sendCityMenu(src, 'gotha') end, false)
+RegisterCommand('verbindung', function(src) sendCityMenu(src, nil) end, false)
+RegisterCommand('orte', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    local filter = args[1] and args[1]:lower() or nil
+    local c = GetEntityCoords(GetPlayerPed(src))
+    local current = cityAt(c.x, c.y)
+    if current then notify(src, 'Du bist in/bei: ' .. current.name .. (current.isCapital and ' (Hauptstadt)' or '')) end
     local nearest, nearestDist
     for _, place in ipairs(Config.Places) do
-        local dx, dy, dz = c.x - place.x, c.y - place.y, c.z - place.z
-        local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-        notify(src, place.name .. ' - ' .. math.floor(dist) .. ' m')
-        if not nearestDist or dist < nearestDist then nearest, nearestDist = place, dist end
+        if not filter or place.city == filter then
+            local dx, dy, dz = c.x - place.x, c.y - place.y, c.z - place.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            notify(src, '[' .. (place.city or 'eisenach') .. '] ' .. place.name .. ' - ' .. math.floor(dist) .. ' m')
+            if not nearestDist or dist < nearestDist then nearest, nearestDist = place, dist end
+        end
     end
     if nearest and nearestDist <= 30.0 and cooldown(src, 'stadt_ort', 300) then
         pcall(function() exports.eisenach_wirtschaft:AddDailyProgress(citizenid, 'stadt', 1) end)
         notify(src, 'Tagesaufgabe Stadt: ' .. nearest.name .. ' besucht.', 'success')
     end
 end, false)
+-- Bus/Taxi/Strassenbahn: serverseitig geprueft (Abfahrtsort, Geld/Fahrkarte,
+-- Cooldown), Fahrt in rp_transport_trips protokolliert, Ankunft am Zielort.
+local travelling = {}
+RegisterNetEvent('eisenach_core:travel', function(routeKey)
+    local src = source
+    local citizenid = cid(src); if not citizenid then return end
+    if travelling[src] then notify(src, 'Du bist schon unterwegs.', 'warning') return end
+    local route
+    for _, r in ipairs(Config.TransportRoutes or {}) do
+        if r.key == routeKey then route = r end
+    end
+    if not route then notify(src, 'Linie nicht gefunden. /verbindung', 'error') return end
+    if not near(src, route.from.x, route.from.y, route.from.z,
+        Config.TransportDepartureDistance or 12.0) then
+        notify(src, 'Abfahrt ist an: ' .. route.from.name, 'error')
+        TriggerClientEvent('eisenach_core:waypoint', src, route.from.x, route.from.y, route.from.name)
+        return
+    end
+    if not cooldown(src, 'transport', Config.TransportCooldownSec or 30) then
+        notify(src, 'Bitte kurz warten, die naechste Fahrt kommt gleich.', 'warning') return
+    end
+    local paidWith, paid = 'bargeld', 0
+    local ticketItem = Config.TransportTicketItem
+    local ticket = ticketItem and route.type == 'bus' and MySQL.single.await(
+        'SELECT id, amount FROM rp_inventory_extra WHERE citizenid = ? AND item = ? AND amount > 0',
+        { citizenid, ticketItem }) or nil
+    if ticket then
+        MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - 1 WHERE id = ?', { ticket.id })
+        pcall(function() exports.ox_inventory:RemoveItem(src, ticketItem, 1) end)
+        paidWith = 'fahrkarte'
+    elseif route.price > 0 then
+        if not removeMoney(citizenid, 'cash', route.price, 'Fahrt: ' .. route.label) then
+            notify(src, 'Fahrt kostet ' .. euro(route.price) .. ' (Bargeld) oder Fahrkarte am Kiosk.', 'error')
+            return
+        end
+        paid = route.price
+    end
+    local tripId = MySQL.insert.await(
+        'INSERT INTO rp_transport_trips (citizenid, route_key, price, paid_with) VALUES (?, ?, ?, ?)',
+        { citizenid, route.key, paid, paidWith })
+    travelling[src] = tripId
+    notify(src, route.label .. ' - Fahrt dauert ca. ' .. route.duration .. ' Sek. '
+        .. (paidWith == 'fahrkarte' and '(Fahrkarte eingeloest)' or ''), 'success')
+    log('transport', citizenid, route.key .. ' Fahrt #' .. tripId)
+    SetTimeout(math.max(5, route.duration) * 1000, function()
+        travelling[src] = nil
+        local ped = GetPlayerPed(src)
+        if ped == 0 or cid(src) ~= citizenid then
+            MySQL.update.await("UPDATE rp_transport_trips SET status = 'abgebrochen' WHERE id = ?", { tripId })
+            return
+        end
+        SetEntityCoords(ped, route.to.x, route.to.y, route.to.z, false, false, false, false)
+        MySQL.update.await(
+            "UPDATE rp_transport_trips SET status = 'angekommen', arrived_at = CURRENT_TIMESTAMP WHERE id = ?",
+            { tripId })
+        notify(src, 'Angekommen: ' .. route.to.name .. '. /stadt fuer alle Orte hier.', 'success')
+    end)
+end)

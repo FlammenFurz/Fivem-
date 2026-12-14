@@ -15,6 +15,7 @@ local function buildConfigs(d)
         for _, l in ipairs(d.locations) do
             if l.category == c then
                 out[#out + 1] = { id = l.ref_id ~= '' and l.ref_id or l.loc_key, name = l.name,
+                    locKey = l.loc_key, category = l.category, city = l.city_key or 'eisenach',
                     x = num(l.x), y = num(l.y), z = num(l.z), heading = num(l.heading),
                     sprite = num(l.sprite), color = num(l.color) }
             end
@@ -56,6 +57,38 @@ local function buildConfigs(d)
             reward = num(st.reward), xp = num(st.xp), skill = st.skill,
             defectChance = num(st.defect_chance), isDelivery = st.is_delivery == 1 }
     end
+    -- v5 Staedte (Eisenach + Gotha), Orte je Stadt, Verbindung, Zustaendigkeiten
+    local cities = {}
+    for _, c in ipairs(d.cities or {}) do
+        cities[#cities + 1] = { key = c.city_key, name = c.name, description = c.description,
+            x = num(c.center_x), y = num(c.center_y), z = num(c.center_z),
+            radius = num(c.radius), isCapital = c.is_capital == 1 }
+    end
+    local cityPlaces = {}
+    for _, l in ipairs(d.locations) do
+        if l.category ~= 'duty' and l.category ~= 'interior' and l.category ~= 'jail' then
+            cityPlaces[#cityPlaces + 1] = { locKey = l.loc_key, category = l.category,
+                name = l.name, city = l.city_key or 'eisenach',
+                x = num(l.x), y = num(l.y), z = num(l.z),
+                sprite = num(l.sprite), color = num(l.color) }
+        end
+    end
+    local routes = {}
+    for _, r in ipairs(d.transportRoutes or {}) do
+        local fromLoc, toLoc = loc(r.from_loc), loc(r.to_loc)
+        routes[#routes + 1] = { key = r.route_key, label = r.label, type = r.transport_type,
+            fromCity = r.from_city, toCity = r.to_city, price = num(r.price),
+            duration = num(r.duration_sec), driverJob = r.driver_job,
+            from = { locKey = r.from_loc, name = fromLoc.name, x = num(fromLoc.x), y = num(fromLoc.y), z = num(fromLoc.z) },
+            to = { locKey = r.to_loc, name = toLoc.name, x = num(toLoc.x), y = num(toLoc.y), z = num(toLoc.z) } }
+    end
+    local cityServices = {}
+    for _, cs in ipairs(d.cityServices or {}) do
+        cityServices[#cityServices + 1] = { city = cs.city_key, agency = cs.agency,
+            label = cs.label, locKey = cs.loc_key, description = cs.description }
+    end
+    local workshops = cat('workshop')
+    for _, w in ipairs(cat('workbench')) do workshops[#workshops + 1] = w end
     local restaurant = loc('restaurant')
     restaurant.dishes = dishes
     local christmas = loc('weihnachtsmarkt')
@@ -79,6 +112,10 @@ local function buildConfigs(d)
             NeedsTickMinutes = s.needs_tick_minutes, HungerLoss = s.hunger_loss,
             ThirstLoss = s.thirst_loss, AnnounceMinutes = s.announce_minutes,
             Places = cat('place'), Announcements = announcements, Texts = texts,
+            Cities = cities, CityPlaces = cityPlaces, TransportRoutes = routes,
+            TransportTicketItem = s.transport_ticket_item,
+            TransportDepartureDistance = s.transport_departure_distance,
+            TransportCooldownSec = s.transport_cooldown_sec,
         },
         eisenach_player = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
@@ -89,7 +126,9 @@ local function buildConfigs(d)
         eisenach_jobs = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
             SalaryTickMinutes = s.salary_tick_minutes, TaskCooldownSec = s.task_cooldown_sec,
-            JobCenter = loc('jobcenter'), CivilJobs = civilJobs, Tasks = tasks,
+            JobCenter = loc('jobcenter'), JobCenters = cat('jobcenter'),
+            DutyPoints = cat('duty'), Cities = cities, TransportRoutes = routes,
+            CivilJobs = civilJobs, Tasks = tasks,
             FineMin = s.fine_min, FineMax = s.fine_max,
             OpelStations = stations, OpelShiftGoal = s.opel_shift_goal_vehicles,
             OpelShiftBonus = s.opel_shift_bonus,
@@ -107,15 +146,18 @@ local function buildConfigs(d)
         },
         eisenach_vehicles = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
-            Dealer = loc('autohaus'), Garages = cat('garage'), Impound = impound,
+            Dealer = loc('autohaus'), Dealers = cat('dealer'),
+            Garages = cat('garage'), Impound = impound,
             FuelPricePerLiter = s.fuel_price_per_liter, RepairPrice = s.repair_price,
             GarageTransferFee = s.garage_transfer_fee, Workshop = loc('werkbank'),
+            Workshops = workshops,
         },
         eisenach_housing = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
             DownPaymentPercent = s.housing_down_percent, Installments = s.housing_installments,
             InterestPercent = s.housing_interest_percent, ResellBankPercent = s.housing_resell_bank_percent,
-            Makler = loc('makler'), Interior = loc('haus_innenraum'),
+            Makler = loc('makler'), Maklers = cat('makler'), Cities = cities,
+            Interior = loc('haus_innenraum'),
             EnterDistance = s.housing_enter_distance, StoragePerRoom = s.housing_storage_per_room,
             MaxFurniturePerRoom = s.housing_max_furniture_per_room, AlarmPrice = s.housing_alarm_price,
             BasePrice = s.housing_base_price, PricePerRoom = s.housing_price_per_room,
@@ -125,6 +167,8 @@ local function buildConfigs(d)
             StartBalance = s.start_balance, StartCash = s.start_cash,
             RingSeconds = s.ring_seconds, Agencies = agencies, AgencyJobs = agencyJobs,
             Jail = loc('gefaengnis'), MdtMaxNotes = s.mdt_max_notes,
+            Cities = cities, CityServices = cityServices,
+            OutskirtsSuffix = s.city_outskirts_suffix,
         },
         eisenach_wirtschaft = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
@@ -170,6 +214,18 @@ local function loadAll()
         return MySQL.query.await('SELECT * FROM rp_production_stations WHERE active = 1 ORDER BY job, sort_order')
     end)
     d.productionStations = okStations and stations or {}
+    local okCities, cities = pcall(function()
+        return MySQL.query.await('SELECT * FROM rp_cities WHERE active = 1 ORDER BY sort_order, name')
+    end)
+    d.cities = okCities and cities or {}
+    local okRoutes, routes = pcall(function()
+        return MySQL.query.await('SELECT * FROM rp_transport_routes WHERE active = 1 ORDER BY from_city, transport_type, price')
+    end)
+    d.transportRoutes = okRoutes and routes or {}
+    local okServices, services = pcall(function()
+        return MySQL.query.await('SELECT * FROM rp_city_services ORDER BY city_key, agency')
+    end)
+    d.cityServices = okServices and services or {}
     d.configs = buildConfigs(d)
     cache = d
     ready = true
@@ -179,10 +235,10 @@ end
 CreateThread(function()
     local ok, err = pcall(loadAll)
     if ok then
-        print(('[eisenach_db] Spieldaten aus SQL geladen: %d Items, %d Orte, %d Einstellungen. /dbreload zum Aktualisieren.')
-            :format(#cache.items, #cache.locations, 47))
+        print(('[eisenach_db] Spieldaten aus SQL geladen: %d Items, %d Orte, %d Staedte, %d Linien. /dbreload zum Aktualisieren.')
+            :format(#cache.items, #cache.locations, #(cache.cities or {}), #(cache.transportRoutes or {})))
     else
-        print('[eisenach_db] FEHLER beim Laden (sql/04 und sql/05 importiert?): ' .. tostring(err))
+        print('[eisenach_db] FEHLER beim Laden (sql/04, sql/05 und sql/06 importiert?): ' .. tostring(err))
     end
 end)
 
@@ -220,7 +276,8 @@ RegisterCommand('dbreload', function(src)
     end
     TriggerEvent('eisenach_db:reloaded')
     TriggerClientEvent('eisenach_db:sync', -1, cache.configs)
-    local msg = ('Datenbank neu geladen: %d Items, %d Orte.'):format(#cache.items, #cache.locations)
+    local msg = ('Datenbank neu geladen: %d Items, %d Orte, %d Staedte, %d Linien.')
+        :format(#cache.items, #cache.locations, #(cache.cities or {}), #(cache.transportRoutes or {}))
     print('[eisenach_db] ' .. msg)
     if src ~= 0 then
         TriggerClientEvent('ox_lib:notify', src, { title = 'Eisenach RP', description = msg, type = 'success' })

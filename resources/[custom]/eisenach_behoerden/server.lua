@@ -87,6 +87,24 @@ local function srcByCitizen(citizenid)
     end
     return nil
 end
+-- v5: Notruf-Stadt aus SQL-Stadtgebieten (rp_cities) + zustaendige Stelle
+-- aus rp_city_services (Gotha: Polizeiinspektion/Helios Klinikum Gotha).
+local function cityAt(x, y)
+    local best, bestDist
+    for _, c in ipairs(Config.Cities or {}) do
+        local dx, dy = x - c.x, y - c.y
+        local dist = math.sqrt(dx * dx + dy * dy)
+        if not bestDist or dist < bestDist then best, bestDist = c, dist end
+    end
+    if not best then return { key = 'eisenach', name = 'Eisenach' }, false end
+    return best, bestDist <= (best.radius or 1000)
+end
+local function stationFor(cityKey, agency)
+    for _, cs in ipairs(Config.CityServices or {}) do
+        if cs.city == cityKey and cs.agency == agency then return cs.label end
+    end
+    return agency == 'police' and 'Polizei Eisenach' or 'Rettungsdienst Eisenach'
+end
 -- Leitstelle im Handy uebernehmen/abgeben (SQL)
 RegisterCommand('leitstelle', function(src, args)
     local citizenid = cid(src); local agency = agencyOfJob(jobOf(src))
@@ -109,7 +127,7 @@ RegisterCommand('leitstelle', function(src, args)
         for _, r in ipairs(rows) do notify(src, 'Leitstelle ' .. r.agency .. ': ' .. r.citizenid) end
         local calls = MySQL.query.await("SELECT * FROM rp_dispatch_calls WHERE status = 'offen' ORDER BY priority, id LIMIT 10") or {}
         notify(src, 'Offene Einsaetze: ' .. #calls .. '. /einsatz annehmen ID, /einsatz status frei|einsatz|pause')
-        for _, c in ipairs(calls) do notify(src, '#' .. c.id .. ' [' .. c.agency .. '] P' .. c.priority .. ' ' .. c.description) end
+        for _, c in ipairs(calls) do notify(src, '#' .. c.id .. ' [' .. (c.city_name or 'Eisenach') .. '/' .. c.agency .. '] P' .. c.priority .. ' ' .. c.description) end
     end
 end, false)
 local function scheduleRingTimeout(callId, callerCitizenid)
@@ -136,17 +154,22 @@ local function emergencyCall(src, number, description)
     if not cooldown(src, 'notruf', 20) then notify(src, 'Bitte kurz warten.', 'warning') return end
     local info = Config.Agencies[number]
     local c = GetEntityCoords(GetPlayerPed(src))
-    local callId = MySQL.insert.await('INSERT INTO rp_dispatch_calls (agency, caller_citizenid, description, priority, x, y, z) VALUES (?, ?, ?, 1, ?, ?, ?)',
-        { info.agency, citizenid, description ~= '' and description or ('Notruf ' .. number), c.x, c.y, c.z })
+    local city, insideCity = cityAt(c.x, c.y)
+    local cityLabel = city.name .. (insideCity and '' or (' ' .. (Config.OutskirtsSuffix or 'Umland')))
+    local station = stationFor(city.key, info.agency)
+    local text = description ~= '' and description or ('Notruf ' .. number)
+    local callId = MySQL.insert.await(
+        'INSERT INTO rp_dispatch_calls (agency, caller_citizenid, description, priority, x, y, z, city_key, city_name, station_label) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)',
+        { info.agency, citizenid, '[' .. cityLabel .. '] ' .. text, c.x, c.y, c.z, city.key, cityLabel, station })
     local phoneCallId = MySQL.insert.await('INSERT INTO rp_phone_calls (from_citizenid, to_number, agency, status) VALUES (?, ?, ?, ?)',
         { citizenid, number, info.agency, 'klingelt' })
-    notify(src, 'Notruf ' .. number .. ' wird verbunden ... Einsatz #' .. callId)
+    notify(src, 'Notruf ' .. number .. ' (' .. cityLabel .. ') wird verbunden: ' .. station .. ' ... Einsatz #' .. callId)
     local dispatcher = MySQL.single.await('SELECT * FROM rp_dispatchers WHERE agency = ?', { info.agency })
     local rang = 0
     if dispatcher then
         local ds = srcByCitizen(dispatcher.citizenid)
         if ds then
-            TriggerClientEvent('eisenach_behoerden:ring', ds, GetPlayerName(src) or citizenid, number, phoneCallId)
+            TriggerClientEvent('eisenach_behoerden:ring', ds, GetPlayerName(src) or citizenid, number, phoneCallId, cityLabel .. ' - ' .. station)
             rang = rang + 1
         end
     end
@@ -154,7 +177,7 @@ local function emergencyCall(src, number, description)
         for _, s in ipairs(GetPlayers()) do
             local t = tonumber(s)
             if onDuty(t, info.agency) then
-                TriggerClientEvent('eisenach_behoerden:ring', t, GetPlayerName(src) or citizenid, number, phoneCallId)
+                TriggerClientEvent('eisenach_behoerden:ring', t, GetPlayerName(src) or citizenid, number, phoneCallId, cityLabel .. ' - ' .. station)
                 rang = rang + 1
             end
         end
@@ -164,7 +187,7 @@ local function emergencyCall(src, number, description)
         MySQL.update.await("UPDATE rp_phone_calls SET status = 'verpasst', ended_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'klingelt'", { phoneCallId })
     end
     if rang > 0 then scheduleRingTimeout(phoneCallId, citizenid) end
-    log('notruf', citizenid, number .. ' Einsatz #' .. callId)
+    log('notruf', citizenid, number .. ' ' .. cityLabel .. ' Einsatz #' .. callId .. ' ' .. station)
 end
 RegisterCommand('110', function(src, args) emergencyCall(src, '110', table.concat(args, ' ')) end, false)
 RegisterCommand('112', function(src, args) emergencyCall(src, '112', table.concat(args, ' ')) end, false)
@@ -261,7 +284,8 @@ RegisterCommand('einsatz', function(src, args)
         MySQL.insert.await('INSERT INTO rp_dispatch_units (citizenid, agency, status, call_id) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status), call_id = VALUES(call_id)',
             { citizenid, agency, 'einsatz', id })
         TriggerClientEvent('eisenach_behoerden:waypoint', src, call.x, call.y)
-        notify(src, 'Einsatz #' .. id .. ' angenommen.', 'success')
+        notify(src, 'Einsatz #' .. id .. ' angenommen (' .. (call.city_name or 'Eisenach')
+            .. (call.station_label and call.station_label ~= '' and (', ' .. call.station_label) or '') .. ').', 'success')
     elseif args[1] == 'status' and args[2] then
         MySQL.insert.await('INSERT INTO rp_dispatch_units (citizenid, agency, status) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status)',
             { citizenid, agency, args[2] })

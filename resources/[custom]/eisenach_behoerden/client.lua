@@ -32,10 +32,11 @@ local function point(x, y, z, label, onUse, dist)
 end
 
 local callUiState = nil
-RegisterNetEvent('eisenach_behoerden:ring', function(fromName, number, callId)
+RegisterNetEvent('eisenach_behoerden:ring', function(fromName, number, callId, cityInfo)
     callUiState = 'ringing'
-    lib.showTextUI('[Handy] Eingehender Anruf ' .. number .. ' von ' .. fromName .. '  |  /annehmen  /ablehnen')
-    notify('Eingehender Anruf (' .. number .. ') von ' .. fromName .. ' - /annehmen oder /ablehnen', 'warning')
+    local where = cityInfo and (' aus ' .. cityInfo) or ''
+    lib.showTextUI('[Handy] Eingehender Anruf ' .. number .. ' von ' .. fromName .. where .. '  |  /annehmen  /ablehnen')
+    notify('Eingehender Anruf (' .. number .. ') von ' .. fromName .. where .. ' - /annehmen oder /ablehnen', 'warning')
     CreateThread(function()
         while callUiState == 'ringing' do
             PlaySoundFrontend(-1, 'PHONE_RING', 'Phone_SoundSet_Default', true)

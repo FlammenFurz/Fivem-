@@ -1,16 +1,25 @@
 -- ============================================================
--- Eisenach RP - Job-Definitionen fuer qbx_core
--- SO GEHT ES: Diese Eintraege in die Datei
---   resources/[qbx]/qbx_core/shared/jobs.lua
--- in die Jobs-Tabelle einfuegen (vor der schliessenden Klammer).
--- Gibt es 'police', 'ambulance' oder 'mechanic' schon, diese
--- Eintraege ERSETZEN statt doppelt einzufuegen.
--- payment = 0, weil das Gehalt daniel_rp_jobs selbst zahlt
--- (sonst wuerde QBox zusaetzlich zahlen).
--- Danach Server neu starten. Die Konsole von daniel_rp_jobs
--- meldet, ob alle Jobs gefunden wurden.
+-- Eisenach RP - eigene Job-Datenliste fuer qbx_core (100% selfmade)
+-- Abgeleitet aus unseren SQL-Tabellen rp_jobs/rp_job_grades
+-- (sql/02_seed.sql, Beitrittsweg in sql/07_fraktionen_jobcenter.sql).
+-- Das ist KEIN fremdes Script, nur unsere eigenen Job-/Rangnamen in
+-- dem Format, das qbx_core als Datenliste erwartet.
+-- SO GEHT ES: Eintraege in resources/[qbx]/qbx_core/shared/jobs.lua
+-- in die Jobs-Tabelle einfuegen. Gibt es 'police', 'ambulance' oder
+-- 'mechanic' schon, diese Eintraege ERSETZEN statt doppelt einfuegen.
+-- payment = 0, weil eisenach_jobs das Gehalt selbst aus SQL zahlt.
+-- Fraktionen (police/ambulance/feuerwehr/richter/makler/presse) sind
+-- hier nur als Daten eingetragen; Beitritt nur per /fraktion.
 -- ============================================================
 
+    ['arbeitslos'] = {
+        label = 'Arbeitslos',
+        defaultDuty = false,
+        offDutyPay = false,
+        grades = {
+            ['0'] = { name = 'Arbeitslos', payment = 0 },
+        },
+    },
     ['police'] = {
         label = 'Polizei Eisenach',
         type = 'leo',
@@ -30,18 +39,19 @@
         defaultDuty = false,
         offDutyPay = false,
         grades = {
-            ['0'] = { name = 'Rettungssanitaeter in Ausbildung', payment = 0 },
-            ['1'] = { name = 'Rettungssanitaeter', payment = 0 },
-            ['2'] = { name = 'Notfallsanitaeter', payment = 0 },
+            ['0'] = { name = 'Rettungssanitäter in Ausbildung', payment = 0 },
+            ['1'] = { name = 'Rettungssanitäter', payment = 0 },
+            ['2'] = { name = 'Notfallsanitäter', payment = 0 },
             ['3'] = { name = 'Leitender Notarzt', payment = 0, isboss = true },
         },
     },
     ['feuerwehr'] = {
         label = 'Feuerwehr Eisenach',
+        type = 'ems',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
-            ['0'] = { name = 'Feuerwehranwaerter', payment = 0 },
+            ['0'] = { name = 'Feuerwehranwärter', payment = 0 },
             ['1'] = { name = 'Feuerwehrmann', payment = 0 },
             ['2'] = { name = 'Oberbrandmeister', payment = 0 },
             ['3'] = { name = 'Stadtbrandinspektor', payment = 0, isboss = true },
@@ -52,10 +62,10 @@
         defaultDuty = false,
         offDutyPay = false,
         grades = {
-            ['0'] = { name = 'Montagehelfer', payment = 0 },
-            ['1'] = { name = 'Facharbeiter Montage', payment = 0 },
-            ['2'] = { name = 'Vorarbeiter', payment = 0 },
-            ['3'] = { name = 'Schichtleiter', payment = 0, isboss = true },
+            ['0'] = { name = 'Produktionshelfer', payment = 0 },
+            ['1'] = { name = 'Facharbeiter', payment = 0 },
+            ['2'] = { name = 'Schichtleiter', payment = 0 },
+            ['3'] = { name = 'Werksleiter', payment = 0, isboss = true },
         },
     },
     ['taxi'] = {
@@ -64,11 +74,11 @@
         offDutyPay = false,
         grades = {
             ['0'] = { name = 'Taxifahrer', payment = 0 },
-            ['1'] = { name = 'Erfahrener Taxifahrer', payment = 0 },
+            ['1'] = { name = 'Fahrer mit Ortskunde', payment = 0 },
             ['2'] = { name = 'Fuhrparkleiter', payment = 0, isboss = true },
         },
     },
-    ['busfahrer'] = {
+    ['bus'] = {
         label = 'Stadtverkehr Eisenach',
         defaultDuty = false,
         offDutyPay = false,
@@ -78,17 +88,17 @@
             ['2'] = { name = 'Betriebsleiter', payment = 0, isboss = true },
         },
     },
-    ['muellabfuhr'] = {
-        label = 'Muellabfuhr Eisenach',
+    ['muell'] = {
+        label = 'Müllabfuhr Eisenach',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
-            ['0'] = { name = 'Muellwerker', payment = 0 },
-            ['1'] = { name = 'Fahrer Muellabfuhr', payment = 0 },
-            ['2'] = { name = 'Tourenleiter', payment = 0, isboss = true },
+            ['0'] = { name = 'Müllwerker', payment = 0 },
+            ['1'] = { name = 'Fahrer', payment = 0 },
+            ['2'] = { name = 'Kolonnenführer', payment = 0, isboss = true },
         },
     },
-    ['paketbote'] = {
+    ['paket'] = {
         label = 'Paketdienst Eisenach',
         defaultDuty = false,
         offDutyPay = false,
@@ -100,51 +110,47 @@
     },
     ['mechanic'] = {
         label = 'Werkstatt Eisenach',
-        type = 'mechanic',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
-            ['0'] = { name = 'Werkstatthelfer', payment = 0 },
-            ['1'] = { name = 'Kfz-Mechatroniker', payment = 0 },
-            ['2'] = { name = 'Werkstattmeister', payment = 0, isboss = true },
+            ['0'] = { name = 'Azubi', payment = 0 },
+            ['1'] = { name = 'Mechaniker', payment = 0 },
+            ['2'] = { name = 'Meister', payment = 0 },
+            ['3'] = { name = 'Werkstattleiter', payment = 0, isboss = true },
         },
     },
-    ['lieferfahrer'] = {
+    ['lieferant'] = {
         label = 'Lieferfahrer Eisenach',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
             ['0'] = { name = 'Lieferfahrer', payment = 0 },
-            ['1'] = { name = 'Berufskraftfahrer', payment = 0 },
+            ['1'] = { name = 'Fernfahrer', payment = 0 },
             ['2'] = { name = 'Disponent', payment = 0, isboss = true },
         },
     },
-    ['shopverkaeufer'] = {
+    ['shop'] = {
         label = 'Tankstelle & Shop Eisenach',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
-            ['0'] = { name = 'Verkaeufer', payment = 0 },
-            ['1'] = { name = 'Schichtfuehrer Shop', payment = 0 },
+            ['0'] = { name = 'Verkäufer', payment = 0 },
+            ['1'] = { name = 'Schichtleiter', payment = 0 },
             ['2'] = { name = 'Filialleiter', payment = 0, isboss = true },
         },
     },
-
--- Version 6: Whitelist-Jobs Richter, Presse, Makler
--- (Einstellung nur durch Admin/Boss, z. B. /setjobadmin)
     ['richter'] = {
-        label = 'Richter Eisenach',
+        label = 'Amtsgericht Eisenach',
         type = 'justiz',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
             ['0'] = { name = 'Richter', payment = 0 },
-            ['1'] = { name = 'Vorsitzender Richter', payment = 0, isboss = true },
+            ['1'] = { name = 'Direktor des Amtsgerichts', payment = 0, isboss = true },
         },
     },
     ['presse'] = {
-        label = 'Presse Eisenach',
-        type = 'medien',
+        label = 'Eisenach Presse',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
@@ -153,12 +159,11 @@
         },
     },
     ['makler'] = {
-        label = 'Immobilienmakler Eisenach',
-        type = 'immobilien',
+        label = 'Immobilien Eisenach',
         defaultDuty = false,
         offDutyPay = false,
         grades = {
             ['0'] = { name = 'Makler', payment = 0 },
-            ['1'] = { name = 'Leitender Makler', payment = 0, isboss = true },
+            ['1'] = { name = 'Immobilienleiter', payment = 0, isboss = true },
         },
     },

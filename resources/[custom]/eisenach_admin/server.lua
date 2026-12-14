@@ -164,7 +164,7 @@ end, false)
 RegisterCommand('setjobadmin', function(src, args)
     if not guard(src) then return end
     local target = tonumber(args[1]) or 0
-    local ok = pcall(function() exports.eisenach_jobs:SetJob(target, args[2] or 'arbeitslos', tonumber(args[3]) or 0) end)
+    local ok = pcall(function() exports.eisenach_jobs:SetJob(target, args[2] or 'arbeitslos', tonumber(args[3]) or 0, cid(src), 'admin_gesetzt') end)
     notify(src, ok and 'Job gesetzt.' or 'Fehler.', ok and 'success' or 'error')
     adminLog(src, 'setjob', target, (args[2] or '') .. ' ' .. (args[3] or ''))
 end, false)

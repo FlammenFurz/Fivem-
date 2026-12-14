@@ -69,14 +69,21 @@ local function euro(v) return string.format('%.2f Euro', tonumber(v) or 0) end
 local function plateGen()
     return 'EA-' .. tostring(math.random(1000, 9999))
 end
+local function nearDealer(src)
+    for _, d in ipairs(Config.Dealers or { Config.Dealer }) do
+        if near(src, d.x, d.y, d.z, 15.0) then return d end
+    end
+    return nil
+end
 RegisterCommand('autohaus', function(src)
-    if not near(src, Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 15.0) then notify(src, 'Du musst im Autohaus sein.', 'error') return end
+    if not nearDealer(src) then notify(src, 'Du musst im Autohaus sein (Eisenach oder Gotha, /stadt).', 'error') return end
     local rows = MySQL.query.await('SELECT * FROM rp_vehicles_catalog ORDER BY price') or {}
     TriggerClientEvent('eisenach_vehicles:catalog', src, rows)
 end, false)
 RegisterNetEvent('eisenach_vehicles:buy', function(model)
     local src = source; local citizenid = cid(src); if not citizenid then return end
-    if not near(src, Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 15.0) then return end
+    local dealer = nearDealer(src)
+    if not dealer then return end
     local row = MySQL.single.await('SELECT * FROM rp_vehicles_catalog WHERE model = ?', { model })
     if not row then return end
     local lic = MySQL.single.await("SELECT * FROM rp_licenses WHERE citizenid = ? AND type = 'fuehrerschein_b'", { citizenid })
@@ -85,10 +92,12 @@ RegisterNetEvent('eisenach_vehicles:buy', function(model)
         notify(src, 'Nicht genug Guthaben: ' .. euro(row.price), 'error') return
     end
     local plate = plateGen()
+    local homeGarage = dealer.city == 'gotha' and 'gotha_bahnhof' or 'bahnhof'
     local id = MySQL.insert.await('INSERT INTO rp_player_vehicles (citizenid, model, plate, garage) VALUES (?, ?, ?, ?)',
-        { citizenid, model, plate, 'bahnhof' })
+        { citizenid, model, plate, homeGarage })
     MySQL.insert.await('INSERT INTO rp_vehicle_keys (vehicle_id, citizenid) VALUES (?, ?)', { id, citizenid })
-    notify(src, row.label .. ' gekauft, Kennzeichen ' .. plate .. '. Steht in der Garage Bahnhof.', 'success')
+    notify(src, row.label .. ' gekauft, Kennzeichen ' .. plate .. '. Steht in der Garage '
+        .. (dealer.city == 'gotha' and 'Bahnhof Gotha.' or 'Bahnhof Eisenach.'), 'success')
     log('fahrzeug', citizenid, 'Gekauft: ' .. model .. ' ' .. plate)
 end)
 RegisterNetEvent('eisenach_vehicles:garage', function(garageId)
@@ -213,9 +222,21 @@ RegisterCommand('werkstatt', function(src, args)
     local veh = plate ~= '' and MySQL.single.await(
         'SELECT * FROM rp_player_vehicles WHERE plate = ? AND citizenid = ?', { plate, citizenid })
     if not veh then notify(src, '/werkstatt KENNZEICHEN (an der Werkbank/Werkstatt stehen)', 'error') return end
-    if Config.Workshop and not near(src, Config.Workshop.x, Config.Workshop.y, Config.Workshop.z, 25.0) then
-        notify(src, 'Du musst an der Werkstatt stehen.', 'error')
-        TriggerClientEvent('eisenach_vehicles:waypoint', src, Config.Workshop.x, Config.Workshop.y)
+    local atWorkshop, nearestWorkshop, nearestDist = false, nil, nil
+    local c = GetEntityCoords(GetPlayerPed(src))
+    for _, w in ipairs(Config.Workshops or { Config.Workshop }) do
+        if w and near(src, w.x, w.y, w.z, 25.0) then atWorkshop = true end
+        if w then
+            local dx, dy = c.x - w.x, c.y - w.y
+            local dist = dx * dx + dy * dy
+            if not nearestDist or dist < nearestDist then nearestWorkshop, nearestDist = w, dist end
+        end
+    end
+    if not atWorkshop then
+        notify(src, 'Du musst an einer Werkstatt stehen (Eisenach oder Gotha).', 'error')
+        if nearestWorkshop then
+            TriggerClientEvent('eisenach_vehicles:waypoint', src, nearestWorkshop.x, nearestWorkshop.y)
+        end
         return
     end
     local price = Config.RepairPrice or 150

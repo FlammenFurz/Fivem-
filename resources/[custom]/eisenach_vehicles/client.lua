@@ -34,8 +34,18 @@ end
 CreateThread(function()
     while not exports.eisenach_db:IsClientReady() do Wait(100) end
     Config = exports.eisenach_db:GetClientConfig('eisenach_vehicles')
-    blip(Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 225, 2, 'Autohaus Eisenach')
-    point(Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 'Autohaus Eisenach', function() ExecuteCommand('autohaus') end)
+    for _, d in ipairs(Config.Dealers or { Config.Dealer }) do
+        blip(d.x, d.y, d.z, 225, 2, d.name or 'Autohaus')
+        point(d.x, d.y, d.z, d.name or 'Autohaus', function() ExecuteCommand('autohaus') end)
+    end
+    for _, w in ipairs(Config.Workshops or {}) do
+        if w.category == 'workshop' then
+            blip(w.x, w.y, w.z, 446, 5, w.name or 'Werkstatt')
+            point(w.x, w.y, w.z, (w.name or 'Werkstatt') .. ': /werkstatt KENNZEICHEN', function()
+                notify('Reparatur: /werkstatt KENNZEICHEN eingeben.')
+            end)
+        end
+    end
     for _, g in ipairs(Config.Garages) do
         blip(g.x, g.y, g.z, 357, 5, g.name)
         point(g.x, g.y, g.z, g.name, function() TriggerServerEvent('eisenach_vehicles:garage', g.id) end)
@@ -49,7 +59,7 @@ RegisterNetEvent('eisenach_vehicles:catalog', function(rows)
         options[#options + 1] = { title = v.label, description = v.category .. ' - ' .. string.format('%.0f Euro', v.price),
             onSelect = function() TriggerServerEvent('eisenach_vehicles:buy', v.model) end }
     end
-    lib.registerContext({ id = 'autohaus', title = 'Autohaus Eisenach', options = options })
+    lib.registerContext({ id = 'autohaus', title = 'Autohaus Eisenach/Gotha', options = options })
     lib.showContext('autohaus')
 end)
 RegisterNetEvent('eisenach_vehicles:garageMenu', function(garageId, rows)

@@ -1,9 +1,53 @@
-# Eisenach RP – SQL-Neuaufbau v4
+# Eisenach RP – SQL-Neuaufbau v6
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
 Einstellungen, Preise und Orte. Das alte Paket (`fivem-qbox-server`) bleibt als
 Backup/Referenz bestehen und wird nicht gebraucht.
+
+**Leitprinzipien und Ideen:** siehe [MANIFEST.md](MANIFEST.md) – alles per
+Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
+Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
+realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+**100% Selfmade:** Alle `eisenach_*`-Resources, das SQL-Schema mit Seeds,
+alle deutschen Texte, Item-Bilder und das Logo sind eigenständig von uns
+erstellt – keine kopierten, geleakten oder gekauften Scripts und keine
+fremden Code-Snippets. QBox (`qbx_core`), `ox_lib`, `oxmysql` und
+`ox_inventory` sind nur Standard-Framework-Abhängigkeiten, die Daniel selbst
+per txAdmin-Rezept installiert; sie gehören nicht zu unserem Script. Die
+Dateien in `snippets/` sind nur unsere eigenen Datenlisten (Jobs/Items aus
+SQL) in dem Format, das diese Frameworks erwarten.
+
+**v6: Fraktionen vs. Jobcenter + Manifest** – Staatliche Fraktionen
+(Polizei Eisenach, Rettungsdienst St. Georg Klinikum, Feuerwehr Eisenach,
+Amtsgericht Eisenach, Immobilien Eisenach/Makler, Eisenach Presse) gibt es
+nicht mehr im Jobcenter: Beitritt nur per `/fraktion` mit Bewerbung an die
+Leitung, Einladung durch den Boss oder Admin (`/setjobadmin`). Normale Jobs
+(Opel-Werk, Werkstatt, Müllabfuhr, Taxi, Stadtverkehr/Bus, Paketdienst,
+Lieferfahrer, Tankstelle & Shop) nimmt man direkt im Jobcenter an
+(`/jobcenter`, auch Außenstelle Gotha). Der Beitrittsweg steht in
+`rp_jobs.join_type`, Bewerbungen/Einladungen/Verlauf in
+`rp_faction_applications`, `rp_faction_invites`, `rp_faction_history`.
+Dazu `MANIFEST.md` mit Leitprinzipien und Ideen-/Roadmap-Liste.
+**Design (Daniels Vorgabe):** HUD viel kleiner, oben rechts, modern und
+schlicht in Grün/Gold (Bargeld, Konto, Job, Hunger/Durst/Stress als schmale
+Balken), Menüs modern und schlicht; `/hud` oder F9 blendet das HUD aus.
+
+**v5: Gotha als zweite Stadt** – Eisenach bleibt Hauptstadt, Gotha kommt als
+zweite Stadt dazu (thematisch auf der GTA-Karte im Gebiet Sandy Shores/Blaine
+County platziert, Orte umbenannt, keine echte Gotha-Karte): Schloss
+Friedenstein, Hauptmarkt, Bahnhof Gotha, Polizeiinspektion Gotha als
+Außenstelle, Helios Klinikum Gotha, Rathaus, Thüringerwaldbahn-Haltestelle,
+Jobcenter-Außenstelle, Autohaus/Werkstatt, Garagen, Shops/Tankstelle,
+Sparkasse, Kleidung und Immobilien Gotha. Dazu 24 kaufbare Gothaer Häuser
+(gesamt 88, alle Häuser kaufbar inkl. `/hauskauf` in Gotha), Bus/Taxi/
+Thüringerwaldbahn als SQL-Linien (`/verbindung`, Fahrkarte als Item mit Bild),
+Leitstellen-Zuständigkeit je Stadt (110/112 aus Gotha an Polizeiinspektion/
+Helios Klinikum Gotha, mit Stadtangabe im Einsatz) und `/stadt` bzw. `/gotha`
+als Menü mit Wegpunkten. Alles in SQL (`rp_cities`, `rp_city_services`,
+`rp_transport_routes`, `rp_transport_trips`, `city_key` an Orten/Häusern/
+Einsätzen), `/dbreload` lädt neue Stadt-Daten.
 
 **v4: Opel-Produktionskette** – 7 Stationen in SQL (Teile holen, Karosserie,
 Motor, Räder, Lack, Endkontrolle, Auslieferungsfahrt), Fortschritt/Qualität/
@@ -20,10 +64,12 @@ Fahrzeug-Fahndungsflags).
 
 | Stufe | Inhalt | Resource / Datei |
 |---|---|---|
-| 1 Grund | Projektstruktur, SQL-Schema (63 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `config/custom.cfg` |
+| 1 Grund | Projektstruktur, SQL-Schema (90 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `sql/06_gotha.sql`, `sql/07_fraktionen_jobcenter.sql`, `config/custom.cfg`, `MANIFEST.md` |
+| 10 Gotha (v5) | Zweite Stadt Gotha: 24 Orte/Dienstpunkte, 24 kaufbare Häuser, Bus/Taxi/Thüringerwaldbahn, Leitstelle je Stadt, `/stadt` `/gotha` `/verbindung` | `eisenach_core`, `eisenach_behoerden`, `eisenach_housing`, `eisenach_jobs`, `eisenach_vehicles`, `eisenach_db` |
 | 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `eisenach_core`, `eisenach_loadscreen` |
 | 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `eisenach_player` |
-| 4 Jobs | 11 Jobs + Richter/Presse/Makler, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen, Opel-Produktionskette mit 7 Stationen | `eisenach_jobs` |
+| 4 Jobs | 14 Jobs: Fraktionen nur per `/fraktion` (Bewerbung/Einladung), Jobcenter-Jobs direkt, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen, Opel-Produktionskette | `eisenach_jobs` |
+| 11 Fraktionen/Jobcenter (v6) | `/fraktion` Bewerbung/Einladung/Leitung entscheidet, `/jobcenter` Direkt-Jobs, Verlauf in SQL, `MANIFEST.md` | `eisenach_jobs`, `sql/07_fraktionen_jobcenter.sql` |
 | 5 Admin | Rollen Owner/Admin/Mod/Support, Teleport/NoClip/Heal/Revive, Geldlimits, Kick/Ban/Warn (SQL), Jail, Reports mit Priorität, Admin-Notizen, Whitelist, Logging | `eisenach_admin` |
 | 6 Fahrzeuge & Häuser | Autohaus/Garagen/Abschlepphof/Schlüssel/Verbrauch; **alle Häuser kaufbar** (64er-Katalog + `/hauskauf` an jedem Wohnhaus), Raten/Schlüssel/Weiterverkauf, Innenraum/Lager/Kleiderschrank/Möbel | `eisenach_vehicles`, `eisenach_housing` |
 | 7 Behörden | Leitstelle 110/112 mit Handy-Anrufen an die Polizei, Leitstelle im Handy übernehmen/abgeben, Klingel-UI/Timeout/Besetzt-Schutz, Einsätze/Einheiten, MDT, Beweise/Gericht/Haft/Kaution | `eisenach_behoerden` |
@@ -39,7 +85,9 @@ Fahrzeug-Fahndungsflags).
    - `sql/02_seed.sql` (Jobs/Ränge, 64 Häuser, 15 Fahrzeuge, Shop-Items, Rezepte)
    - `sql/03_vertiefung.sql` (v2: 10 weitere Tabellen, Seeds und Indizes)
    - `sql/04_items_datenbank.sql` (v3: Items mit Bildern + alle Spieldaten-Tabellen)
-   - `sql/05_opel_produktion.sql` (v4: Opel-Stationen/Fortschritt, MDT-Notizen/Flags, Service-Log; bei Update von v3 nur diese Datei)
+   - `sql/05_opel_produktion.sql` (v4: Opel-Stationen/Fortschritt, MDT-Notizen/Flags, Service-Log)
+   - `sql/06_gotha.sql` (v5: Gotha als zweite Stadt, 24 Gothaer Häuser, Bus/Taxi-Linien, Leitstellen-Zuständigkeit)
+   - `sql/07_fraktionen_jobcenter.sql` (v6: `join_type` an `rp_jobs`, Bewerbungen/Einladungen/Verlauf, Hilfe-Texte; bei Update von v5 nur diese Datei)
    Import z. B. mit HeidiSQL/phpMyAdmin oder:
    `mysql -u BENUTZER -p eisenach_rp < sql/01_grund.sql`
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
@@ -70,7 +118,7 @@ Fahrzeug-Fahndungsflags).
 - **QBox**: Charakter/Job werden defensiv über qbx_core-Exports synchronisiert;
   die SQL-Tabellen sind die maßgebliche Quelle für Eisenach-RP-Daten.
 
-## Tabellen-Übersicht (83)
+## Tabellen-Übersicht (90)
 
 Grund: `rp_migrations`, `rp_players`, `rp_characters`, `rp_accounts`,
 `rp_transactions`, `rp_jobs`, `rp_job_grades`, `rp_player_jobs`,
@@ -97,13 +145,18 @@ v3 (alles per Datenbank): `rp_items`, `rp_settings`, `rp_locations`,
 `rp_admin_role_limits`, `rp_skills_catalog`, `rp_company_types`, `rp_fines_catalog`
 v4 (Opel/Fahrzeuge/MDT): `rp_production_stations`, `rp_production_progress`,
 `rp_production_log`, `rp_mdt_notes`, `rp_vehicle_flags`, `rp_vehicle_service_log`
+v5 (Gotha): `rp_cities`, `rp_city_services`, `rp_transport_routes`,
+`rp_transport_trips` (+ `city_key` an `rp_locations`, `rp_houses`,
+`rp_house_requests`, `rp_dispatch_calls`)
+v6 (Fraktionen/Jobcenter): `rp_faction_applications`, `rp_faction_invites`,
+`rp_faction_history` (+ `join_type`/`description`/`sort_order` an `rp_jobs`)
 
 ## Wichtigste Befehle
 
 Spieler: `/items /iteminfo /hilfe /regeln /hud /konto /einzahlen /abheben /ueberweisen /handy
 /sms /posteingang /anrufen /110 /112 /essen /trinken /fahrschule /tuev
-/lizenzen /outfit /skills /zweitjob /apps /orte`
-Jobs: `/arbeitsagentur /dienst /arbeit /jobhilfe /kuendigen /bossmenu /opel /produktion /opelstatus /schichtziel
+/lizenzen /outfit /skills /zweitjob /apps /orte /stadt /gotha /verbindung`
+Jobs: `/jobcenter /arbeitsagentur /fraktion /fraktionen /dienst /arbeit /jobhilfe /kuendigen /bossmenu /opel /produktion /opelstatus /schichtziel
 /einstellen /entlassen /rang /busgeld /bussgeldzahlen /heilen`
 Admin: `/adminrolle /admin /adminhilfe /goto /bring /noclip /heal /revive /givemoney
 /setjobadmin /kick /ban /unban /warn /jail /unjail /car /repair /weather
@@ -121,7 +174,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 
 ## Test-Checkliste je Stufe
 
-- [ ] Stufe 1: SQL-Import ohne Fehler, 83 Tabellen, Seed sichtbar (64 Häuser, Möbel, Großhandel, 48 Items, 7 Opel-Stationen).
+- [ ] Stufe 1: SQL-Import ohne Fehler, 90 Tabellen, Seed sichtbar (88 Häuser inkl. 24 Gotha, Möbel, Großhandel, 50 Items, 7 Opel-Stationen, 2 Städte).
 - [ ] Stufe 2: Login legt Spieler/Charakter/Konto/Bedürfnisse in SQL an, HUD zeigt Geld/Hunger.
 - [ ] Stufe 3: Shop-Kauf, Einzahlung, SMS, Führerschein – Einträge in SQL prüfen.
 - [ ] Stufe 4: Job annehmen, Dienst am Arbeitsort, Aufgabe, Gehalt nach 15 Min.
@@ -131,6 +184,8 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 - [ ] Stufe 8: Firma gründen, Pacht, Marktplatz-Kauf, Weihnachtsmarkt, Haustier, Crafting.
 - [ ] Stufe 9: `/items` zeigt alle 48 Items mit Bildern, Suche/Kategorien gehen; Wert in `rp_settings` ändern, `/dbreload`, Änderung wirkt.
 - [ ] Stufe 10 (v4): Opel-Job + `/dienst` am Werk, `/opel` zeigt 7 Stationen, Kette der Reihe nach, Auslieferungsfahrt, Schichtbonus; `/fahrzeugmenu`, `/mdt` Menü.
+- [ ] Stufe 11 (v5): `/gotha` zeigt Gothaer Orte mit Wegpunkten, Bus Eisenach Bahnhof → Gotha mit `/verbindung` (Fahrkarte oder Bargeld), `/haeuserliste gotha` zeigt 24 kaufbare Häuser, `/110` in Gotha meldet Polizeiinspektion Gotha.
+- [ ] Stufe 12 (v6): `/jobcenter` zeigt nur Opel/Werkstatt/Müll/Taxi/Bus/Paket/Lieferfahrer/Shop; `/fraktion` Bewerbung an Polizei senden, Leitung nimmt an (niedrigster Rang), Einladung annehmen/ablehnen, Verlauf sichtbar.
 
 ## Ehrliche Grenzen
 
@@ -140,10 +195,14 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
   betretbare Innenraum ist generisch mit Routing-Bucket je Haus, kein MLO.
 - Handy-Anrufe steuern Klingeln/Annehmen/Auflegen; die Sprache läuft über den
   FiveM-Voice-Chat.
-- Orte sind thematisch auf Los Santos platziert, keine echte Eisenach-Karte.
-- Nur eigenständig programmiert; Vorbilder großer Server nur als Funktions-Ideen,
-  kein fremder Code kopiert. QBox/ox_lib/oxmysql/ox_inventory kommen aus dem
-  offiziellen txAdmin-Rezept.
+- Orte sind thematisch auf der GTA-Karte platziert (Eisenach: Los Santos,
+  Gotha: Sandy Shores/Blaine County), keine echte Eisenach-/Gotha-Karte.
+  3–5 Städte plus Dörfer sind auf dieser Karte sinnvoll; Eisenach ist
+  Hauptstadt, Gotha die zweite Stadt.
+- 100% Selfmade: nur eigenständig programmiert; Vorbilder großer Server nur
+  als Funktions-Ideen, kein fremder Code kopiert, keine geleakten/gekauften
+  Scripts. QBox/ox_lib/oxmysql/ox_inventory sind nur Framework-Abhängigkeiten
+  aus dem offiziellen txAdmin-Rezept und werden von Daniel selbst installiert.
 
 
 ## Update auf v2
@@ -180,6 +239,11 @@ Nach einer Änderung in der Datenbank im Spiel `/dbreload` eingeben
 | Opel Schichtziel/Bonus, Qualitätsbonus, Fahrzeug-Modell | `rp_settings` (`opel_*`) | `UPDATE rp_settings SET value='4' WHERE setting_key='opel_shift_goal_vehicles';` |
 | Opel-Fortschritt/Qualität/Schichtstände | `rp_production_progress`, `rp_production_log` | nur Anzeige/Auswertung |
 | MDT-Notizen, Fahrzeug-Fahndungen, Service-Historie | `rp_mdt_notes`, `rp_vehicle_flags`, `rp_vehicle_service_log` | über `/mdt` bzw. `/fahrzeugmenu` |
+| Städte (Name, Zentrum, Radius, Hauptstadt) | `rp_cities` | `UPDATE rp_cities SET radius=1200 WHERE city_key='gotha';` |
+| Gothaer/Eisenacher Orte + Stadtzuordnung | `rp_locations` (`city_key`) | neuen Ort einfügen, `city_key='gotha'`, `/dbreload` |
+| Leitstellen-Zuständigkeit je Stadt | `rp_city_services` | Label der Gothaer Polizei/Rettung ändern |
+| Bus/Taxi/Thüringerwaldbahn-Linien | `rp_transport_routes` | `UPDATE rp_transport_routes SET price=15 WHERE route_key='bus_eisenach_gotha';` |
+| Fahrten-Protokoll | `rp_transport_trips` | nur Anzeige/Auswertung |
 
 Neues Item anlegen: Zeile in `rp_items` einfügen, Bild als
 `resources/[custom]/eisenach_items/html/images/<item_key>.svg` ablegen
@@ -202,7 +266,7 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 
 ## Opel-Werk: So läuft die Produktionskette
 
-1. Job **Opel-Werk Eisenach** an der Arbeitsagentur annehmen, am Werk `/dienst`.
+1. Job **Opel-Werk Eisenach** im Jobcenter annehmen, am Werk `/dienst`.
 2. `/opel` öffnet das Produktions-Menü: alle 7 Stationen mit Reihenfolge,
    Dauer, Belohnung und Mindest-Rang; die nächste Station bekommt einen
    Wegpunkt. An der Station mit **[E]** oder im Menü starten.
@@ -228,3 +292,82 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste ersetzen.
 4. Server starten, Opel-Job testen: `/dienst` am Werk, `/opel`, erste Station.
 5. `/fahrzeugmenu` und als Polizei `/mdt` (Menü) prüfen.
+
+
+## Gotha: So läuft die zweite Stadt
+
+1. `/stadt` zeigt Eisenach (Hauptstadt) und Gotha mit allen Orten,
+   `/gotha` nur Gotha – Ort antippen setzt den Wegpunkt.
+2. **Verbindung:** Am Bahnhof Eisenach (oder Gotha) `/verbindung` öffnen und
+   Bus (12 Euro, ca. 90 Sek., oder Fahrkarte vom Kiosk) bzw. Taxi
+   (85 Euro, ca. 45 Sek.) wählen. In Gotha fährt die Thüringerwaldbahn
+   zwischen Hauptmarkt und Schloss Friedenstein (4 Euro). Abfahrtsort,
+   Geld/Fahrkarte und Cooldown prüft der Server, jede Fahrt steht in
+   `rp_transport_trips`.
+3. **Leben in Gotha:** 24 Häuser in Altstadt, Schlossviertel,
+   Bahnhofsviertel und Weststadt (`/haeuserliste gotha`), alle kaufbar wie
+   in Eisenach; `/hauskauf` geht an jedem Wohnhaus in Gotha. Supermarkt,
+   Tankstelle, Kiosk, Sparkasse, Kleidung, Immobilien, Autohaus, Werkstatt
+   und zwei Garagen sind vor Ort nutzbar.
+4. **Arbeit/Behörden:** Jobcenter-Außenstelle Gotha vergibt dieselben
+   Jobs; Polizei, Rettung, Feuerwehr, Taxi, Bus und Mechaniker können in
+   Gotha `/dienst` beginnen. Notrufe **110/112 aus Gotha** gehen an die
+   Polizeiinspektion Gotha (Außenstelle) bzw. das Helios Klinikum Gotha –
+   Einsatz und Klingel-Anzeige nennen Stadt und zuständige Stelle.
+
+## Update auf v5
+
+1. Server stoppen, Datenbank sichern.
+2. Nur `sql/06_gotha.sql` importieren (4 neue Tabellen, 87 gesamt,
+   Gothaer Orte/Häuser/Linien, 2 neue Items mit Bildern).
+3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste ersetzen;
+   Item-Snippet in ox_inventory um die 2 neuen Items ergänzen und die
+   SVGs nach `ox_inventory/web/images/` kopieren (optional).
+4. Server starten, Konsole: `[eisenach_db] ... 50 Items, ... 2 Staedte, 6 Linien`.
+5. Im Spiel `/gotha`, Busfahrt mit `/verbindung`, `/haeuserliste gotha`
+   und einen 110-Testanruf in Gotha prüfen.
+
+
+## Fraktionen und Jobcenter: So läuft der Beitritt (v6)
+
+**Fraktionen – nur per `/fraktion`** (Bewerbung/Einladung, nicht im Jobcenter):
+Polizei Eisenach, Rettungsdienst St. Georg Klinikum, Feuerwehr Eisenach,
+Amtsgericht Eisenach (Richter), Immobilien Eisenach (Makler, gibt
+Haus-Kaufanfragen frei), Eisenach Presse.
+
+1. `/fraktion` öffnet die Übersicht mit Gehalt, Beschreibung und
+   Mitgliederzahl. Fraktion antippen, Bewerbungstext schreiben
+   (Mindestlänge in `rp_settings`: `fraktion_bewerbung_min_zeichen`).
+2. Die Leitung (Boss-Rang) sieht offene Bewerbungen im selben Menü und
+   nimmt an oder lehnt ab. Bei Annahme startet der Spieler im niedrigsten
+   Rang – auch wenn er gerade offline ist.
+3. Die Leitung kann Spieler direkt einladen (Menü oder
+   `/fraktion einladen SPIELER-ID`); der Spieler nimmt die Einladung in
+   `/fraktion` an oder lehnt sie ab. Gültigkeit:
+   `fraktion_einladung_stunden` (Standard 72).
+4. Admins können weiterhin direkt setzen: `/setjobadmin ID JOB RANG`.
+5. Bewerbungen, Einladungen und der komplette Verlauf stehen in
+   `rp_faction_applications`, `rp_faction_invites`, `rp_faction_history`.
+   Text-Befehle gehen auch: `/fraktion bewerben police TEXT`,
+   `/fraktion bewerbungen`, `/fraktion annehmen|ablehnen NUMMER`,
+   `/fraktion einladung annehmen|ablehnen NUMMER`.
+
+**Jobcenter – direkt annehmen** (`/jobcenter` in Eisenach und Gotha):
+Opel-Werk Eisenach, Werkstatt Eisenach, Müllabfuhr Eisenach, Taxi Eisenach,
+Stadtverkehr Eisenach, Paketdienst Eisenach, Lieferfahrer Eisenach,
+Tankstelle & Shop Eisenach. Das Menü zeigt Beschreibung, Gehalt und Aufgabe.
+Fraktionsmitglieder müssen erst mit `/kuendigen` austreten.
+
+Welcher Job welchen Weg nutzt, steht in `rp_jobs.join_type`
+(`fraktion` / `jobcenter` / `none`) – per SQL änderbar, danach `/dbreload`.
+
+## Update auf v6
+
+1. Server stoppen, Datenbank sichern.
+2. Nur `sql/07_fraktionen_jobcenter.sql` importieren (3 neue Tabellen,
+   90 gesamt, `join_type` an `rp_jobs`, Hilfe-Texte, Einstellungen).
+3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste und
+   `MANIFEST.md` ersetzen; Snippets sind unsere eigenen Datenlisten aus SQL
+   (Job-Snippet ggf. in qbx_core aktualisieren).
+4. Server starten und `/jobcenter` (nur Direkt-Jobs) sowie `/fraktion`
+   (Bewerbung senden, als Leitung annehmen, Einladung testen) prüfen.

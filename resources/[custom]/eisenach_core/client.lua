@@ -53,12 +53,59 @@ RegisterCommand('regeln', function()
 end, false)
 RegisterCommand('hilfe', function()
     local options = {}
-    local order = { 'hilfe_geld', 'hilfe_handy', 'hilfe_jobs', 'hilfe_fahrzeuge', 'hilfe_notruf', 'hilfe_items', 'hilfe_support' }
+    local order = { 'hilfe_staedte', 'hilfe_gotha', 'hilfe_geld', 'hilfe_handy', 'hilfe_jobs', 'hilfe_fraktionen', 'hilfe_jobcenter', 'hilfe_fahrzeuge', 'hilfe_notruf', 'hilfe_items', 'hilfe_support' }
     for _, key in ipairs(order) do
         local tx = Config.Texts and Config.Texts[key]
         if tx then options[#options + 1] = { title = tx.title, description = tx.body } end
     end
-    options[#options + 1] = { title = 'Regeln', description = '/regeln', icon = 'book', onSelect = function() ExecuteCommand('regeln') end }
+    options[#options + 1] = { title = 'Regeln', description = '/regeln', icon = 'book', iconColor = '#c9a227', onSelect = function() ExecuteCommand('regeln') end }
     lib.registerContext({ id = 'hilfe', title = 'Hilfe - Eisenach RP', options = options })
     lib.showContext('hilfe')
 end, false)
+
+
+-- v5: Stadt-Menue Eisenach + Gotha (Orte/Linien aus SQL, Wegpunkte + Fahrt)
+RegisterNetEvent('eisenach_core:waypoint', function(x, y, label)
+    SetNewWaypoint(x, y)
+    notify('Wegpunkt: ' .. (label or 'Ziel'))
+end)
+RegisterNetEvent('eisenach_core:cityMenu', function(data)
+    local cityName = {}
+    for _, c in ipairs(data.cities or {}) do cityName[c.key] = c.name end
+    local options = {}
+    options[#options + 1] = {
+        title = 'Du bist in/bei: ' .. (data.currentCityName or 'Region Eisenach/Gotha'),
+        description = 'Eisenach ist Hauptstadt, Gotha die zweite Stadt. Ort antippen = Wegpunkt.',
+    }
+    for _, c in ipairs(data.cities or {}) do
+        if not data.onlyCity or data.onlyCity == c.key then
+            options[#options + 1] = {
+                title = c.name .. (c.isCapital and ' (Hauptstadt)' or ' (zweite Stadt)'),
+                description = c.description,
+                onSelect = function() SetNewWaypoint(c.x, c.y) notify('Wegpunkt: ' .. c.name .. ' Zentrum') end,
+            }
+        end
+    end
+    for _, place in ipairs(data.places or {}) do
+        local c = GetEntityCoords(PlayerPedId())
+        local dist = math.floor(#(c - vector3(place.x, place.y, place.z)))
+        options[#options + 1] = {
+            title = place.name,
+            description = (cityName[place.city] or place.city) .. ' | ' .. dist .. ' m | Wegpunkt setzen',
+            onSelect = function() SetNewWaypoint(place.x, place.y) notify('Wegpunkt: ' .. place.name) end,
+        }
+    end
+    options[#options + 1] = { title = 'Verbindung Eisenach <-> Gotha (Bus/Taxi/Strassenbahn)' }
+    for _, r in ipairs(data.routes or {}) do
+        options[#options + 1] = {
+            title = r.label,
+            description = string.format('%.0f Euro | ca. %d Sek. | Abfahrt: %s (dort stehen, dann antippen)',
+                r.price, r.duration, r.from.name),
+            onSelect = function() TriggerServerEvent('eisenach_core:travel', r.key) end,
+        }
+    end
+    lib.registerContext({ id = 'stadt_menu',
+        title = data.onlyCity == 'gotha' and 'Gotha - Orte & Verbindung' or 'Staedte: Eisenach & Gotha',
+        options = options })
+    lib.showContext('stadt_menu')
+end)

@@ -4,7 +4,7 @@
 - [ ] MariaDB 10.9+ installiert, Datenbank `eisenach_rp` + Benutzer angelegt
 - [ ] `sql/01_grund.sql` importiert (53 Tabellen)
 - [ ] `sql/02_seed.sql` importiert (Jobs, 64 Häuser, Fahrzeuge, Shops)
-- [ ] `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql` und `sql/05_opel_produktion.sql` importiert (83 Tabellen, 48 Items mit Bildern, 7 Opel-Stationen)
+- [ ] `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql` und `sql/06_gotha.sql` importiert (87 Tabellen, 50 Items mit Bildern, 7 Opel-Stationen, 2 Städte, 88 Häuser)
 - [ ] txAdmin eingerichtet, eigener Cfx.re-Schlüssel eingetragen (nicht im Chat!)
 - [ ] QBox-Rezept ausgeführt (ox_lib, oxmysql, ox_inventory, qbx_core)
 - [ ] `resources/[custom]/eisenach_*` in den Server kopiert
@@ -16,7 +16,7 @@
 ## Test im Spiel (Stufe für Stufe)
 - [ ] Stufe 2: Login, HUD, `/hilfe`, `/konto`
 - [ ] Stufe 3: Shop, Bank, SMS, Fahrschule, `/skills`
-- [ ] Stufe 4: Arbeitsagentur, `/dienst`, `/arbeit`, Gehalt
+- [ ] Stufe 4: Jobcenter `/jobcenter`, Fraktion `/fraktion`, `/dienst`, `/arbeit`, Gehalt
 - [ ] Stufe 5: `/admin`, Ban/Warn/Report, Whitelist
 - [ ] Stufe 6: Autohaus, Garage, `/haeuserliste`, Hauskauf, `/hauskauf`
 - [ ] Stufe 7: `/leitstelle uebernehmen`, `/110` Anruf, MDT, Haft/Kaution
@@ -58,3 +58,31 @@
 - [ ] `/fahrzeugmenu`: Spitzname, Garagenwechsel, Service-Historie; `/einparken KENNZEICHEN`, `/werkstatt KENNZEICHEN`
 - [ ] Polizei `/mdt` öffnet Menü: Bürger/Fahrzeug suchen, Bericht mit Priorität, Status ändern
 - [ ] `/mdt notiz NAME TEXT`, `/mdt flag KENNZEICHEN gestohlen GRUND`, Flag erscheint in der Fahrzeugsuche
+
+
+## v5-Checks (Gotha als zweite Stadt)
+
+- [ ] Konsole zeigt `[eisenach_db] ... 50 Items, ... 2 Staedte, 6 Linien`
+- [ ] `/stadt` zeigt Eisenach (Hauptstadt) + Gotha, `/gotha` nur Gothaer Orte; Wegpunkte gehen
+- [ ] Gotha-Blips: Schloss Friedenstein, Hauptmarkt, Bahnhof, Polizeiinspektion, Helios Klinikum, Rathaus, Thüringerwaldbahn, Jobcenter, Autohaus/Werkstatt, Shops/Tankstelle
+- [ ] Bus Eisenach Bahnhof → Gotha Bahnhof mit `/verbindung`: Fahrkarte vom Kiosk oder 12 Euro Bargeld, Ankunft in Gotha; Rückfahrt geht
+- [ ] Taxi Eisenach ↔ Gotha und Thüringerwaldbahn Hauptmarkt ↔ Schloss Friedenstein gehen
+- [ ] `/haeuserliste gotha` zeigt 24 kaufbare Häuser; Haus in Gotha kaufen, `/hauskauf` in Gotha sendet Anfrage mit Stadt Gotha
+- [ ] Shops/Tankstelle/Sparkasse/Kleidung/Garagen/Autohaus/Werkstatt in Gotha nutzbar; Auto in Gotha gekauft steht in Garage Bahnhof Gotha
+- [ ] Jobcenter Gotha vergibt Jobcenter-Jobs; Polizei/Rettung/Taxi/Bus/Mechaniker können in Gotha `/dienst` beginnen
+- [ ] `/110` und `/112` in Gotha: Einsatz/Klingeln nennt Gotha + Polizeiinspektion/Helios Klinikum Gotha; in Eisenach weiterhin Eisenacher Stellen
+- [ ] Linie/Preis in `rp_transport_routes` ändern, `/dbreload`, neuer Preis wirkt
+
+
+## v6-Checks (Fraktionen, Jobcenter, Manifest, Selfmade)
+
+- [ ] `MANIFEST.md` gelesen: Leitprinzipien + Ideen/Roadmap, 100% Selfmade
+- [ ] `/jobcenter` zeigt nur Opel, Werkstatt, Müllabfuhr, Taxi, Bus, Paketdienst, Lieferfahrer, Tankstelle & Shop – keine Polizei/Rettung/Feuerwehr
+- [ ] Jobcenter-Job direkt annehmen geht, Gehalt/Aufgabe im Menü stimmen
+- [ ] `/fraktion` zeigt Polizei, Rettungsdienst, Feuerwehr, Gericht, Makler, Presse mit Gehalt/Mitgliedern
+- [ ] Bewerbung mit Text senden; zu kurze Bewerbung wird abgelehnt; doppelte offene Bewerbung geht nicht
+- [ ] Leitung sieht Bewerbung in `/fraktion`, nimmt an → Spieler startet im niedrigsten Rang; Ablehnung kommt beim Spieler an
+- [ ] Leitung lädt per Menü oder `/fraktion einladen ID` ein; Einladung annehmen/ablehnen geht, abgelaufene Einladung nicht
+- [ ] Fraktionsmitglied kann keinen Jobcenter-Job annehmen, erst `/kuendigen`
+- [ ] Verlauf in `rp_faction_history` und Bewerbungen in `rp_faction_applications` prüfen
+- [ ] Selfmade: nur `eisenach_*`-Resources + SQL + eigene Bilder/Logo im Paket; QBox/ox_lib/oxmysql/ox_inventory nur als Framework installiert

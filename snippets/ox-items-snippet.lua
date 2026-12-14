@@ -1,5 +1,7 @@
 -- ============================================================
--- Eisenach RP - Item-Definitionen für ox_inventory
+-- Eisenach RP - eigene Item-Datenliste fuer ox_inventory (100% selfmade)
+-- KEIN fremdes Script: nur unsere eigenen Items aus rp_items in dem
+-- Format, das ox_inventory als Datenliste erwartet.
 -- ABGELEITET aus SQL-Tabelle rp_items (sql/04_items_datenbank.sql).
 -- Maßgeblich ist die Datenbank; bei Änderungen dort auch hier anpassen
 -- bzw. Snippet neu erzeugen. Einträge in ox_inventory/data/items.lua
@@ -55,3 +57,5 @@
 ['handschellen'] = { label = 'Handschellen', weight = 300, stack = false, close = true, description = 'Diensthandschellen der Polizei.' },
 ['rucksack'] = { label = 'Rucksack', weight = 1000, stack = false, close = true, description = 'Mehr Platz für deine Sachen.' },
 ['andenken_wartburg'] = { label = 'Wartburg-Andenken', weight = 200, stack = true, close = true, description = 'Erinnerung an die Wartburg-Führung in Eisenach.' },
+['andenken_friedenstein'] = { label = 'Schloss-Friedenstein-Andenken', weight = 200, stack = true, close = true, description = 'Erinnerung an Schloss Friedenstein in Gotha.' },
+['fahrkarte_eisenach_gotha'] = { label = 'Fahrkarte Eisenach-Gotha', weight = 20, stack = true, close = true, description = 'Gueltig fuer eine Busfahrt zwischen Eisenach und Gotha.' },

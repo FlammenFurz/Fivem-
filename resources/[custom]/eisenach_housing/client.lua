@@ -34,21 +34,25 @@ end
 CreateThread(function()
     while not exports.eisenach_db:IsClientReady() do Wait(100) end
     Config = exports.eisenach_db:GetClientConfig('eisenach_housing')
-    blip(Config.Makler.x, Config.Makler.y, Config.Makler.z, 374, 2, 'Immobilien Eisenach')
-    point(Config.Makler.x, Config.Makler.y, Config.Makler.z, 'Immobilien Eisenach', function() ExecuteCommand('haeuserliste') end)
+    for _, m in ipairs(Config.Maklers or { Config.Makler }) do
+        blip(m.x, m.y, m.z, 374, 2, m.name or 'Immobilien')
+        point(m.x, m.y, m.z, m.name or 'Immobilien', function()
+            ExecuteCommand('haeuserliste ' .. (m.city or ''))
+        end)
+    end
 end)
 RegisterNetEvent('eisenach_housing:list', function(rows)
     local options = {}
     for _, h in ipairs(rows) do
         local status = h.owner_citizenid and 'VERKAUFT' or 'FREI'
         options[#options + 1] = { title = h.address,
-            description = ('%s | %d Zimmer | %s | %s'):format(h.district, h.rooms, string.format('%.0f Euro', h.price), status),
+            description = ('%s (%s) | %d Zimmer | %s | %s'):format(h.district, h.city_key or 'eisenach', h.rooms, string.format('%.0f Euro', h.price), status),
             onSelect = function()
                 SetNewWaypoint(h.x, h.y)
                 if not h.owner_citizenid then TriggerServerEvent('eisenach_housing:buy', h.id) end
             end }
     end
-    lib.registerContext({ id = 'haeuser', title = 'Haeuser Eisenach (alle kaufbar)', options = options })
+    lib.registerContext({ id = 'haeuser', title = 'Haeuser Eisenach & Gotha (alle kaufbar)', options = options })
     lib.showContext('haeuser')
 end)
 

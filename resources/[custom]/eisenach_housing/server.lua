@@ -92,13 +92,17 @@ local function buyHouse(src, house)
 end
 RegisterCommand('haeuserliste', function(src, args)
     local rows
-    if args[1] then
-        rows = MySQL.query.await('SELECT * FROM rp_houses WHERE district LIKE ? ORDER BY price LIMIT 40', { '%' .. args[1] .. '%' }) or {}
+    local filter = args[1] and args[1]:lower() or nil
+    if filter == 'gotha' or filter == 'eisenach' then
+        rows = MySQL.query.await('SELECT * FROM rp_houses WHERE city_key = ? ORDER BY price LIMIT 100', { filter }) or {}
+    elseif args[1] then
+        rows = MySQL.query.await('SELECT * FROM rp_houses WHERE district LIKE ? OR address LIKE ? ORDER BY price LIMIT 100',
+            { '%' .. args[1] .. '%', '%' .. args[1] .. '%' }) or {}
     else
-        rows = MySQL.query.await('SELECT * FROM rp_houses ORDER BY price LIMIT 40') or {}
+        rows = MySQL.query.await('SELECT * FROM rp_houses ORDER BY city_key, price LIMIT 100') or {}
     end
     TriggerClientEvent('eisenach_housing:list', src, rows)
-    notify(src, 'Filter: /haeuserliste Altstadt|Nordstadt|Villenviertel ...')
+    notify(src, 'Filter: /haeuserliste eisenach|gotha|Altstadt|Schlossviertel ... Alle Haeuser kaufbar.')
 end, false)
 RegisterNetEvent('eisenach_housing:buy', function(houseId)
     local house = MySQL.single.await('SELECT * FROM rp_houses WHERE id = ?', { houseId })
@@ -112,9 +116,15 @@ RegisterCommand('hauskauf', function(src, args)
     local nearHouse = MySQL.single.await('SELECT id FROM rp_houses WHERE ABS(x - ?) < 15 AND ABS(y - ?) < 15 LIMIT 1', { c.x, c.y })
     if nearHouse then notify(src, 'Dieses Haus steht im Katalog: /haeuserliste', 'warning') return end
     local price = (Config.BasePrice or 180000) + rooms * (Config.PricePerRoom or 45000)
-    local id = MySQL.insert.await('INSERT INTO rp_house_requests (citizenid, x, y, z, rooms, price_offer) VALUES (?, ?, ?, ?, ?, ?)',
-        { citizenid, c.x, c.y, c.z, rooms, price })
-    notify(src, ('Kaufanfrage #%d gesendet: %d Zimmer, Preis ca. %s. Makler/Admin prueft (/hausanfragen).'):format(id, rooms, euro(price)), 'success')
+    local cityKey, cityName, bestDist = 'eisenach', 'Eisenach', nil
+    for _, city in ipairs(Config.Cities or {}) do
+        local dx, dy = c.x - city.x, c.y - city.y
+        local dist = math.sqrt(dx * dx + dy * dy)
+        if not bestDist or dist < bestDist then cityKey, cityName, bestDist = city.key, city.name, dist end
+    end
+    local id = MySQL.insert.await('INSERT INTO rp_house_requests (citizenid, x, y, z, rooms, price_offer, city_key) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        { citizenid, c.x, c.y, c.z, rooms, price, cityKey })
+    notify(src, ('Kaufanfrage #%d gesendet (%s): %d Zimmer, Preis ca. %s. Makler/Admin prueft (/hausanfragen).'):format(id, cityName, rooms, euro(price)), 'success')
     log('haus', citizenid, 'Kaufanfrage #' .. id)
 end, false)
 RegisterCommand('hausanfragen', function(src)
@@ -131,9 +141,10 @@ RegisterCommand('hausgenehmigen', function(src, args)
     if job ~= 'makler' and not IsPlayerAceAllowed(src, 'eisenach.admin') then notify(src, 'Nur Makler/Admin.', 'error') return end
     local req = MySQL.single.await("SELECT * FROM rp_house_requests WHERE id = ? AND status = 'offen'", { tonumber(args[1]) or 0 })
     if not req then notify(src, 'Anfrage nicht gefunden.', 'error') return end
-    local address = 'Wohnhaus ' .. req.id .. ', Eisenach'
-    local houseId = MySQL.insert.await('INSERT INTO rp_houses (address, district, price, rooms, garage, x, y, z, monthly_costs) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)',
-        { address, 'Eisenach', req.price_offer, req.rooms, req.x, req.y, req.z, math.floor(tonumber(req.price_offer) * (Config.MonthlyCostFactor or 0.0012)) })
+    local cityName = req.city_key == 'gotha' and 'Gotha' or 'Eisenach'
+    local address = 'Wohnhaus ' .. req.id .. ', ' .. cityName
+    local houseId = MySQL.insert.await('INSERT INTO rp_houses (address, district, city_key, price, rooms, garage, x, y, z, monthly_costs) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?)',
+        { address, cityName, req.city_key or 'eisenach', req.price_offer, req.rooms, req.x, req.y, req.z, math.floor(tonumber(req.price_offer) * (Config.MonthlyCostFactor or 0.0012)) })
     MySQL.update.await("UPDATE rp_house_requests SET status = 'genehmigt', decided_by = ? WHERE id = ?", { cid(src), req.id })
     notify(src, 'Haus angelegt: ' .. address .. ' (ID ' .. houseId .. '). Kaeufer kann jetzt kaufen.', 'success')
 end, false)
