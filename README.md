@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v15
+# Eisenach RP – SQL-Neuaufbau v16
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,27 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v16 Live-Test-Vorbereitung: Systemcheck + Anleitungen
+
+Neue eigene Resource `system_check` (`resources/[core]/system_check`),
+alles SQL in der einen Datei `sql/eisenach_rp_komplett.sql`:
+
+- `/systemcheck` (Admin+): Datenbank-Diagnose gegen Mindestwerte aus
+  `rp_system_checks` (Tabellen, Items, Häuser, Jobs, Orte, Settings,
+  Resources, Aktivitäten), Ergebnis in `rp_system_check_runs` gespeichert,
+  Rate-Limit, auch in der Serverkonsole nutzbar.
+- `/dbstatus` (Team): rp-Tabellen, Migrationen (letzte Version),
+  Charaktere, Spieler online, letzter Systemcheck.
+- `/livetest` (Team): 18 Schritte aus `rp_livetest_steps` (Installation,
+  Login/HUD, Handy/SIM, Bank, Jobs/Fraktionen, Opel, 110/MDT, E57/Divera,
+  Haus, Fahrzeug, Gotha, Crime/NPC-Zeugen, Admin-ACE, Items, Mining,
+  Backup); abhaken `/livetest fertig STEP_KEY` (Admin+), Fortschritt in
+  `rp_livetest_progress`, Reset nur Owner.
+- `/backupinfo` (Admin+): Backup-/Update-Ablauf ohne Secrets.
+- Neue Anleitungen: [INSTALLATION.md](INSTALLATION.md) (Windows Schritt
+  für Schritt: MariaDB, eine SQL, txAdmin/QBox, custom.cfg, erster Start)
+  und [FEHLERBEHEBUNG.md](FEHLERBEHEBUNG.md) (Symptome → Prüfung).
 
 ## v15 Grosse Runde: alle offenen Funktionen (ohne Live-Test)
 

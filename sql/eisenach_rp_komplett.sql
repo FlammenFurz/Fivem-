@@ -4146,6 +4146,54 @@ INSERT INTO rp_migrations (`version`) VALUES ('20_v15_alle_funktionen')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+
+-- v16 Systemcheck + Live-Test-Vorbereitung (alles SQL, eine Datei)
+CREATE TABLE IF NOT EXISTS `rp_system_checks` (`check_key` VARCHAR(64) NOT NULL, `label` VARCHAR(128) NOT NULL, `category` VARCHAR(64) NOT NULL DEFAULT 'datenbank', `min_expected` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`check_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_system_check_runs` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `admin_citizenid` VARCHAR(32) NOT NULL DEFAULT 'console', `ok_count` INT NOT NULL DEFAULT 0, `warn_count` INT NOT NULL DEFAULT 0, `details` TEXT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_check_runs_created` (`created_at`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_livetest_steps` (`step_key` VARCHAR(64) NOT NULL, `category` VARCHAR(64) NOT NULL, `title` VARCHAR(160) NOT NULL, `instruction` VARCHAR(255) NOT NULL DEFAULT '', `command_hint` VARCHAR(128) NOT NULL DEFAULT '', `sort_order` INT NOT NULL DEFAULT 0, `active` TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (`step_key`), KEY `idx_livetest_sort` (`sort_order`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `rp_livetest_progress` (`step_key` VARCHAR(64) NOT NULL, `status` VARCHAR(16) NOT NULL DEFAULT 'offen', `note` VARCHAR(255) NULL, `updated_by` VARCHAR(32) NOT NULL DEFAULT 'console', `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`step_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_system_checks (check_key,label,category,min_expected) VALUES
+('tabellen','SQL-Tabellen (rp_*)','datenbank',200),('items','Items mit Bildern','items',100),
+('haeuser','Kaufbare Haeuser','immobilien',100),('jobs','Jobs/Fraktionen','jobs',10),
+('orte','Orte/Blips','stadt',50),('settings','Einstellungen','datenbank',100),
+('resources','Resources in Registry','system',45),('aktivitaeten','Aktivitaeten','stadtleben',30)
+ON DUPLICATE KEY UPDATE label=VALUES(label),category=VALUES(category),min_expected=VALUES(min_expected),active=1;
+INSERT INTO rp_livetest_steps (step_key,category,title,instruction,command_hint,sort_order) VALUES
+('db_import','installation','Eine SQL importiert','sql/eisenach_rp_komplett.sql ohne Fehler in MariaDB importiert','/dbstatus',1),
+('server_start','installation','Server startet ohne Fehler','txAdmin-Konsole ohne rote Fehler der eisenach-Resources','/systemcheck',2),
+('login_hud','spieler','Login, Charakter, HUD','Charakter erstellen, HUD klein oben rechts, F5 Charakter','/charakter',3),
+('handy_sim','spieler','Handy + SIM','Taste I oeffnet Handy, SIM kaufen, Anruf/SMS, Notruf 110/112','/handyladen',4),
+('bank_bezahlen','wirtschaft','Bank + Bezahlen','Konto, EC-Karte PIN, Shop-Kauf mit Methode','/konto',5),
+('jobcenter','jobs','Jobcenter-Job','Job direkt annehmen, Dienst, Aufgabe, Gehalt','/jobcenter',6),
+('fraktion','fraktionen','Fraktion per Bewerbung','Polizei/Feuerwehr/Rettung nur per /fraktion','/fraktion',7),
+('opel_kette','jobs','Opel-Produktionskette','7 Stationen der Reihe nach, Schichtbonus','/opel',8),
+('polizei_110','fraktionen','Polizei 110 + MDT','Handy-Anruf an Leitstelle, Einsatz, MDT-Akte','/mdt',9),
+('feuerwehr_e57','fraktionen','Feuerwehr E57 + Divera','112 Feuer: E57-Sirene Stadt, Divera Feuerwehr+Rettung, Rettung ohne Sirene','/probealarm',10),
+('haus_kauf','immobilien','Haus kaufen + betreten','Alle Haeuser kaufbar, Lager/Kleiderschrank/Moebel','/haeuserliste',11),
+('fahrzeug','fahrzeuge','Fahrzeug kaufen + Garage','Autohaus, Garage, Einparken, Werkstatt','/fahrzeugmenu',12),
+('gotha_reise','stadt','Gotha-Reise','Bus/Taxi Eisenach-Gotha, Gotha-Orte und Haeuser','/verbindung',13),
+('crime_zeugen','crime','Crime + NPC-Zeugen','Bankraub Mindest-Polizei, NPC ruft 110, Fahndung','/aktivitaeten',14),
+('admin_ace','admin','Admin-Rechte ACE','Owner/Admin/Mod/Support Grenzen, Report, Ban/Warn','/adminplus',15),
+('items_bilder','items','Items mit Bildern','F6 Itemliste mit Suche, Bilder sichtbar','/items',16),
+('mining','jobs','Mining nur Spielgeld','Wartburg-Coin Anlage, Strom, Verkauf Tageslimit','/mining',17),
+('backup','installation','Backup eingerichtet','MariaDB-Dump + resources/config gesichert, Restore geprueft','/backupinfo',18)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),instruction=VALUES(instruction),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('systemcheck_min_interval_sec','10','number','Systemcheck Mindestabstand Sekunden'),
+('livetest_enabled','1','number','Live-Test-Checkliste aktiv 1/0')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('admin_systemcheck','admin','Systemcheck','Datenbank-Diagnose','S','systemcheck',3),
+('admin_livetest','admin','Live-Test','Checkliste abhaken','L','livetest',4),
+('admin_dbstatus','admin','DB-Status','Tabellen und Migrationen','D','dbstatus',5)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order);
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','system_check','resources/[core]/system_check',50)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('21_v16_systemcheck_livetest')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

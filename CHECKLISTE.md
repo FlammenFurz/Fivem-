@@ -244,3 +244,11 @@ Heist-Baupläne, Events, Hotels, Anwälte, Führerscheinklassen, Saison,
 Turniere, Versteigerungen) und Registry-Einträge. Offen bleibt nur, was
 echten Live-Test/Blender-Export braucht (siehe TODO.md).
 
+
+## v16-Checks (Systemcheck, Live-Test, Anleitungen)
+- [ ] `INSTALLATION.md` Schritt für Schritt durchgegangen, `FEHLERBEHEBUNG.md` griffbereit
+- [ ] `/systemcheck` als Admin: alle Checks OK (Tabellen/Items/Häuser/Jobs/Orte/Settings/Resources/Aktivitäten), Lauf in `rp_system_check_runs`
+- [ ] `/dbstatus` zeigt rp-Tabellen, letzte Migration `21_v16_systemcheck_livetest`, Charaktere, Online-Spieler
+- [ ] `/livetest` zeigt 18 Schritte; `/livetest fertig db_import` hakt ab, `/livetest offen db_import` öffnet wieder, Reset nur Owner
+- [ ] Support kann `/livetest`/`/dbstatus` sehen, aber nicht abhaken; normaler Spieler bekommt Ablehnung
+- [ ] `/backupinfo` zeigt Backup-/Update-Ablauf ohne Passwörter
