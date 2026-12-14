@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v27
+# Eisenach RP – SQL-Neuaufbau v28
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,31 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v28 Ordnungsamt Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Polizei und Bürgeramt
+gab es, aber kein Ordnungsamt. Neue eigene Resource `ordnungsamt_plus`
+(`resources/[fraktionen]/ordnungsamt_plus`), alles SQL in der einen
+Datei `sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz/orange:
+
+- **Ordnungsamt-Fraktion** `ordnungsamt` nur per `/fraktion`
+  (Bewerbung/Einladung, kein Jobcenter), 4 Ränge 15–34 Euro/Std. aus
+  SQL, Dienst am Ordnungsamt Eisenach/Gotha, qbx-Jobs-Snippet ergänzt.
+- **Ordnungs-Menü** `/ordnung` / `/ordnungsamt`: Meldung, meine
+  Meldungen, Queue, Material und Bilanz.
+- **Verstoß melden** `/ordnungmeldung [ART] TEXT`: Falschparken,
+  Lärm, Müll, Markt/Gewerbe, Hund und Baustelle mit Verwarnungsgeld
+  aus SQL, Leitstellen-Einsatz, Meldezettel-Item, `/meineordnung`.
+- **Prüfung per Spieler-Job:** Kein NPC. `/ordnungqueue`,
+  `/ordnungannehmen ID`, `/ordnungerledigen ID` nur Ordnungsamt im
+  Dienst und nur vor Ort, Stadt-Prämie nur Spielgeld, Anteil an
+  Spieler, Rest aufs Ordnungsamt-Konto, Melder wird informiert und
+  bekommt Ordnungs-Nachweis, `/ordnungbilanz`.
+- **Material:** `/ordnungmaterial` nur am Ordnungsamt mit
+  Gewichtsbeschränkung, Items Ordnungsamt-Ausweis/Meldezettel/
+  Knöllchenblock/Nachweis/Lärmmessgerät mit Bildern im Inventar.
 
 ## v27 Pflege Plus: selbst Arbeit gesucht
 

@@ -368,3 +368,12 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] Pflege im Dienst: `/pflegequeue`, `/pflegeannehmen ID`, `/pflegeerledigen ID` nur vor Ort, Gebühr/Anteil/Konto/Bürger-Info/Nachweis stimmen
 - [ ] `/pflegematerial` nur am Seniorenheim und mit Gewichtsbeschränkung
 - [ ] Items Pflege-Ausweis/Anfragezettel/Pflegeset/Pflege-Nachweis/Seniorenkarte in SQL, ox-Snippet und Bildern vorhanden
+
+## v28-Checks (Ordnungsamt Plus)
+
+- [ ] Ordnungsamt nur per `/fraktion` bewerben/annehmen, nicht im `/jobcenter`, `/dienst` am Ordnungsamt Eisenach/Gotha, Gehalt/Ränge stimmen
+- [ ] Bürger: `/ordnungmeldung falschparken TEXT`, Meldezettel-Item, `/meineordnung`, Leitstellen-Einsatz und Queue stimmen
+- [ ] Ohne Ordnungsamt im Dienst bleibt Meldung in Warteschlange, kein NPC prüft, Notfall-Hinweis 112
+- [ ] Ordnungsamt im Dienst: `/ordnungqueue`, `/ordnungannehmen ID`, `/ordnungerledigen ID` nur vor Ort, Prämie/Anteil/Konto/Melder-Info/Nachweis stimmen
+- [ ] `/ordnungmaterial` nur am Ordnungsamt, Gewichtsbeschränkung greift
+- [ ] Items Ordnungsamt-Ausweis/Meldezettel/Knöllchenblock/Nachweis/Lärmmessgerät in SQL, ox-Snippet und Bildern vorhanden

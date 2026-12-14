@@ -32,3 +32,4 @@ diese Liste aktualisiert: Erledigtes löschen, Neues eintragen.
 | Mittel | v25: Energie-Balance nach Live-Test (Tarife, Abschlag, Solar-Ertrag, Störungs-Belohnung in SQL) | Offen, v25 gebaut |
 | Mittel | v26: Bauhof-Balance nach Live-Test (Belohnungen, Pausen, Material-/Winterdienst-Werte in SQL) | Offen, v26 gebaut |
 | Mittel | v27: Pflege-Balance nach Live-Test (Gebühren, Pausen, Anteil Spieler/Fraktion in SQL) | Offen, v27 gebaut |
+| Mittel | v28: Ordnungsamt-Balance nach Live-Test (Verwarnungsgelder, Pausen, Anteil Spieler/Fraktion in SQL) | Offen, v28 gebaut |

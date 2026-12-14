@@ -180,3 +180,8 @@
 ['pflege_nachweis'] = { label = 'Pflege-Nachweis', weight = 10, stack = true, close = true, description = 'Erledigte Betreuung Eisenach RP.' },
 ['pflegeset'] = { label = 'Pflegeset', weight = 1500, stack = true, close = true, description = 'Material fuer Betreuung, /pflegequeue.' },
 ['seniorenkarte'] = { label = 'Seniorenkarte', weight = 20, stack = false, close = true, description = 'Karte Seniorenheim Eisenach/Gotha.' },
+['knoellchenblock'] = { label = 'Knoellchenblock', weight = 300, stack = true, close = true, description = 'Verwarnungen ausstellen, /ordnungqueue.' },
+['laermmessgeraet'] = { label = 'Laermmessgeraet', weight = 600, stack = false, close = true, description = 'Laerm messen Eisenach RP.' },
+['ordnung_meldezettel'] = { label = 'Ordnungs-Meldezettel', weight = 10, stack = true, close = true, description = 'Gemeldeter Verstoss, /ordnung.' },
+['ordnung_nachweis'] = { label = 'Ordnungs-Nachweis', weight = 10, stack = true, close = true, description = 'Gepruefter Verstoss Eisenach RP.' },
+['ordnungsamt_ausweis'] = { label = 'Ordnungsamt-Ausweis', weight = 20, stack = false, close = true, description = 'Dienstausweis Ordnungsamt Eisenach.' },

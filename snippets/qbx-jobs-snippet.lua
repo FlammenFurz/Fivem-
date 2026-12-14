@@ -210,4 +210,15 @@
             ['3'] = { name = 'Pflegedienst-Leitung', payment = 0, isboss = true },
         },
     },
+    ['ordnungsamt'] = {
+        label = 'Ordnungsamt Eisenach',
+        defaultDuty = false,
+        offDutyPay = false,
+        grades = {
+            ['0'] = { name = 'Ordnungsamt-Anwaerter', payment = 0 },
+            ['1'] = { name = 'Ordnungsamt-Mitarbeiter', payment = 0 },
+            ['2'] = { name = 'Ordnungsamt-Teamleiter', payment = 0 },
+            ['3'] = { name = 'Ordnungsamt-Leitung', payment = 0, isboss = true },
+        },
+    },
 }

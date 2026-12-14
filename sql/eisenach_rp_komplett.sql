@@ -5825,6 +5825,111 @@ INSERT INTO rp_migrations (`version`) VALUES ('34_v27_pflege_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+-- ============================================================
+-- v28 Ordnungsamt Plus (Migration 35_v28_ordnungsamt_plus)
+-- Ordnungsamt als Spieler-Fraktion (nur /fraktion), Verstoesse
+-- melden und vor Ort per Spieler-Job pruefen. Alles SQL, nur
+-- Spielgeld, 100% Selfmade.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_ordnung_places (
+    place_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(48) NOT NULL DEFAULT 'eisenach',
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    radius DOUBLE NOT NULL DEFAULT 25, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (place_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_ordnung_report_types (
+    type_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    fine INT NOT NULL DEFAULT 0, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (type_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_ordnung_requests (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    report_type VARCHAR(48) NOT NULL, description VARCHAR(255) NOT NULL DEFAULT '',
+    status VARCHAR(24) NOT NULL DEFAULT 'offen', fine INT NOT NULL DEFAULT 0,
+    worker_citizenid VARCHAR(64) NULL, dispatch_call_id BIGINT UNSIGNED NULL,
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    accepted_at TIMESTAMP NULL, completed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_ordnung_request_status (status, created_at),
+    KEY idx_ordnung_request_player (citizenid, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_ordnung_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL, detail VARCHAR(160) NOT NULL DEFAULT '',
+    amount INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_ordnung_log_player (citizenid, action, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_ordnung_balance (
+    faction_key VARCHAR(48) NOT NULL, balance BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (faction_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_ordnung_balance (faction_key, balance) VALUES ('ordnungsamt', 0)
+ON DUPLICATE KEY UPDATE faction_key=VALUES(faction_key);
+INSERT INTO rp_ordnung_places (place_key,label,city_key,x,y,z,radius,sort_order) VALUES
+('ordnungsamt_eisenach','Ordnungsamt Eisenach','eisenach',-540,-210,37.6,30,1),
+('ordnungsamt_gotha','Ordnungsamt Gotha','gotha',1830,3680,32.5,30,2)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_ordnung_report_types (type_key,label,fine,sort_order,active) VALUES
+('falschparken','Falschparken',35,1,1),
+('laerm','Laermbelaestigung',50,2,1),
+('muell','Muell / illegale Ablagerung',40,3,1),
+('markt','Markt / Gewerbe ohne Erlaubnis',60,4,1),
+('hund','Hund ohne Leine / Kot',30,5,1),
+('baustelle','Baustelle nicht gesichert',75,6,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),fine=VALUES(fine),sort_order=VALUES(sort_order),active=VALUES(active);
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES
+('ordnungsamt','Ordnungsamt Eisenach','civil',1,-540.0,-210.0,37.6)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=71,
+    `description`='Ordnungsamt Eisenach/Gotha: Verstoesse pruefen, Knoellchen, Markt- und Laermkontrolle. Nur per /fraktion, kein Jobcenter.'
+    WHERE `name`='ordnungsamt';
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES
+('ordnungsamt',0,'Ordnungsamt-Anwaerter',15.00,0),
+('ordnungsamt',1,'Ordnungsamt-Mitarbeiter',21.00,0),
+('ordnungsamt',2,'Ordnungsamt-Teamleiter',27.00,0),
+('ordnungsamt',3,'Ordnungsamt-Leitung',34.00,1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('ordnung_place_distance','25','number','Naehe zum Ordnungsamt in Metern'),
+('ordnung_report_max_open','3','number','Maximale offene Ordnungsmeldungen je Spieler'),
+('ordnung_report_cooldown_minutes','10','number','Pause Ordnungsmeldung in Minuten'),
+('ordnung_material_cooldown_minutes','30','number','Pause Ordnungsmaterial abholen in Minuten'),
+('ordnung_check_distance','25','number','Pruefung nur vor Ort in Metern'),
+('ordnung_worker_share_percent','50','number','Anteil Ordnungsamt-Spieler Prozent, Rest Konto')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('ordnungsamt_ausweis','Ordnungsamt-Ausweis','Dienstausweis Ordnungsamt Eisenach.','ordnung',20,0,0,'ordnungsamt_ausweis.svg',0,1),
+('ordnung_meldezettel','Ordnungs-Meldezettel','Gemeldeter Verstoss, /ordnung.','ordnung',10,0,0,'ordnung_meldezettel.svg',1,1),
+('knoellchenblock','Knoellchenblock','Verwarnungen ausstellen, /ordnungqueue.','ordnung',300,0,0,'knoellchenblock.svg',1,1),
+('ordnung_nachweis','Ordnungs-Nachweis','Gepruefter Verstoss Eisenach RP.','ordnung',10,0,0,'ordnung_nachweis.svg',1,1),
+('laermmessgeraet','Laermmessgeraet','Laerm messen Eisenach RP.','ordnung',600,150,30,'laermmessgeraet.svg',0,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('ordnung','Ordnungsamt','fa-solid fa-scale-balanced','/ordnung',39),
+('ordnungqueue','Ordnungs Queue','fa-solid fa-triangle-exclamation','/ordnungqueue',40)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v28_haupt_1','haupt','Ordnungsamt','Verstoss melden und pruefen','O','ordnung',1301),
+('v28_stadt_1','stadt','Ordnungsamt Eisenach/Gotha','Meldung und Material','O','ordnung',1301),
+('v28_stadt_2','stadt','Verstoss melden','Falschparken Laerm Muell','V','ordnungmeldung',1302),
+('v28_fraktion_1','fraktion','Ordnungs Queue','Annehmen und pruefen','O','ordnungqueue',1301),
+('v28_job_1','job','Ordnungs Queue','Nur Ordnungsamt im Dienst','O','ordnungqueue',1301),
+('v28_charakter_1','charakter','Meine Ordnungsmeldungen','Offen und erledigt','O','meineordnung',1301),
+('v28_handy_1','handy','Ordnungsamt','Verstoss melden','O','ordnung',1301),
+('v28_handy_2','handy','Ordnungs-Bilanz','Meldungen und Pruefungen','O','ordnungbilanz',1302)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('fraktionen','ordnungsamt_plus','resources/[fraktionen]/ordnungsamt_plus',62)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('35_v28_ordnungsamt_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.
