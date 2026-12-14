@@ -142,7 +142,7 @@ RegisterCommand('haus', function(src)
         local open = MySQL.scalar.await('SELECT COALESCE(SUM(amount),0) FROM rp_house_payments WHERE house_id = ? AND paid_at IS NULL', { h.id }) or 0
         notify(src, h.address .. ' | offene Raten: ' .. euro(open) .. ' | Nebenkosten/Monat: ' .. euro(h.monthly_costs))
     end
-    notify(src, '/hausrate zahlen, /hausschluessel ID, /hausverkauf bank, /alarmanlage')
+    notify(src, '/hausbetreten /hauslager /kleiderschrank /moebel katalog /hausrate /hausschluessel ID /hausverkauf bank /alarmanlage')
 end, false)
 RegisterCommand('hausrate', function(src)
     local citizenid = cid(src); if not citizenid then return end
@@ -154,7 +154,15 @@ RegisterCommand('hausrate', function(src)
     else notify(src, 'Nicht genug Guthaben: ' .. euro(pay.amount), 'error') end
 end, false)
 RegisterCommand('hausschluessel', function(src, args)
-    local citizenid = cid(src); local target = tonumber(args[1]) or 0; local tc = cid(target)
+    local citizenid = cid(src)
+    if args[1] == 'entfernen' then
+        local target = tonumber(args[2]) or 0; local tc = cid(target)
+        local own = citizenid and MySQL.single.await('SELECT * FROM rp_houses WHERE owner_citizenid = ? ORDER BY id LIMIT 1', { citizenid })
+        if not own or not tc then notify(src, '/hausschluessel entfernen ID', 'error') return end
+        MySQL.update.await('DELETE FROM rp_house_keys WHERE house_id = ? AND citizenid = ?', { own.id, tc })
+        notify(src, 'Schluessel entzogen fuer ' .. own.address, 'success'); return
+    end
+    local target = tonumber(args[1]) or 0; local tc = cid(target)
     if not citizenid or not tc then notify(src, '/hausschluessel ID', 'error') return end
     local house = MySQL.single.await('SELECT * FROM rp_houses WHERE owner_citizenid = ? ORDER BY id LIMIT 1', { citizenid })
     if not house then notify(src, 'Du besitzt kein Haus.', 'error') return end
@@ -170,6 +178,9 @@ RegisterCommand('hausverkauf', function(src, args)
         local payout = math.floor(tonumber(house.price) * Config.ResellBankPercent / 100)
         MySQL.update.await('UPDATE rp_houses SET owner_citizenid = NULL WHERE id = ?', { house.id })
         MySQL.update.await('DELETE FROM rp_house_keys WHERE house_id = ?', { house.id })
+        MySQL.update.await('DELETE FROM rp_house_storage WHERE house_id = ?', { house.id })
+        MySQL.update.await('DELETE FROM rp_house_wardrobe WHERE house_id = ?', { house.id })
+        MySQL.update.await('DELETE FROM rp_house_furniture WHERE house_id = ?', { house.id })
         MySQL.update.await('DELETE FROM rp_house_payments WHERE house_id = ? AND paid_at IS NULL', { house.id })
         addMoney(citizenid, 'balance', payout, 'Hausverkauf Bank ' .. house.address)
         notify(src, 'Haus an Bank verkauft: +' .. euro(payout), 'success')
@@ -187,4 +198,218 @@ RegisterCommand('alarmanlage', function(src)
         MySQL.update.await('UPDATE rp_houses SET alarm = 1 WHERE id = ?', { house.id })
         notify(src, 'Alarmanlage eingebaut (2.500 Euro).', 'success')
     else notify(src, 'Kosten: 2.500 Euro.', 'error') end
+end, false)
+
+-- ---------------------------------------------------------------------------
+-- v2: Innenraum, Lager, Kleiderschrank und Moebel (alles SQL)
+-- ---------------------------------------------------------------------------
+local insideHouse = {}
+
+local function dailyProgress(citizenid, key, amount)
+    pcall(function() exports.eisenach_wirtschaft:AddDailyProgress(citizenid, key, amount or 1) end)
+end
+
+local function houseAccess(citizenid, houseId)
+    return MySQL.single.await([[SELECT h.* FROM rp_houses h
+        WHERE h.id = ? AND (h.owner_citizenid = ? OR EXISTS (
+            SELECT 1 FROM rp_house_keys k WHERE k.house_id = h.id AND k.citizenid = ?))]],
+        { houseId, citizenid, citizenid })
+end
+
+local function currentHouse(src, citizenid, ownerOnly)
+    if insideHouse[src] then
+        local house = houseAccess(citizenid, insideHouse[src])
+        if house and (not ownerOnly or house.owner_citizenid == citizenid) then return house end
+        return nil
+    end
+    local rows = MySQL.query.await([[SELECT h.* FROM rp_houses h
+        WHERE h.owner_citizenid = ? OR EXISTS (
+            SELECT 1 FROM rp_house_keys k WHERE k.house_id = h.id AND k.citizenid = ?)
+        ORDER BY h.id]], { citizenid, citizenid }) or {}
+    local c = GetEntityCoords(GetPlayerPed(src))
+    local best, bestDist
+    for _, house in ipairs(rows) do
+        if not ownerOnly or house.owner_citizenid == citizenid then
+            local dx, dy, dz = c.x - house.x, c.y - house.y, c.z - house.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if dist <= Config.EnterDistance and (not bestDist or dist < bestDist) then
+                best, bestDist = house, dist
+            end
+        end
+    end
+    return best
+end
+
+local function validItem(item)
+    return type(item) == 'string' and #item >= 2 and #item <= 64 and item:match('^[%w_%-]+$') ~= nil
+end
+
+RegisterCommand('hausbetreten', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    if insideHouse[src] then notify(src, 'Du bist schon im Haus. /hausverlassen', 'warning') return end
+    local house = currentHouse(src, citizenid, false)
+    if not house then notify(src, 'Kein eigenes Haus mit Schluessel in der Naehe.', 'error') return end
+    insideHouse[src] = house.id
+    SetPlayerRoutingBucket(src, 10000 + house.id)
+    SetEntityCoords(GetPlayerPed(src), Config.Interior.x, Config.Interior.y, Config.Interior.z, false, false, false, false)
+    SetEntityHeading(GetPlayerPed(src), Config.Interior.heading)
+    local furniture = MySQL.query.await([[SELECT f.slot, c.label, c.model
+        FROM rp_house_furniture f JOIN rp_furniture_catalog c ON c.id = f.furniture_id
+        WHERE f.house_id = ? ORDER BY f.slot]], { house.id }) or {}
+    TriggerClientEvent('eisenach_housing:furniture', src, furniture)
+    notify(src, 'Willkommen zuhause: ' .. house.address .. ' | /hauslager /kleiderschrank /moebel /hausverlassen', 'success')
+    dailyProgress(citizenid, 'haus', 1)
+end, false)
+
+RegisterCommand('hausverlassen', function(src)
+    local citizenid = cid(src); if not citizenid or not insideHouse[src] then return end
+    local house = MySQL.single.await('SELECT * FROM rp_houses WHERE id = ?', { insideHouse[src] })
+    insideHouse[src] = nil
+    SetPlayerRoutingBucket(src, 0)
+    TriggerClientEvent('eisenach_housing:furniture', src, {})
+    if house then SetEntityCoords(GetPlayerPed(src), house.x, house.y, house.z + 1.0, false, false, false, false) end
+    notify(src, 'Haus verlassen.')
+end, false)
+
+AddEventHandler('playerDropped', function()
+    insideHouse[source] = nil
+end)
+
+RegisterCommand('hauslager', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    if not cooldown(src, 'hauslager', 2) then notify(src, 'Bitte kurz warten.', 'warning') return end
+    local house = currentHouse(src, citizenid, false)
+    if not house then notify(src, 'Du musst an/in deinem Haus sein.', 'error') return end
+    local action = args[1]
+    if action == 'einlagern' or action == 'entnehmen' then
+        local item = args[2] or ''
+        local amount = math.floor(tonumber(args[3]) or 0)
+        if not validItem(item) or amount < 1 or amount > 100 then
+            notify(src, '/hauslager einlagern|entnehmen ITEM ANZAHL (1-100)', 'error') return
+        end
+        if action == 'einlagern' then
+            local used = tonumber(MySQL.scalar.await('SELECT COALESCE(SUM(amount),0) FROM rp_house_storage WHERE house_id = ?', { house.id })) or 0
+            local capacity = math.max(1, tonumber(house.rooms) or 1) * Config.StoragePerRoom
+            if used + amount > capacity then notify(src, 'Lager voll: ' .. used .. '/' .. capacity, 'error') return end
+            local changed = MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - ? WHERE citizenid = ? AND item = ? AND amount >= ?',
+                { amount, citizenid, item, amount })
+            if not changed or changed == 0 then notify(src, 'Item nicht ausreichend im Inventar.', 'error') return end
+            local ok = MySQL.transaction.await({
+                { query = 'INSERT INTO rp_house_storage (house_id, item, amount) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = amount + VALUES(amount)',
+                  values = { house.id, item, amount } },
+                { query = 'INSERT INTO rp_logs (category, citizenid, message) VALUES (?, ?, ?)',
+                  values = { 'hauslager', citizenid, ('Einlagern Haus %d: %s x%d'):format(house.id, item, amount) } },
+            })
+            if not ok then
+                MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount + ? WHERE citizenid = ? AND item = ?', { amount, citizenid, item })
+                notify(src, 'Einlagern fehlgeschlagen, Item zurueckgegeben.', 'error') return
+            end
+            notify(src, item .. ' x' .. amount .. ' eingelagert.', 'success')
+        else
+            local changed = MySQL.update.await('UPDATE rp_house_storage SET amount = amount - ? WHERE house_id = ? AND item = ? AND amount >= ?',
+                { amount, house.id, item, amount })
+            if not changed or changed == 0 then notify(src, 'Item nicht ausreichend im Hauslager.', 'error') return end
+            local ok = MySQL.transaction.await({
+                { query = 'INSERT INTO rp_inventory_extra (citizenid, item, amount) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = amount + VALUES(amount)',
+                  values = { citizenid, item, amount } },
+                { query = 'INSERT INTO rp_logs (category, citizenid, message) VALUES (?, ?, ?)',
+                  values = { 'hauslager', citizenid, ('Entnehmen Haus %d: %s x%d'):format(house.id, item, amount) } },
+            })
+            if not ok then
+                MySQL.update.await('UPDATE rp_house_storage SET amount = amount + ? WHERE house_id = ? AND item = ?', { amount, house.id, item })
+                notify(src, 'Entnehmen fehlgeschlagen, Item bleibt im Lager.', 'error') return
+            end
+            notify(src, item .. ' x' .. amount .. ' entnommen.', 'success')
+        end
+        dailyProgress(citizenid, 'haus', 1)
+        return
+    end
+    local rows = MySQL.query.await('SELECT item, amount FROM rp_house_storage WHERE house_id = ? AND amount > 0 ORDER BY item', { house.id }) or {}
+    local used = tonumber(MySQL.scalar.await('SELECT COALESCE(SUM(amount),0) FROM rp_house_storage WHERE house_id = ?', { house.id })) or 0
+    notify(src, ('Hauslager %s: %d/%d belegt'):format(house.address, used, math.max(1, tonumber(house.rooms) or 1) * Config.StoragePerRoom))
+    if #rows == 0 then notify(src, 'Lager ist leer. /hauslager einlagern ITEM ANZAHL') end
+    for _, row in ipairs(rows) do notify(src, row.item .. ' x' .. row.amount) end
+end, false)
+
+RegisterCommand('kleiderschrank', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    local house = currentHouse(src, citizenid, false)
+    if not house then notify(src, 'Du musst an/in deinem Haus sein.', 'error') return end
+    local action, name = args[1], args[2]
+    if action == 'speichern' and name then
+        local outfit = MySQL.single.await('SELECT name FROM rp_outfits WHERE citizenid = ? AND LOWER(name) = LOWER(?)', { citizenid, name })
+        if not outfit then notify(src, 'Outfit besitzt du nicht. Siehe /outfit liste', 'error') return end
+        MySQL.insert.await('INSERT IGNORE INTO rp_house_wardrobe (house_id, citizenid, outfit_name) VALUES (?, ?, ?)',
+            { house.id, citizenid, outfit.name })
+        notify(src, 'Outfit im Kleiderschrank gespeichert: ' .. outfit.name, 'success')
+    elseif action == 'laden' and name then
+        local row = MySQL.single.await([[SELECT w.outfit_name FROM rp_house_wardrobe w
+            JOIN rp_outfits o ON o.citizenid = w.citizenid AND o.name = w.outfit_name
+            WHERE w.house_id = ? AND w.citizenid = ? AND LOWER(w.outfit_name) = LOWER(?)]],
+            { house.id, citizenid, name })
+        if not row then notify(src, 'Outfit nicht im Kleiderschrank.', 'error') return end
+        MySQL.update.await('UPDATE rp_characters SET current_outfit = ? WHERE citizenid = ?', { row.outfit_name, citizenid })
+        notify(src, 'Outfit angezogen: ' .. row.outfit_name, 'success')
+    else
+        local rows = MySQL.query.await('SELECT outfit_name FROM rp_house_wardrobe WHERE house_id = ? AND citizenid = ? ORDER BY outfit_name',
+            { house.id, citizenid }) or {}
+        notify(src, 'Kleiderschrank: ' .. (#rows > 0 and table.concat((function()
+            local names = {}; for _, r in ipairs(rows) do names[#names + 1] = r.outfit_name end; return names
+        end)(), ', ') or 'leer'))
+        notify(src, '/kleiderschrank speichern NAME | /kleiderschrank laden NAME')
+    end
+end, false)
+
+RegisterCommand('moebel', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    if not cooldown(src, 'moebel', 2) then notify(src, 'Bitte kurz warten.', 'warning') return end
+    local house = currentHouse(src, citizenid, false)
+    if not house then notify(src, 'Du musst an/in deinem Haus sein.', 'error') return end
+    if args[1] == 'kaufen' and args[2] then
+        if house.owner_citizenid ~= citizenid then notify(src, 'Nur der Hauseigentuemer kann Moebel kaufen.', 'error') return end
+        local item = MySQL.single.await('SELECT * FROM rp_furniture_catalog WHERE id = ? AND active = 1', { args[2] })
+        if not item then notify(src, 'Moebel nicht gefunden. /moebel katalog', 'error') return end
+        local count = tonumber(MySQL.scalar.await('SELECT COUNT(*) FROM rp_house_furniture WHERE house_id = ?', { house.id })) or 0
+        local capacity = math.max(1, tonumber(house.rooms) or 1) * Config.MaxFurniturePerRoom
+        if count >= capacity then notify(src, 'Moebel-Limit erreicht: ' .. count .. '/' .. capacity, 'error') return end
+        if not removeMoney(citizenid, 'balance', tonumber(item.price), 'Moebel ' .. item.label) then
+            notify(src, 'Preis: ' .. euro(item.price), 'error') return
+        end
+        local nextSlot = tonumber(MySQL.scalar.await('SELECT COALESCE(MAX(slot),0) + 1 FROM rp_house_furniture WHERE house_id = ?', { house.id })) or 1
+        local ok, inserted = pcall(function()
+            return MySQL.insert.await('INSERT INTO rp_house_furniture (house_id, furniture_id, slot, bought_by) VALUES (?, ?, ?, ?)',
+                { house.id, item.id, nextSlot, citizenid })
+        end)
+        if not ok or not inserted then
+            addMoney(citizenid, 'balance', tonumber(item.price), 'Rueckerstattung Moebel')
+            notify(src, 'Kauf fehlgeschlagen, Geld zurueckgegeben.', 'error') return
+        end
+        notify(src, item.label .. ' gekauft und aufgestellt.', 'success')
+        if insideHouse[src] then
+            local furniture = MySQL.query.await([[SELECT f.slot, c.label, c.model FROM rp_house_furniture f
+                JOIN rp_furniture_catalog c ON c.id = f.furniture_id WHERE f.house_id = ? ORDER BY f.slot]], { house.id }) or {}
+            TriggerClientEvent('eisenach_housing:furniture', src, furniture)
+        end
+    elseif args[1] == 'entfernen' then
+        if house.owner_citizenid ~= citizenid then notify(src, 'Nur der Hauseigentuemer.', 'error') return end
+        local row = MySQL.single.await([[SELECT f.id, c.label, c.price FROM rp_house_furniture f
+            JOIN rp_furniture_catalog c ON c.id = f.furniture_id
+            WHERE f.house_id = ? AND f.slot = ?]], { house.id, tonumber(args[2]) or 0 })
+        if not row then notify(src, '/moebel entfernen SLOT', 'error') return end
+        local changed = MySQL.update.await('DELETE FROM rp_house_furniture WHERE id = ? AND house_id = ?', { row.id, house.id })
+        if changed and changed > 0 then
+            local refund = math.floor(tonumber(row.price) * 0.4 * 100) / 100
+            addMoney(citizenid, 'balance', refund, 'Moebel-Verkauf ' .. row.label)
+            notify(src, row.label .. ' entfernt, Rueckgabe ' .. euro(refund), 'success')
+        end
+    elseif args[1] == 'katalog' then
+        local rows = MySQL.query.await('SELECT * FROM rp_furniture_catalog WHERE active = 1 ORDER BY price') or {}
+        for _, row in ipairs(rows) do notify(src, row.id .. ' - ' .. row.label .. ' - ' .. euro(row.price) .. ' (/moebel kaufen ' .. row.id .. ')') end
+    else
+        local rows = MySQL.query.await([[SELECT f.slot, c.label FROM rp_house_furniture f
+            JOIN rp_furniture_catalog c ON c.id = f.furniture_id WHERE f.house_id = ? ORDER BY f.slot]], { house.id }) or {}
+        notify(src, 'Moebel in ' .. house.address .. ': ' .. #rows)
+        for _, row in ipairs(rows) do notify(src, 'Slot ' .. row.slot .. ': ' .. row.label) end
+        notify(src, '/moebel katalog | /moebel kaufen ID | /moebel entfernen SLOT')
+    end
 end, false)

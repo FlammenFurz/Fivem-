@@ -49,3 +49,42 @@ RegisterNetEvent('eisenach_housing:list', function(rows)
     lib.registerContext({ id = 'haeuser', title = 'Haeuser Eisenach (alle kaufbar)', options = options })
     lib.showContext('haeuser')
 end)
+
+-- Moebel im generischen Innenraum anzeigen (Daten kommen serverseitig aus SQL)
+local furnitureObjects = {}
+local function clearFurniture()
+    for _, object in ipairs(furnitureObjects) do
+        if DoesEntityExist(object) then DeleteObject(object) end
+    end
+    furnitureObjects = {}
+end
+RegisterNetEvent('eisenach_housing:furniture', function(rows)
+    clearFurniture()
+    CreateThread(function()
+        for _, row in ipairs(rows or {}) do
+            local model = GetHashKey(row.model)
+            RequestModel(model)
+            local timeout = 0
+            while not HasModelLoaded(model) and timeout < 100 do Wait(10); timeout = timeout + 1 end
+            if HasModelLoaded(model) then
+                local slot = tonumber(row.slot) or 1
+                local column = (slot - 1) % 6
+                local line = math.floor((slot - 1) / 6)
+                local object = CreateObject(model,
+                    Config.Interior.x - 4.0 + column * 1.6,
+                    Config.Interior.y + 2.0 + line * 1.6,
+                    Config.Interior.z,
+                    false, false, false)
+                if object ~= 0 then
+                    SetEntityHeading(object, 180.0)
+                    FreezeEntityPosition(object, true)
+                    furnitureObjects[#furnitureObjects + 1] = object
+                end
+                SetModelAsNoLongerNeeded(model)
+            end
+        end
+    end)
+end)
+AddEventHandler('onResourceStop', function(resource)
+    if resource == GetCurrentResourceName() then clearFurniture() end
+end)

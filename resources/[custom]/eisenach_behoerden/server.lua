@@ -109,6 +109,24 @@ RegisterCommand('leitstelle', function(src, args)
         for _, c in ipairs(calls) do notify(src, '#' .. c.id .. ' [' .. c.agency .. '] P' .. c.priority .. ' ' .. c.description) end
     end
 end, false)
+local function scheduleRingTimeout(callId, callerCitizenid)
+    SetTimeout((Config.RingSeconds or 25) * 1000, function()
+        local changed = MySQL.update.await([[UPDATE rp_phone_calls SET status = 'verpasst', ended_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND status = 'klingelt']], { callId })
+        if changed and changed > 0 then
+            local callerSrc = srcByCitizen(callerCitizenid)
+            if callerSrc then
+                TriggerClientEvent('eisenach_behoerden:callState', callerSrc, 'Anruf nicht angenommen.', 'ended')
+            end
+        end
+    end)
+end
+local function isBusy(citizenid)
+    local count = MySQL.scalar.await([[SELECT COUNT(*) FROM rp_phone_calls
+        WHERE status IN ('klingelt', 'verbunden')
+          AND (from_citizenid = ? OR to_citizenid = ?)]], { citizenid, citizenid }) or 0
+    return tonumber(count) > 0
+end
 -- Anruf an 110/112: kommt bei der Leitstelle an, sonst alle Diensthabenden
 local function emergencyCall(src, number, description)
     local citizenid = cid(src); if not citizenid then return end
@@ -117,7 +135,7 @@ local function emergencyCall(src, number, description)
     local c = GetEntityCoords(GetPlayerPed(src))
     local callId = MySQL.insert.await('INSERT INTO rp_dispatch_calls (agency, caller_citizenid, description, priority, x, y, z) VALUES (?, ?, ?, 1, ?, ?, ?)',
         { info.agency, citizenid, description ~= '' and description or ('Notruf ' .. number), c.x, c.y, c.z })
-    MySQL.insert.await('INSERT INTO rp_phone_calls (from_citizenid, to_number, agency, status) VALUES (?, ?, ?, ?)',
+    local phoneCallId = MySQL.insert.await('INSERT INTO rp_phone_calls (from_citizenid, to_number, agency, status) VALUES (?, ?, ?, ?)',
         { citizenid, number, info.agency, 'klingelt' })
     notify(src, 'Notruf ' .. number .. ' wird verbunden ... Einsatz #' .. callId)
     local dispatcher = MySQL.single.await('SELECT * FROM rp_dispatchers WHERE agency = ?', { info.agency })
@@ -125,7 +143,7 @@ local function emergencyCall(src, number, description)
     if dispatcher then
         local ds = srcByCitizen(dispatcher.citizenid)
         if ds then
-            TriggerClientEvent('eisenach_behoerden:ring', ds, GetPlayerName(src) or citizenid, number)
+            TriggerClientEvent('eisenach_behoerden:ring', ds, GetPlayerName(src) or citizenid, number, phoneCallId)
             rang = rang + 1
         end
     end
@@ -133,15 +151,16 @@ local function emergencyCall(src, number, description)
         for _, s in ipairs(GetPlayers()) do
             local t = tonumber(s)
             if onDuty(t, info.agency) then
-                TriggerClientEvent('eisenach_behoerden:ring', t, GetPlayerName(src) or citizenid, number)
+                TriggerClientEvent('eisenach_behoerden:ring', t, GetPlayerName(src) or citizenid, number, phoneCallId)
                 rang = rang + 1
             end
         end
     end
     if rang == 0 then
         notify(src, 'Gerade ist keine Einheit im Dienst. Dein Notruf wurde als Einsatz #' .. callId .. ' gespeichert.', 'warning')
-        MySQL.update.await("UPDATE rp_phone_calls SET status = 'verpasst', ended_at = CURRENT_TIMESTAMP WHERE agency = ? AND status = 'klingelt'", { info.agency })
+        MySQL.update.await("UPDATE rp_phone_calls SET status = 'verpasst', ended_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'klingelt'", { phoneCallId })
     end
+    if rang > 0 then scheduleRingTimeout(phoneCallId, citizenid) end
     log('notruf', citizenid, number .. ' Einsatz #' .. callId)
 end
 RegisterCommand('110', function(src, args) emergencyCall(src, '110', table.concat(args, ' ')) end, false)
@@ -156,14 +175,19 @@ RegisterCommand('anrufen', function(src, args)
     local number = args[1] or ''
     if number == '110' or number == '112' then emergencyCall(src, number, '') return end
     local citizenid = cid(src); if not citizenid then return end
+    if not cooldown(src, 'anrufen', 10) then notify(src, 'Bitte kurz warten.', 'warning') return end
     local target = MySQL.single.await('SELECT citizenid FROM rp_characters WHERE phone = ?', { number })
     if not target then notify(src, 'Nummer nicht vergeben.', 'error') return end
+    if target.citizenid == citizenid then notify(src, 'Du kannst dich nicht selbst anrufen.', 'error') return end
+    if isBusy(citizenid) then notify(src, 'Du bist schon in einem Anruf. /auflegen', 'warning') return end
+    if isBusy(target.citizenid) then notify(src, 'Teilnehmer ist besetzt.', 'warning') return end
     local ts = srcByCitizen(target.citizenid)
-    MySQL.insert.await('INSERT INTO rp_phone_calls (from_citizenid, to_number, to_citizenid, status) VALUES (?, ?, ?, ?)',
+    local phoneCallId = MySQL.insert.await('INSERT INTO rp_phone_calls (from_citizenid, to_number, to_citizenid, status) VALUES (?, ?, ?, ?)',
         { citizenid, number, target.citizenid, ts and 'klingelt' or 'verpasst' })
     if ts then
-        TriggerClientEvent('eisenach_behoerden:ring', ts, GetPlayerName(src) or citizenid, number)
-        notify(src, 'Es klingelt ...')
+        TriggerClientEvent('eisenach_behoerden:ring', ts, GetPlayerName(src) or citizenid, number, phoneCallId)
+        scheduleRingTimeout(phoneCallId, citizenid)
+        notify(src, 'Es klingelt ... /auflegen zum Abbrechen')
     else
         notify(src, 'Teilnehmer nicht erreichbar.', 'warning')
     end
@@ -173,27 +197,53 @@ RegisterCommand('annehmen', function(src)
     local call = MySQL.single.await([[SELECT * FROM rp_phone_calls WHERE status = 'klingelt'
         AND (to_citizenid = ? OR agency = ?) ORDER BY id DESC LIMIT 1]], { citizenid, agency })
     if not call then notify(src, 'Kein eingehender Anruf.') return end
-    MySQL.update.await("UPDATE rp_phone_calls SET status = 'verbunden', to_citizenid = ? WHERE id = ?", { citizenid, call.id })
+    local claimed = MySQL.update.await([[UPDATE rp_phone_calls SET status = 'verbunden', to_citizenid = ?
+        WHERE id = ? AND status = 'klingelt']], { citizenid, call.id })
+    if not claimed or claimed == 0 then notify(src, 'Anruf wurde schon angenommen oder beendet.', 'warning') return end
     local callerSrc = srcByCitizen(call.from_citizenid)
     notify(src, 'Verbunden. Sprich ueber Voice-Chat. /auflegen zum Beenden.', 'success')
-    if callerSrc then TriggerClientEvent('eisenach_behoerden:callState', callerSrc, 'Leitstelle/Teilnehmer hat angenommen. Sprich ueber Voice-Chat.') end
+    TriggerClientEvent('eisenach_behoerden:callState', src, 'Verbunden - Voice-Chat aktiv. /auflegen', 'connected')
+    if callerSrc then TriggerClientEvent('eisenach_behoerden:callState', callerSrc, 'Leitstelle/Teilnehmer hat angenommen. Voice-Chat aktiv. /auflegen', 'connected') end
 end, false)
 RegisterCommand('ablehnen', function(src)
     local citizenid = cid(src); local agency = agencyOfJob(jobOf(src))
-    MySQL.update.await([[UPDATE rp_phone_calls SET status = 'abgelehnt', ended_at = CURRENT_TIMESTAMP
-        WHERE status = 'klingelt' AND (to_citizenid = ? OR agency = ?)]], { citizenid, agency })
+    local call = MySQL.single.await([[SELECT * FROM rp_phone_calls WHERE status = 'klingelt'
+        AND (to_citizenid = ? OR agency = ?) ORDER BY id DESC LIMIT 1]], { citizenid, agency })
+    if not call then notify(src, 'Kein eingehender Anruf.') return end
+    local changed = MySQL.update.await([[UPDATE rp_phone_calls SET status = 'abgelehnt', ended_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND status = 'klingelt']], { call.id })
+    TriggerClientEvent('eisenach_behoerden:callState', src, 'Anruf abgelehnt.', 'ended')
+    if changed and changed > 0 then
+        local callerSrc = srcByCitizen(call.from_citizenid)
+        if callerSrc then TriggerClientEvent('eisenach_behoerden:callState', callerSrc, 'Anruf wurde abgelehnt.', 'ended') end
+    end
     notify(src, 'Anruf abgelehnt.')
 end, false)
 RegisterCommand('auflegen', function(src)
     local citizenid = cid(src)
-    MySQL.update.await([[UPDATE rp_phone_calls SET status = 'beendet', ended_at = CURRENT_TIMESTAMP
-        WHERE status = 'verbunden' AND (from_citizenid = ? OR to_citizenid = ?)]], { citizenid, citizenid })
-    notify(src, 'Aufgelegt.')
+    local call = MySQL.single.await([[SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS duration_sec
+        FROM rp_phone_calls WHERE status IN ('klingelt', 'verbunden')
+        AND (from_citizenid = ? OR to_citizenid = ?) ORDER BY id DESC LIMIT 1]], { citizenid, citizenid })
+    if not call then notify(src, 'Kein aktiver Anruf.') return end
+    local changed = MySQL.update.await([[UPDATE rp_phone_calls SET status = 'beendet', ended_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND status IN ('klingelt', 'verbunden')]], { call.id })
+    TriggerClientEvent('eisenach_behoerden:callState', src, 'Aufgelegt.', 'ended')
+    if changed and changed > 0 then
+        local otherCitizen = call.from_citizenid == citizenid and call.to_citizenid or call.from_citizenid
+        local otherSrc = otherCitizen and srcByCitizen(otherCitizen)
+        if otherSrc then
+            TriggerClientEvent('eisenach_behoerden:callState', otherSrc,
+                'Gegenueber hat aufgelegt. Dauer ca. ' .. (call.duration_sec or 0) .. ' Sek.', 'ended')
+        end
+    end
+    notify(src, 'Aufgelegt. Dauer ca. ' .. (call.duration_sec or 0) .. ' Sek.')
 end, false)
 RegisterCommand('anrufe', function(src)
     local citizenid = cid(src); if not citizenid then return end
     local rows = MySQL.query.await('SELECT * FROM rp_phone_calls WHERE from_citizenid = ? OR to_citizenid = ? ORDER BY id DESC LIMIT 8', { citizenid, citizenid }) or {}
-    notify(src, 'Letzte Anrufe: ' .. #rows)
+    local missed = MySQL.scalar.await([[SELECT COUNT(*) FROM rp_phone_calls
+        WHERE to_citizenid = ? AND status = 'verpasst']], { citizenid }) or 0
+    notify(src, 'Letzte Anrufe: ' .. #rows .. ' | Verpasst gesamt: ' .. missed)
     for _, r in ipairs(rows) do notify(src, r.to_number .. ' - ' .. r.status) end
 end, false)
 -- Einsaetze / Einheitenstatus

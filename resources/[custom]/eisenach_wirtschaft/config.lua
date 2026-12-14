@@ -15,3 +15,8 @@ Config.Restaurant = { x = -560.0, y = -260.0, z = 38.0, dishes = {
 Config.ChristmasMarket = { enabled = true, x = -540.0, y = -230.0, z = 38.0, openHour = 10, closeHour = 22 }
 Config.PetShop = { x = -700.0, y = -1000.0, z = 29.0, dog = 450, cat = 250 }
 Config.Workbench = { x = -347.0, y = -133.0, z = 39.0 }
+
+Config.SupplyDeliveryMinutes = 10
+Config.SupplyMaxAmount = 500
+Config.CompanyNpcSalePercent = 80
+Config.CompanySaleCooldownSec = 60

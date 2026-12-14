@@ -145,3 +145,19 @@ end, false)
 RegisterCommand('spielerliste', function(src)
     notify(src, 'Spieler online: ' .. #GetPlayers())
 end, false)
+
+RegisterCommand('orte', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    local c = GetEntityCoords(GetPlayerPed(src))
+    local nearest, nearestDist
+    for _, place in ipairs(Config.Places) do
+        local dx, dy, dz = c.x - place.x, c.y - place.y, c.z - place.z
+        local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+        notify(src, place.name .. ' - ' .. math.floor(dist) .. ' m')
+        if not nearestDist or dist < nearestDist then nearest, nearestDist = place, dist end
+    end
+    if nearest and nearestDist <= 30.0 and cooldown(src, 'stadt_ort', 300) then
+        pcall(function() exports.eisenach_wirtschaft:AddDailyProgress(citizenid, 'stadt', 1) end)
+        notify(src, 'Tagesaufgabe Stadt: ' .. nearest.name .. ' besucht.', 'success')
+    end
+end, false)

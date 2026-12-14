@@ -180,7 +180,13 @@ RegisterCommand('handy', function(src)
     local citizenid = cid(src); if not citizenid then return end
     local ch = MySQL.single.await('SELECT * FROM rp_characters WHERE citizenid = ?', { citizenid })
     local unread = MySQL.scalar.await('SELECT COUNT(*) FROM rp_phone_messages WHERE to_citizenid = ? AND read_at IS NULL', { citizenid }) or 0
-    notify(src, ('Nummer: %s | Ungelesene SMS: %d | /sms ID TEXT, /posteingang, /anrufen NUMMER'):format(ch and ch.phone or '-', unread))
+    local missed = MySQL.scalar.await("SELECT COUNT(*) FROM rp_phone_calls WHERE to_citizenid = ? AND status = 'verpasst'", { citizenid }) or 0
+    local active = MySQL.single.await([[SELECT to_number, status FROM rp_phone_calls
+        WHERE status IN ('klingelt', 'verbunden') AND (from_citizenid = ? OR to_citizenid = ?)
+        ORDER BY id DESC LIMIT 1]], { citizenid, citizenid })
+    notify(src, ('Nummer: %s | Ungelesene SMS: %d | Verpasste Anrufe: %d'):format(ch and ch.phone or '-', unread, missed))
+    if active then notify(src, 'Aktiver Anruf: ' .. active.to_number .. ' (' .. active.status .. ') - /auflegen', 'warning') end
+    notify(src, '/anrufen NUMMER | /annehmen | /ablehnen | /auflegen | /anrufe | /sms ID TEXT | /posteingang | /110 | /112')
 end, false)
 RegisterCommand('sms', function(src, args)
     local citizenid = cid(src); local target = tonumber(args[1]) or 0; local tc = cid(target)

@@ -120,7 +120,13 @@ RegisterCommand('pacht', function(src, args)
             local active = MySQL.single.await('SELECT * FROM rp_leases WHERE business = ? AND active = 1', { l.id })
             if active then notify(src, 'Schon verpachtet.', 'error') return end
             if not removeMoney(citizenid, 'balance', l.rent, 'Pacht ' .. l.label) then notify(src, 'Pacht: ' .. euro(l.rent), 'error') return end
-            MySQL.insert.await('INSERT INTO rp_leases (business, tenant_citizenid, weekly_rent) VALUES (?, ?, ?)', { l.id, citizenid, l.rent })
+            local ok = pcall(function()
+                return MySQL.insert.await('INSERT INTO rp_leases (business, tenant_citizenid, weekly_rent) VALUES (?, ?, ?)', { l.id, citizenid, l.rent })
+            end)
+            if not ok then
+                addMoney(citizenid, 'balance', l.rent, 'Rueckerstattung Pacht')
+                notify(src, 'Betrieb wurde gerade verpachtet, Pacht zurueckgegeben.', 'error') return
+            end
             notify(src, l.label .. ' gepachtet! Umsatzanteil 70%.', 'success')
             return
         end
@@ -130,20 +136,40 @@ end, false)
 -- Marktplatz + Kleinanzeigen + News (SQL)
 RegisterCommand('marktplatz', function(src, args)
     local citizenid = cid(src); if not citizenid then return end
+    if args[1] == 'verkaufen' or args[1] == 'kaufen' then
+        if not cooldown(src, 'marktplatz', 2) then notify(src, 'Bitte kurz warten.', 'warning') return end
+    end
     if args[1] == 'verkaufen' then
         local item = args[2] or ''; local price = tonumber(args[3]) or 0
         local inv = MySQL.single.await('SELECT * FROM rp_inventory_extra WHERE citizenid = ? AND item = ? AND amount > 0', { citizenid, item })
         if not inv or price <= 0 then notify(src, '/marktplatz verkaufen ITEM PREIS (Item muss im Inventar sein)', 'error') return end
-        MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - 1 WHERE id = ?', { inv.id })
+        local changedInv = MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - 1 WHERE id = ? AND amount > 0', { inv.id })
+        if not changedInv or changedInv == 0 then notify(src, 'Item nicht mehr vorhanden.', 'error') return end
         MySQL.insert.await('INSERT INTO rp_market_listings (seller_citizenid, item, label, price) VALUES (?, ?, ?, ?)', { citizenid, item, item, price })
         notify(src, 'Angebot eingestellt: ' .. item .. ' fuer ' .. euro(price), 'success')
     elseif args[1] == 'kaufen' then
         local listing = MySQL.single.await("SELECT * FROM rp_market_listings WHERE id = ? AND status = 'offen'", { tonumber(args[2]) or 0 })
         if not listing then notify(src, 'Angebot nicht gefunden.', 'error') return end
-        if not removeMoney(citizenid, 'balance', tonumber(listing.price), 'Marktplatz-Kauf') then notify(src, 'Nicht genug Guthaben.', 'error') return end
-        MySQL.update.await("UPDATE rp_market_listings SET status = 'verkauft' WHERE id = ?", { listing.id })
+        if listing.seller_citizenid == citizenid then notify(src, 'Eigenes Angebot kannst du nicht kaufen.', 'error') return end
+        local claimed = MySQL.update.await("UPDATE rp_market_listings SET status = 'verkauft' WHERE id = ? AND status = 'offen'", { listing.id })
+        if not claimed or claimed == 0 then notify(src, 'Angebot wurde gerade verkauft.', 'error') return end
+        if not removeMoney(citizenid, 'balance', tonumber(listing.price), 'Marktplatz-Kauf') then
+            MySQL.update.await("UPDATE rp_market_listings SET status = 'offen' WHERE id = ?", { listing.id })
+            notify(src, 'Nicht genug Guthaben.', 'error') return
+        end
+        local ok = MySQL.transaction.await({
+            { query = 'INSERT INTO rp_inventory_extra (citizenid, item, amount) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE amount = amount + 1',
+              values = { citizenid, listing.item } },
+            { query = 'INSERT INTO rp_logs (category, citizenid, message) VALUES (?, ?, ?)',
+              values = { 'marktplatz', citizenid, 'Kauf Listing ' .. listing.id } },
+        })
+        if not ok then
+            addMoney(citizenid, 'balance', tonumber(listing.price), 'Rueckerstattung Marktplatz')
+            MySQL.update.await("UPDATE rp_market_listings SET status = 'offen' WHERE id = ?", { listing.id })
+            notify(src, 'Kauf fehlgeschlagen, Geld zurueckgegeben.', 'error') return
+        end
         addMoney(listing.seller_citizenid, 'balance', tonumber(listing.price), 'Marktplatz-Verkauf')
-        MySQL.insert.await('INSERT INTO rp_inventory_extra (citizenid, item, amount) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE amount = amount + 1', { citizenid, listing.item })
+        pcall(function() exports.eisenach_wirtschaft:AddDailyProgress(listing.seller_citizenid, 'verkauf', 1) end)
         notify(src, 'Gekauft: ' .. listing.label, 'success')
     else
         local rows = MySQL.query.await("SELECT * FROM rp_market_listings WHERE status = 'offen' ORDER BY id DESC LIMIT 10") or {}
@@ -217,24 +243,73 @@ RegisterCommand('marktstand', function(src, args)
     MySQL.insert.await('INSERT INTO rp_inventory_extra (citizenid, item, amount) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE amount = amount + 1', { citizenid, row.item })
     notify(src, row.label .. ' gekauft. Frohe Weihnachten!', 'success')
 end, false)
--- Tagesaufgaben / Erfolge (SQL)
-RegisterCommand('tagesaufgaben', function(src)
-    local citizenid = cid(src); if not citizenid then return end
-    local tasks = { { 'arbeit', '3 Arbeitsaufgaben erledigen', 3, 100 }, { 'stadt', 'Eisenach erkunden (5 Orte)', 5, 60 }, { 'hilfe', 'Einem Spieler helfen', 1, 50 } }
-    for _, t in ipairs(tasks) do
-        MySQL.insert.await('INSERT IGNORE INTO rp_daily_tasks (citizenid, task, goal, reward, task_date) VALUES (?, ?, ?, ?, CURDATE())',
-            { citizenid, t[2], t[3], t[4] })
+-- Tagesaufgaben / Erfolge (SQL, Definitionen in rp_daily_task_defs)
+local function ensureDailyTasks(citizenid)
+    local defs = MySQL.query.await('SELECT * FROM rp_daily_task_defs WHERE active = 1 ORDER BY task_key') or {}
+    for _, def in ipairs(defs) do
+        MySQL.insert.await([[INSERT IGNORE INTO rp_daily_tasks
+            (citizenid, task_key, task, goal, reward, task_date) VALUES (?, ?, ?, ?, ?, CURDATE())]],
+            { citizenid, def.task_key, def.label, def.goal, def.reward })
     end
-    local rows = MySQL.query.await('SELECT * FROM rp_daily_tasks WHERE citizenid = ? AND task_date = CURDATE()', { citizenid }) or {}
+    return defs
+end
+local function awardAchievement(citizenid, achievement, points)
+    if not citizenid or not achievement then return false end
+    local id = MySQL.insert.await([[INSERT IGNORE INTO rp_achievements (citizenid, achievement, points)
+        VALUES (?, ?, ?)]], { citizenid, achievement, points or 10 })
+    return id ~= nil and id ~= 0
+end
+exports('AwardAchievement', awardAchievement)
+exports('AddDailyProgress', function(citizenid, taskKey, amount)
+    amount = math.max(1, math.min(math.floor(tonumber(amount) or 1), 10))
+    ensureDailyTasks(citizenid)
+    local row = MySQL.single.await([[SELECT t.*, d.achievement FROM rp_daily_tasks t
+        LEFT JOIN rp_daily_task_defs d ON d.task_key = t.task_key
+        WHERE t.citizenid = ? AND t.task_key = ? AND t.task_date = CURDATE()]], { citizenid, taskKey })
+    if not row or row.done_at then return false end
+    local progress = math.min(tonumber(row.goal) or 1, (tonumber(row.progress) or 0) + amount)
+    local done = progress >= (tonumber(row.goal) or 1)
+    MySQL.update.await([[UPDATE rp_daily_tasks SET progress = ?,
+        done_at = IF(? = 1, CURRENT_TIMESTAMP, done_at) WHERE id = ?]],
+        { progress, done and 1 or 0, row.id })
+    if done and row.achievement then awardAchievement(citizenid, row.achievement, 10) end
+    return done
+end)
+RegisterCommand('tagesaufgaben', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    ensureDailyTasks(citizenid)
+    if args[1] == 'abholen' then
+        if not cooldown(src, 'tagesaufgaben_abholen', 5) then notify(src, 'Bitte kurz warten.', 'warning') return end
+        local rows = MySQL.query.await([[SELECT * FROM rp_daily_tasks
+            WHERE citizenid = ? AND task_date = CURDATE() AND done_at IS NOT NULL AND claimed_at IS NULL]], { citizenid }) or {}
+        local total = 0
+        for _, row in ipairs(rows) do
+            local claimed = MySQL.update.await([[UPDATE rp_daily_tasks SET claimed_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND done_at IS NOT NULL AND claimed_at IS NULL]], { row.id })
+            if claimed and claimed > 0 then
+                if addMoney(citizenid, 'balance', tonumber(row.reward), 'Tagesaufgabe ' .. (row.task_key or row.task)) then
+                    total = total + tonumber(row.reward)
+                else
+                    MySQL.update.await('UPDATE rp_daily_tasks SET claimed_at = NULL WHERE id = ?', { row.id })
+                end
+            end
+        end
+        notify(src, total > 0 and ('Belohnungen abgeholt: ' .. euro(total)) or 'Keine fertigen Belohnungen offen.',
+            total > 0 and 'success' or 'inform')
+        return
+    end
+    local rows = MySQL.query.await('SELECT * FROM rp_daily_tasks WHERE citizenid = ? AND task_date = CURDATE() ORDER BY task_key', { citizenid }) or {}
     for _, r in ipairs(rows) do
-        notify(src, r.task .. ': ' .. r.progress .. '/' .. r.goal .. ' - Belohnung ' .. euro(r.reward) .. (r.done_at and ' (fertig)' or ''))
+        local state = r.claimed_at and 'abgeholt' or (r.done_at and 'fertig - /tagesaufgaben abholen' or 'offen')
+        notify(src, r.task .. ': ' .. r.progress .. '/' .. r.goal .. ' - Belohnung ' .. euro(r.reward) .. ' (' .. state .. ')')
     end
 end, false)
 RegisterCommand('erfolge', function(src)
     local citizenid = cid(src); if not citizenid then return end
-    local rows = MySQL.query.await('SELECT * FROM rp_achievements WHERE citizenid = ?', { citizenid }) or {}
-    notify(src, 'Erfolge: ' .. #rows)
-    for _, r in ipairs(rows) do notify(src, '- ' .. r.achievement) end
+    local rows = MySQL.query.await('SELECT * FROM rp_achievements WHERE citizenid = ? ORDER BY created_at', { citizenid }) or {}
+    local points = tonumber(MySQL.scalar.await('SELECT COALESCE(SUM(points),0) FROM rp_achievements WHERE citizenid = ?', { citizenid })) or 0
+    notify(src, 'Erfolge: ' .. #rows .. ' | Punkte: ' .. points)
+    for _, r in ipairs(rows) do notify(src, '- ' .. r.achievement .. ' (' .. (r.points or 10) .. ' Punkte)') end
 end, false)
 -- Haustiere (SQL)
 RegisterCommand('haustier', function(src, args)
@@ -272,9 +347,19 @@ RegisterCommand('crafting', function(src, args)
         local inv = MySQL.single.await('SELECT amount FROM rp_inventory_extra WHERE citizenid = ? AND item = ?', { citizenid, item })
         if not inv or inv.amount < tonumber(amount) then notify(src, 'Material fehlt: ' .. item .. ' x' .. amount, 'error') return end
     end
+    local taken = {}
     for part in recipe.ingredients:gmatch('[^,]+') do
         local item, amount = part:match('([^:]+):(%d+)')
-        MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - ? WHERE citizenid = ? AND item = ?', { tonumber(amount), citizenid, item })
+        amount = tonumber(amount)
+        local changed = MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - ? WHERE citizenid = ? AND item = ? AND amount >= ?',
+            { amount, citizenid, item, amount })
+        if not changed or changed == 0 then
+            for _, back in ipairs(taken) do
+                MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount + ? WHERE citizenid = ? AND item = ?', { back.amount, citizenid, back.item })
+            end
+            notify(src, 'Material nicht mehr ausreichend: ' .. item, 'error') return
+        end
+        taken[#taken + 1] = { item = item, amount = amount }
     end
     MySQL.insert.await('INSERT INTO rp_inventory_extra (citizenid, item, amount) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE amount = amount + 1', { citizenid, recipe.result_item })
     notify(src, recipe.label .. ' hergestellt!', 'success')
@@ -285,4 +370,138 @@ RegisterCommand('apps', function(src)
 end, false)
 RegisterCommand('wetter', function(src)
     notify(src, 'Wetter Eisenach: wechselhaft, 8 Grad. Wartburg-Blick heute klar.')
+end, false)
+
+-- ---------------------------------------------------------------------------
+-- v2: Firmen-Lieferkette (Grosshandel, Bestellung, Lager, Verkauf, Ledger)
+-- ---------------------------------------------------------------------------
+local function companyFor(citizenid)
+    return MySQL.single.await([[SELECT c.*, m.role FROM rp_companies c
+        JOIN rp_company_members m ON m.company_id = c.id
+        WHERE m.citizenid = ? ORDER BY c.id LIMIT 1]], { citizenid })
+end
+local function canManageCompany(company)
+    return company and (company.role == 'Inhaber' or company.role == 'Geschaeftsfuehrer')
+end
+
+RegisterCommand('lieferkette', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    local action = args[1] or 'hilfe'
+    if action == 'katalog' then
+        local rows = MySQL.query.await('SELECT * FROM rp_supply_catalog WHERE active = 1 ORDER BY item') or {}
+        notify(src, 'Grosshandel (Einkauf -> empfohlener Verkauf):')
+        for _, row in ipairs(rows) do
+            notify(src, row.item .. ' - ' .. row.label .. ' - ' .. euro(row.wholesale_price) .. ' -> ' .. euro(row.recommended_price))
+        end
+        notify(src, '/lieferkette bestellen ITEM ANZAHL')
+        return
+    end
+    local company = companyFor(citizenid)
+    if not company then notify(src, 'Du bist in keiner Firma. /firma erstellen NAME', 'error') return end
+    if action == 'bestellen' then
+        if not canManageCompany(company) then notify(src, 'Nur Inhaber/Geschaeftsfuehrer duerfen bestellen.', 'error') return end
+        if not cooldown(src, 'lieferung_bestellen', 30) then notify(src, 'Bitte kurz warten.', 'warning') return end
+        local item, amount = args[2] or '', math.floor(tonumber(args[3]) or 0)
+        local supply = MySQL.single.await('SELECT * FROM rp_supply_catalog WHERE item = ? AND active = 1', { item })
+        if not supply or amount < 1 or amount > Config.SupplyMaxAmount then
+            notify(src, '/lieferkette bestellen ITEM ANZAHL (1-' .. Config.SupplyMaxAmount .. ')', 'error') return
+        end
+        local total = math.floor(tonumber(supply.wholesale_price) * amount * 100) / 100
+        local debited = MySQL.update.await('UPDATE rp_companies SET balance = balance - ? WHERE id = ? AND balance >= ?',
+            { total, company.id, total })
+        if not debited or debited == 0 then notify(src, 'Firmenkonto braucht ' .. euro(total), 'error') return end
+        local eta = os.date('%Y-%m-%d %H:%M:%S', os.time() + Config.SupplyDeliveryMinutes * 60)
+        local ok = MySQL.transaction.await({
+            { query = [[INSERT INTO rp_company_supply_orders
+                (company_id, item, amount, unit_price, total_price, ordered_by, eta_at) VALUES (?, ?, ?, ?, ?, ?, ?)]],
+              values = { company.id, item, amount, supply.wholesale_price, total, citizenid, eta } },
+            { query = [[INSERT INTO rp_company_transactions (company_id, citizenid, type, amount, reason)
+                VALUES (?, ?, 'lieferung', ?, ?)]],
+              values = { company.id, citizenid, -total, 'Grosshandel ' .. item .. ' x' .. amount } },
+        })
+        if not ok then
+            MySQL.update.await('UPDATE rp_companies SET balance = balance + ? WHERE id = ?', { total, company.id })
+            notify(src, 'Bestellung fehlgeschlagen, Firmenkonto erstattet.', 'error') return
+        end
+        notify(src, ('Bestellt: %s x%d fuer %s. Lieferung ab %s mit /lieferkette abholen'):format(item, amount, euro(total), eta), 'success')
+    elseif action == 'bestellungen' then
+        local rows = MySQL.query.await([[SELECT * FROM rp_company_supply_orders
+            WHERE company_id = ? ORDER BY id DESC LIMIT 10]], { company.id }) or {}
+        notify(src, 'Lieferungen von ' .. company.name .. ':')
+        for _, row in ipairs(rows) do
+            notify(src, '#' .. row.id .. ' ' .. row.item .. ' x' .. row.amount .. ' - ' .. row.status .. ' - ETA ' .. tostring(row.eta_at))
+        end
+    elseif action == 'abholen' then
+        if not cooldown(src, 'lieferung_abholen', 5) then notify(src, 'Bitte kurz warten.', 'warning') return end
+        local order = MySQL.single.await([[SELECT o.*, s.recommended_price FROM rp_company_supply_orders o
+            JOIN rp_supply_catalog s ON s.item = o.item
+            WHERE o.company_id = ? AND o.status = 'bestellt' AND o.eta_at <= NOW()
+            ORDER BY o.eta_at LIMIT 1]], { company.id })
+        if not order then notify(src, 'Keine faellige Lieferung. /lieferkette bestellungen', 'warning') return end
+        local claimed = MySQL.update.await([[UPDATE rp_company_supply_orders
+            SET status = 'geliefert', delivered_by = ?, delivered_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND company_id = ? AND status = 'bestellt' AND eta_at <= NOW()]],
+            { citizenid, order.id, company.id })
+        if not claimed or claimed == 0 then notify(src, 'Lieferung wurde gerade abgeholt.', 'warning') return end
+        local ok = MySQL.transaction.await({
+            { query = [[INSERT INTO rp_company_stock (company_id, item, amount, sell_price, reorder_level)
+                VALUES (?, ?, ?, ?, 10) ON DUPLICATE KEY UPDATE amount = amount + VALUES(amount)]],
+              values = { company.id, order.item, order.amount, order.recommended_price } },
+            { query = [[INSERT INTO rp_company_transactions (company_id, citizenid, type, amount, reason)
+                VALUES (?, ?, 'lager', 0, ?)]],
+              values = { company.id, citizenid, 'Lieferung #' .. order.id .. ' ins Lager' } },
+        })
+        if not ok then
+            MySQL.update.await("UPDATE rp_company_supply_orders SET status = 'bestellt', delivered_by = NULL, delivered_at = NULL WHERE id = ?", { order.id })
+            notify(src, 'Einlagern fehlgeschlagen, Lieferung bleibt offen.', 'error') return
+        end
+        notify(src, 'Lieferung ins Firmenlager: ' .. order.item .. ' x' .. order.amount, 'success')
+        exports.eisenach_wirtschaft:AddDailyProgress(citizenid, 'lieferung', 1)
+    elseif action == 'lager' then
+        local rows = MySQL.query.await('SELECT * FROM rp_company_stock WHERE company_id = ? ORDER BY item', { company.id }) or {}
+        notify(src, 'Firmenlager ' .. company.name .. ' | Konto ' .. euro(company.balance))
+        if #rows == 0 then notify(src, 'Lager leer. /lieferkette katalog') end
+        for _, row in ipairs(rows) do
+            local hint = (tonumber(row.amount) or 0) <= (tonumber(row.reorder_level) or 10) and ' (Nachschub noetig)' or ''
+            notify(src, row.item .. ' x' .. row.amount .. ' - Preis ' .. euro(row.sell_price) .. hint)
+        end
+    elseif action == 'preis' then
+        if not canManageCompany(company) then notify(src, 'Nur Inhaber/Geschaeftsfuehrer duerfen Preise setzen.', 'error') return end
+        local item, price = args[2] or '', tonumber(args[3]) or 0
+        if price <= 0 or price > 100000 then notify(src, '/lieferkette preis ITEM PREIS', 'error') return end
+        local changed = MySQL.update.await('UPDATE rp_company_stock SET sell_price = ? WHERE company_id = ? AND item = ?',
+            { price, company.id, item })
+        notify(src, changed and changed > 0 and ('Preis gesetzt: ' .. item .. ' ' .. euro(price)) or 'Item nicht im Lager.',
+            changed and changed > 0 and 'success' or 'error')
+    elseif action == 'verkaufen' then
+        if not cooldown(src, 'firma_verkaufen', Config.CompanySaleCooldownSec) then
+            notify(src, 'Kunden brauchen Zeit. Bitte kurz warten.', 'warning') return
+        end
+        local item, amount = args[2] or '', math.floor(tonumber(args[3]) or 0)
+        if amount < 1 or amount > 50 then notify(src, '/lieferkette verkaufen ITEM ANZAHL (1-50)', 'error') return end
+        local stock = MySQL.single.await('SELECT * FROM rp_company_stock WHERE company_id = ? AND item = ?', { company.id, item })
+        if not stock then notify(src, 'Item nicht im Firmenlager.', 'error') return end
+        local changed = MySQL.update.await('UPDATE rp_company_stock SET amount = amount - ? WHERE company_id = ? AND item = ? AND amount >= ?',
+            { amount, company.id, item, amount })
+        if not changed or changed == 0 then notify(src, 'Nicht genug Lagerbestand.', 'error') return end
+        local revenue = math.floor(tonumber(stock.sell_price) * amount * Config.CompanyNpcSalePercent) / 100
+        local ok = MySQL.transaction.await({
+            { query = 'UPDATE rp_companies SET balance = balance + ? WHERE id = ?', values = { revenue, company.id } },
+            { query = [[INSERT INTO rp_company_transactions (company_id, citizenid, type, amount, reason)
+                VALUES (?, ?, 'verkauf', ?, ?)]],
+              values = { company.id, citizenid, revenue, 'Verkauf ' .. item .. ' x' .. amount } },
+        })
+        if not ok then
+            MySQL.update.await('UPDATE rp_company_stock SET amount = amount + ? WHERE company_id = ? AND item = ?', { amount, company.id, item })
+            notify(src, 'Verkauf fehlgeschlagen, Bestand zurueckgegeben.', 'error') return
+        end
+        notify(src, ('Verkauft: %s x%d, Firmenkonto +%s'):format(item, amount, euro(revenue)), 'success')
+        exports.eisenach_wirtschaft:AddDailyProgress(citizenid, 'verkauf', 1)
+    elseif action == 'buchungen' then
+        local rows = MySQL.query.await('SELECT * FROM rp_company_transactions WHERE company_id = ? ORDER BY id DESC LIMIT 10', { company.id }) or {}
+        notify(src, 'Letzte Firmenbuchungen:')
+        for _, row in ipairs(rows) do notify(src, row.type .. ' ' .. euro(row.amount) .. ' - ' .. row.reason) end
+    else
+        notify(src, '/lieferkette katalog | bestellen ITEM ANZAHL | bestellungen | abholen | lager | preis ITEM PREIS | verkaufen ITEM ANZAHL | buchungen')
+    end
 end, false)

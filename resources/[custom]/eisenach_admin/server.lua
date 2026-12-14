@@ -63,30 +63,49 @@ local function removeMoney(citizenid, kind, amount, reason)
 end
 local function euro(v) return string.format('%.2f Euro', tonumber(v) or 0) end
 
-local function isAdmin(src) return IsPlayerAceAllowed(src, 'eisenach.admin') end
+local function roleLevel(src)
+    if IsPlayerAceAllowed(src, 'eisenach.owner') then return 4, 'Owner' end
+    if IsPlayerAceAllowed(src, 'eisenach.admin') then return 3, 'Admin' end
+    if IsPlayerAceAllowed(src, 'eisenach.mod') then return 2, 'Mod' end
+    if IsPlayerAceAllowed(src, 'eisenach.support') then return 1, 'Support' end
+    return 0, 'Spieler'
+end
+local function isAdmin(src) return roleLevel(src) >= 3 end
+local function isTeam(src) return roleLevel(src) >= 1 end
 local function adminLog(src, action, target, details)
     MySQL.insert.await('INSERT INTO rp_admin_logs (admin, action, target, details) VALUES (?, ?, ?, ?)',
         { GetPlayerName(src) or tostring(src), action, target and tostring(target) or nil, details or '' })
     print(('[Eisenach Admin] %s: %s -> %s %s'):format(GetPlayerName(src) or src, action, tostring(target), details or ''))
 end
-local function guard(src)
-    if not isAdmin(src) then notify(src, 'Keine Berechtigung.', 'error') return false end
+local function guardLevel(src, level)
+    local current, role = roleLevel(src)
+    if current < level then
+        notify(src, 'Keine Berechtigung fuer deine Rolle (' .. role .. ').', 'error')
+        MySQL.insert.await('INSERT INTO rp_security_events (citizenid, source, event, details) VALUES (?, ?, ?, ?)',
+            { cid(src), src, 'admin_zugriff_verweigert', 'Rolle ' .. role .. ', benoetigt Level ' .. level })
+        return false
+    end
+    if not cooldown(src, 'admin_befehl', Config.AdminCommandCooldownSec or 1) then
+        notify(src, 'Bitte kurz warten.', 'warning') return false
+    end
     return true
 end
+local function guard(src) return guardLevel(src, 3) end
 RegisterCommand('admin', function(src)
-    if not guard(src) then return end
-    notify(src, 'Admin: /adminhilfe, Spieler online: ' .. #GetPlayers())
+    if not guardLevel(src, 1) then return end
+    local _, role = roleLevel(src); notify(src, 'Team (' .. role .. '): /adminhilfe, Spieler online: ' .. #GetPlayers())
     for _, s in ipairs(GetPlayers()) do notify(src, s .. ' - ' .. (GetPlayerName(tonumber(s)) or '?')) end
 end, false)
 RegisterCommand('adminhilfe', function(src)
-    if not guard(src) then return end
+    if not guardLevel(src, 1) then return end
     notify(src, '/goto ID /bring ID /noclip /invisible /godmode /heal ID /revive ID /freeze ID /unfreeze ID')
     notify(src, '/givemoney ID BETRAG /removemoney ID BETRAG /setjobadmin ID JOB RANG /kick ID GRUND /ban ID TAGE GRUND /unban LICENSE /warn ID GRUND /warns ID')
-    notify(src, '/jail ID MINUTEN GRUND /unjail ID /car MODELL /repair /dv /weather TYP /time STUNDE /announce TEXT /reports /closereport ID /whitelist add|remove LICENSE /spielerinfo ID /serverstatus')
+    notify(src, '/jail ID MINUTEN GRUND /unjail ID /car MODELL /repair /dv /weather TYP /time STUNDE /announce TEXT')
+    notify(src, 'Support: /reports /reportuebernehmen ID /closereport ID /spielerinfo ID | Mod: /adminnotiz ID TEXT /adminnotizen ID | Admin: /whitelist /serverstatus | Rollen: Support<Mod<Admin<Owner')
 end, false)
 local returnPos = {}
 RegisterCommand('goto', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local target = tonumber(args[1]) or 0; local ped = GetPlayerPed(target)
     if ped == 0 then notify(src, 'Spieler nicht gefunden.', 'error') return end
     local c = GetEntityCoords(GetPlayerPed(src)); returnPos[src] = c
@@ -95,7 +114,7 @@ RegisterCommand('goto', function(src, args)
     adminLog(src, 'goto', target)
 end, false)
 RegisterCommand('bring', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local target = tonumber(args[1]) or 0
     if GetPlayerPed(target) == 0 then return end
     local c = GetEntityCoords(GetPlayerPed(src))
@@ -103,15 +122,15 @@ RegisterCommand('bring', function(src, args)
     adminLog(src, 'bring', target)
 end, false)
 RegisterCommand('returnback', function(src)
-    if not guard(src) or not returnPos[src] then return end
+    if not guardLevel(src, 2) or not returnPos[src] then return end
     local c = returnPos[src]
     TriggerClientEvent('eisenach_admin:teleport', src, c.x, c.y, c.z)
 end, false)
-RegisterCommand('noclip', function(src) if guard(src) then TriggerClientEvent('eisenach_admin:noclip', src); adminLog(src, 'noclip') end end, false)
-RegisterCommand('invisible', function(src) if guard(src) then TriggerClientEvent('eisenach_admin:toggle', src, 'invisible'); adminLog(src, 'invisible') end end, false)
+RegisterCommand('noclip', function(src) if guardLevel(src, 2) then TriggerClientEvent('eisenach_admin:noclip', src); adminLog(src, 'noclip') end end, false)
+RegisterCommand('invisible', function(src) if guardLevel(src, 2) then TriggerClientEvent('eisenach_admin:toggle', src, 'invisible'); adminLog(src, 'invisible') end end, false)
 RegisterCommand('godmode', function(src) if guard(src) then TriggerClientEvent('eisenach_admin:toggle', src, 'godmode'); adminLog(src, 'godmode') end end, false)
 RegisterCommand('heal', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local target = tonumber(args[1]) or src
     TriggerClientEvent('eisenach_admin:toggle', target, 'heal')
     local tc = cid(target)
@@ -119,23 +138,23 @@ RegisterCommand('heal', function(src, args)
     adminLog(src, 'heal', target)
 end, false)
 RegisterCommand('revive', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 1) then return end
     local target = tonumber(args[1]) or src
     TriggerClientEvent('eisenach_admin:toggle', target, 'heal')
     pcall(function() exports.qbx_core:Revive(target) end)
     adminLog(src, 'revive', target)
 end, false)
-RegisterCommand('freeze', function(src, args) if guard(src) then TriggerClientEvent('eisenach_admin:toggle', tonumber(args[1]) or 0, 'freeze'); adminLog(src, 'freeze', args[1]) end end, false)
-RegisterCommand('unfreeze', function(src, args) if guard(src) then TriggerClientEvent('eisenach_admin:toggle', tonumber(args[1]) or 0, 'unfreeze'); adminLog(src, 'unfreeze', args[1]) end end, false)
+RegisterCommand('freeze', function(src, args) if guardLevel(src, 2) then TriggerClientEvent('eisenach_admin:toggle', tonumber(args[1]) or 0, 'freeze'); adminLog(src, 'freeze', args[1]) end end, false)
+RegisterCommand('unfreeze', function(src, args) if guardLevel(src, 2) then TriggerClientEvent('eisenach_admin:toggle', tonumber(args[1]) or 0, 'unfreeze'); adminLog(src, 'unfreeze', args[1]) end end, false)
 RegisterCommand('givemoney', function(src, args)
     if not guard(src) then return end
-    local target = tonumber(args[1]) or 0; local amount = math.min(tonumber(args[2]) or 0, Config.MaxMoney)
+    local target = tonumber(args[1]) or 0; local _, role = roleLevel(src); local limit = (Config.RoleMoneyLimit and Config.RoleMoneyLimit[role:lower()]) or Config.MaxMoney; local amount = math.min(tonumber(args[2]) or 0, limit)
     local tc = cid(target)
     if tc and amount > 0 then addMoney(tc, 'balance', amount, 'Admin'); notify(src, euro(amount) .. ' gegeben.', 'success'); adminLog(src, 'givemoney', target, tostring(amount)) end
 end, false)
 RegisterCommand('removemoney', function(src, args)
     if not guard(src) then return end
-    local target = tonumber(args[1]) or 0; local amount = math.min(tonumber(args[2]) or 0, Config.MaxMoney)
+    local target = tonumber(args[1]) or 0; local _, role = roleLevel(src); local limit = (Config.RoleMoneyLimit and Config.RoleMoneyLimit[role:lower()]) or Config.MaxMoney; local amount = math.min(tonumber(args[2]) or 0, limit)
     local tc = cid(target)
     if tc and removeMoney(tc, 'balance', amount, 'Admin-Abzug') then notify(src, euro(amount) .. ' abgezogen.', 'success'); adminLog(src, 'removemoney', target, tostring(amount)) end
 end, false)
@@ -147,7 +166,7 @@ RegisterCommand('setjobadmin', function(src, args)
     adminLog(src, 'setjob', target, (args[2] or '') .. ' ' .. (args[3] or ''))
 end, false)
 RegisterCommand('kick', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local target = tonumber(args[1]) or 0; table.remove(args, 1)
     adminLog(src, 'kick', target, table.concat(args, ' '))
     DropPlayer(target, 'Gekickt: ' .. table.concat(args, ' '))
@@ -174,7 +193,7 @@ RegisterCommand('unban', function(src, args)
     notify(src, 'Bans entfernt: ' .. tostring(changed), 'success'); adminLog(src, 'unban', args[1])
 end, false)
 RegisterCommand('warn', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local target = tonumber(args[1]) or 0; table.remove(args, 1)
     local tc = cid(target); if not tc then return end
     MySQL.insert.await('INSERT INTO rp_admin_warns (citizenid, reason, warned_by) VALUES (?, ?, ?)',
@@ -183,14 +202,14 @@ RegisterCommand('warn', function(src, args)
     adminLog(src, 'warn', target, table.concat(args, ' '))
 end, false)
 RegisterCommand('warns', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 1) then return end
     local tc = cid(tonumber(args[1]) or src); if not tc then return end
     local rows = MySQL.query.await('SELECT * FROM rp_admin_warns WHERE citizenid = ? ORDER BY id DESC LIMIT 10', { tc }) or {}
     notify(src, 'Verwarnungen: ' .. #rows)
     for _, r in ipairs(rows) do notify(src, r.reason .. ' (' .. r.warned_by .. ')') end
 end, false)
 RegisterCommand('jail', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local target = tonumber(args[1]) or 0; local minutes = tonumber(args[2]) or 10
     table.remove(args, 1); table.remove(args, 1)
     local tc = cid(target); if not tc then return end
@@ -200,14 +219,14 @@ RegisterCommand('jail', function(src, args)
     adminLog(src, 'jail', target, tostring(minutes))
 end, false)
 RegisterCommand('unjail', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local target = tonumber(args[1]) or 0; local tc = cid(target); if not tc then return end
     MySQL.update.await('UPDATE rp_jail SET released_at = CURRENT_TIMESTAMP WHERE citizenid = ? AND released_at IS NULL', { tc })
     TriggerClientEvent('eisenach_admin:teleport', target, 441.0, -981.0, 30.7)
     adminLog(src, 'unjail', target)
 end, false)
 RegisterCommand('car', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local model = args[1] or 'panto'
     local c = GetEntityCoords(GetPlayerPed(src))
     local veh = CreateVehicle(GetHashKey(model), c.x + 2.0, c.y, c.z, GetEntityHeading(GetPlayerPed(src)), true, false)
@@ -215,51 +234,59 @@ RegisterCommand('car', function(src, args)
     adminLog(src, 'car', nil, model)
 end, false)
 RegisterCommand('repair', function(src)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local veh = GetVehiclePedIsIn(GetPlayerPed(src), false)
     if veh ~= 0 then SetVehicleFixed(veh); notify(src, 'Repariert.', 'success') end
 end, false)
 RegisterCommand('dv', function(src)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     local veh = GetVehiclePedIsIn(GetPlayerPed(src), false)
     if veh ~= 0 then DeleteEntity(veh) end
 end, false)
 RegisterCommand('weather', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     TriggerClientEvent('eisenach_admin:weather', -1, (args[1] or 'CLEAR'):upper())
     adminLog(src, 'weather', nil, args[1])
 end, false)
 RegisterCommand('time', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     TriggerClientEvent('eisenach_admin:time', -1, tonumber(args[1]) or 12)
     adminLog(src, 'time', nil, args[1])
 end, false)
 RegisterCommand('announce', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 2) then return end
     TriggerClientEvent('ox_lib:notify', -1, { title = 'Eisenach RP Ankündigung', description = table.concat(args, ' '), type = 'inform' })
     adminLog(src, 'announce', nil, table.concat(args, ' '))
 end, false)
 -- Reports/Tickets in SQL
 RegisterCommand('report', function(src, args)
-    local citizenid = cid(src); local text = table.concat(args, ' ')
-    if not citizenid or text == '' then notify(src, '/report TEXT', 'error') return end
+    local citizenid = cid(src)
+    local priorities = { niedrig = true, normal = true, hoch = true, dringend = true }
+    local priority = 'normal'
+    if args[1] and priorities[args[1]:lower()] then priority = args[1]:lower(); table.remove(args, 1) end
+    local text = table.concat(args, ' ')
+    if not citizenid or text == '' or #text > 512 then notify(src, '/report [niedrig|normal|hoch|dringend] TEXT', 'error') return end
     if not cooldown(src, 'report', 60) then notify(src, 'Bitte kurz warten.', 'warning') return end
-    MySQL.insert.await('INSERT INTO rp_reports (citizenid, message) VALUES (?, ?)', { citizenid, text })
-    notify(src, 'Report gesendet. Das Team meldet sich.', 'success')
+    local id = MySQL.insert.await('INSERT INTO rp_reports (citizenid, priority, message) VALUES (?, ?, ?)', { citizenid, priority, text })
+    notify(src, 'Report #' .. id .. ' (' .. priority .. ') gesendet. Das Team meldet sich.', 'success')
     for _, s in ipairs(GetPlayers()) do
-        if isAdmin(tonumber(s)) then notify(tonumber(s), 'Neuer Report von ' .. GetPlayerName(src) .. ': ' .. text, 'warning') end
+        if isTeam(tonumber(s)) then notify(tonumber(s), 'Neuer Report #' .. id .. ' [' .. priority .. '] von ' .. GetPlayerName(src) .. ': ' .. text, 'warning') end
     end
 end, false)
 RegisterCommand('reports', function(src)
-    if not guard(src) then return end
-    local rows = MySQL.query.await("SELECT * FROM rp_reports WHERE status = 'offen' ORDER BY id LIMIT 10") or {}
+    if not guardLevel(src, 1) then return end
+    local rows = MySQL.query.await([[SELECT * FROM rp_reports WHERE status = 'offen'
+        ORDER BY FIELD(priority, 'dringend', 'hoch', 'normal', 'niedrig'), created_at LIMIT 10]]) or {}
     notify(src, 'Offene Reports: ' .. #rows)
-    for _, r in ipairs(rows) do notify(src, '#' .. r.id .. ' ' .. r.citizenid .. ': ' .. r.message) end
+    for _, r in ipairs(rows) do notify(src, '#' .. r.id .. ' [' .. (r.priority or 'normal') .. '] ' .. r.citizenid .. ': ' .. r.message .. (r.assigned_to and ' | Bearbeiter: ' .. r.assigned_to or '')) end
 end, false)
 RegisterCommand('closereport', function(src, args)
-    if not guard(src) then return end
-    MySQL.update.await("UPDATE rp_reports SET status = 'geschlossen', assigned_to = ? WHERE id = ?", { GetPlayerName(src), tonumber(args[1]) or 0 })
-    notify(src, 'Report geschlossen.', 'success')
+    if not guardLevel(src, 1) then return end
+    local changed = MySQL.update.await([[UPDATE rp_reports SET status = 'geschlossen', assigned_to = ?,
+        assigned_citizenid = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'offen']],
+        { GetPlayerName(src), cid(src), tonumber(args[1]) or 0 })
+    notify(src, changed and changed > 0 and 'Report geschlossen.' or 'Report nicht offen gefunden.', changed and changed > 0 and 'success' or 'error')
+    if changed and changed > 0 then adminLog(src, 'closereport', args[1]) end
 end, false)
 RegisterCommand('whitelist', function(src, args)
     if not guard(src) then return end
@@ -271,7 +298,7 @@ RegisterCommand('whitelist', function(src, args)
     adminLog(src, 'whitelist', args[2], args[1])
 end, false)
 RegisterCommand('spielerinfo', function(src, args)
-    if not guard(src) then return end
+    if not guardLevel(src, 1) then return end
     local target = tonumber(args[1]) or src; local tc = cid(target); if not tc then return end
     local ch = MySQL.single.await('SELECT * FROM rp_characters WHERE citizenid = ?', { tc })
     local acc = ensureAccount(tc)
@@ -279,10 +306,42 @@ RegisterCommand('spielerinfo', function(src, args)
         ch.firstname, ch.lastname, ch.job, ch.job_grade, euro(acc.balance), euro(acc.cash), ch.phone or '-'))
 end, false)
 RegisterCommand('serverstatus', function(src)
-    if not guard(src) then return end
+    if not guardLevel(src, 3) then return end
     local houses = MySQL.scalar.await('SELECT COUNT(*) FROM rp_houses WHERE owner_citizenid IS NOT NULL') or 0
     local reports = MySQL.scalar.await("SELECT COUNT(*) FROM rp_reports WHERE status = 'offen'") or 0
-    notify(src, ('Spieler: %d | Verkaufte Haeuser: %d | Offene Reports: %d'):format(#GetPlayers(), houses, reports))
+    local orders = MySQL.scalar.await("SELECT COUNT(*) FROM rp_company_supply_orders WHERE status = 'bestellt'") or 0
+    local security = MySQL.scalar.await('SELECT COUNT(*) FROM rp_security_events WHERE created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)') or 0
+    notify(src, ('Spieler: %d | Verkaufte Haeuser: %d | Offene Reports: %d | Offene Lieferungen: %d | Sicherheitsereignisse 24h: %d'):format(#GetPlayers(), houses, reports, orders, security))
+end, false)
+
+RegisterCommand('adminrolle', function(src)
+    local level, role = roleLevel(src)
+    notify(src, 'Deine Team-Rolle: ' .. role .. ' (Level ' .. level .. '/4). Support=Reports, Mod=Kick/Warn/Jail, Admin=Ban/Geld/Whitelist, Owner=alles.')
+end, false)
+RegisterCommand('reportuebernehmen', function(src, args)
+    if not guardLevel(src, 1) then return end
+    local changed = MySQL.update.await([[UPDATE rp_reports SET assigned_to = ?, assigned_citizenid = ?
+        WHERE id = ? AND status = 'offen' AND assigned_citizenid IS NULL]],
+        { GetPlayerName(src), cid(src), tonumber(args[1]) or 0 })
+    notify(src, changed and changed > 0 and 'Report uebernommen.' or 'Report nicht offen oder schon uebernommen.',
+        changed and changed > 0 and 'success' or 'error')
+    if changed and changed > 0 then adminLog(src, 'reportuebernehmen', args[1]) end
+end, false)
+RegisterCommand('adminnotiz', function(src, args)
+    if not guardLevel(src, 2) then return end
+    local target = tonumber(args[1]) or 0; table.remove(args, 1)
+    local tc, text = cid(target), table.concat(args, ' ')
+    if not tc or text == '' or #text > 512 then notify(src, '/adminnotiz ID TEXT', 'error') return end
+    MySQL.insert.await('INSERT INTO rp_admin_notes (citizenid, author, note) VALUES (?, ?, ?)',
+        { tc, GetPlayerName(src) or tostring(src), text })
+    notify(src, 'Admin-Notiz gespeichert.', 'success'); adminLog(src, 'adminnotiz', target)
+end, false)
+RegisterCommand('adminnotizen', function(src, args)
+    if not guardLevel(src, 2) then return end
+    local tc = cid(tonumber(args[1]) or src); if not tc then return end
+    local rows = MySQL.query.await('SELECT author, note, created_at FROM rp_admin_notes WHERE citizenid = ? ORDER BY id DESC LIMIT 10', { tc }) or {}
+    notify(src, 'Admin-Notizen: ' .. #rows)
+    for _, r in ipairs(rows) do notify(src, r.author .. ': ' .. r.note) end
 end, false)
 -- Whitelist/Ban-Pruefung beim Verbinden
 AddEventHandler('playerConnecting', function(name, setKickReason, deferrals)

@@ -31,9 +31,26 @@ local function point(x, y, z, label, onUse, dist)
     end)
 end
 
-RegisterNetEvent('eisenach_behoerden:ring', function(fromName, number)
+local callUiState = nil
+RegisterNetEvent('eisenach_behoerden:ring', function(fromName, number, callId)
+    callUiState = 'ringing'
+    lib.showTextUI('[Handy] Eingehender Anruf ' .. number .. ' von ' .. fromName .. '  |  /annehmen  /ablehnen')
     notify('Eingehender Anruf (' .. number .. ') von ' .. fromName .. ' - /annehmen oder /ablehnen', 'warning')
-    PlaySoundFrontend(-1, 'PHONE_RING', 'Phone_SoundSet_Default', true)
+    CreateThread(function()
+        while callUiState == 'ringing' do
+            PlaySoundFrontend(-1, 'PHONE_RING', 'Phone_SoundSet_Default', true)
+            Wait(3000)
+        end
+    end)
 end)
-RegisterNetEvent('eisenach_behoerden:callState', function(msg) notify(msg) end)
+RegisterNetEvent('eisenach_behoerden:callState', function(msg, state)
+    notify(msg)
+    if state == 'connected' then
+        callUiState = 'connected'
+        lib.showTextUI('[Handy] Verbunden - Voice-Chat aktiv  |  /auflegen')
+    elseif state == 'ended' then
+        callUiState = nil
+        lib.hideTextUI()
+    end
+end)
 RegisterNetEvent('eisenach_behoerden:waypoint', function(x, y) SetNewWaypoint(x, y) notify('Wegpunkt zum Einsatz gesetzt.') end)

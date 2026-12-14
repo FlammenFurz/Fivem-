@@ -193,5 +193,9 @@ RegisterCommand('heilen', function(src, args)
     if job ~= 'ambulance' then notify(src, 'Nur Rettungsdienst.', 'error') return end
     if not cooldown(src, 'heilen', 30) then return end
     TriggerClientEvent('eisenach_jobs:heal', target)
+    if target ~= src then
+        local citizenid = cid(src)
+        if citizenid then pcall(function() exports.eisenach_wirtschaft:AddDailyProgress(citizenid, 'hilfe', 1) end) end
+    end
     notify(src, 'Behandlung durchgefuehrt.', 'success')
 end, false)

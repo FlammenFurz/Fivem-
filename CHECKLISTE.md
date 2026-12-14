@@ -26,3 +26,13 @@
 - [ ] Nur eigene license-ID als Admin eingetragen
 - [ ] Datenbank-Benutzer hat nur Rechte auf `eisenach_rp`
 - [ ] Regelmäßiges SQL-Backup einplanen (mysqldump)
+
+
+## v2-Checks
+
+- [ ] `/adminrolle` zeigt Owner; Support kann Reports sehen, aber kein Geld geben; Mod kann kicken, aber nicht bannen
+- [ ] Report mit Priorität: `/report dringend Hilfe`, `/reportuebernehmen ID`, `/closereport ID`
+- [ ] Haus: `/hausbetreten`, `/hauslager einlagern`, `/kleiderschrank`, `/moebel katalog`, `/hausverlassen`
+- [ ] Firma: `/lieferkette katalog`, bestellen, nach Lieferzeit `/lieferkette abholen`, Lager/Preis/Verkauf/Buchungen prüfen
+- [ ] Tagesaufgaben: Fortschritt durch Arbeit/Lieferung/Haus, `/tagesaufgaben abholen`, `/erfolge` mit Punkten
+- [ ] Handy: Klingel-Anzeige, Annehmen/Ablehnen/Auflegen, Timeout, `/handy` mit verpassten Anrufen

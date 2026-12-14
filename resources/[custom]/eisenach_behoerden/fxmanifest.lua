@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 name 'eisenach_behoerden'
 description 'Eisenach RP Behoerden (SQL): Leitstelle/Anrufe, MDT, Beweise, Gericht, Haft'
-version '1.0.0'
+version '1.1.0'
 shared_scripts { '@ox_lib/init.lua', 'config.lua' }
 client_scripts { 'client.lua' }
 server_scripts { '@oxmysql/lib/MySQL.lua', 'server.lua' }
