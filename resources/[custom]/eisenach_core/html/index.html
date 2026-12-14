@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>
+body{margin:0;font-family:Arial,sans-serif;color:#fff;overflow:hidden}
+#hud{position:fixed;top:14px;right:14px;background:rgba(10,25,15,.82);border:1px solid #c9a227;border-radius:10px;padding:10px 14px;min-width:210px}
+#hud h1{font-size:15px;margin:0 0 6px;color:#ffd94d;letter-spacing:1px}
+.row{display:flex;justify-content:space-between;font-size:13px;margin:2px 0}
+.bar{height:7px;background:#333;border-radius:4px;margin:2px 0 6px}.bar div{height:100%;border-radius:4px;background:#2ea043}
+#thirst{background:#1f8ac0}#stress{background:#d4a017}
+</style></head><body><div id="hud"><h1>EISENACH RP</h1>
+<div class="row"><span>Bargeld</span><b id="cash">-</b></div>
+<div class="row"><span>Konto</span><b id="balance">-</b></div>
+<div class="row"><span>Job</span><b id="job">-</b></div>
+<div class="row"><span>Hunger</span></div><div class="bar"><div id="hunger" style="width:100%"></div></div>
+<div class="row"><span>Durst</span></div><div class="bar"><div id="thirst" style="width:100%"></div></div>
+<div class="row"><span>Stress</span></div><div class="bar"><div id="stress" style="width:0%"></div></div>
+</div><script>
+const e=id=>document.getElementById(id);
+window.addEventListener('message',ev=>{const m=ev.data;
+ if(m.action==='hide')e('hud').style.display='none';
+ if(m.action==='show')e('hud').style.display='block';
+ if(m.action==='hud'){const d=m.data;
+  e('cash').textContent=d.cash.toFixed(2)+' €';e('balance').textContent=d.balance.toFixed(2)+' €';
+  e('job').textContent=d.job;e('hunger').style.width=d.hunger+'%';
+  e('thirst').style.width=d.thirst+'%';e('stress').style.width=d.stress+'%';}});
+</script></body></html>

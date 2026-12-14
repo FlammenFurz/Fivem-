@@ -1,0 +1,141 @@
+
+-- Gemeinsame Server-Hilfen (SQL ueber oxmysql, QBox defensiv)
+local cooldowns = {}
+local function cid(src)
+    local ok, p = pcall(function() return exports.qbx_core:GetPlayer(src) end)
+    if ok and p and p.PlayerData then return p.PlayerData.citizenid end
+    return nil
+end
+local function player(src)
+    local ok, p = pcall(function() return exports.qbx_core:GetPlayer(src) end)
+    if ok then return p end return nil
+end
+local function notify(src, msg, typ)
+    TriggerClientEvent('ox_lib:notify', src, { title = 'Eisenach RP', description = msg, type = typ or 'inform' })
+end
+local function log(category, citizenid, message)
+    MySQL.insert.await('INSERT INTO rp_logs (category, citizenid, message) VALUES (?, ?, ?)', { category, citizenid, message })
+end
+local function cooldown(src, key, seconds)
+    local k = src .. ':' .. key
+    local now = os.time()
+    if cooldowns[k] and cooldowns[k] > now then return false end
+    cooldowns[k] = now + seconds
+    return true
+end
+local function near(src, x, y, z, dist)
+    local ped = GetPlayerPed(src)
+    if ped == 0 then return false end
+    local c = GetEntityCoords(ped)
+    return #(c - vector3(x, y, z)) <= (dist or 5.0)
+end
+local function ensureAccount(citizenid)
+    local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    if not acc then
+        local iban = 'DE' .. tostring(math.random(1000000000, 1999999999)) .. tostring(math.random(10000000, 99999999))
+        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, 1000.00, 500.00)', { citizenid, iban })
+        acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    end
+    return acc
+end
+-- Geld: kind = 'balance' (Konto) oder 'cash' (Bargeld), alles mit Transaktions-Log
+local function addMoney(citizenid, kind, amount, reason)
+    amount = math.floor(amount * 100) / 100
+    if amount <= 0 then return false end
+    ensureAccount(citizenid)
+    MySQL.update.await('UPDATE rp_accounts SET ' .. kind .. ' = ' .. kind .. ' + ? WHERE citizenid = ?', { amount, citizenid })
+    local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    MySQL.insert.await('INSERT INTO rp_transactions (citizenid, type, amount, balance_after, reason) VALUES (?, ?, ?, ?, ?)',
+        { citizenid, kind == 'balance' and 'einzahlung' or 'bargeld_plus', amount, acc.balance, reason or '' })
+    return true
+end
+local function removeMoney(citizenid, kind, amount, reason)
+    amount = math.floor(amount * 100) / 100
+    if amount <= 0 then return false end
+    local acc = ensureAccount(citizenid)
+    if tonumber(acc[kind]) < amount then return false end
+    local changed = MySQL.update.await('UPDATE rp_accounts SET ' .. kind .. ' = ' .. kind .. ' - ? WHERE citizenid = ? AND ' .. kind .. ' >= ?', { amount, citizenid, amount })
+    if not changed or changed == 0 then return false end
+    local after = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    MySQL.insert.await('INSERT INTO rp_transactions (citizenid, type, amount, balance_after, reason) VALUES (?, ?, ?, ?, ?)',
+        { citizenid, kind == 'balance' and 'auszahlung' or 'bargeld_minus', -amount, after.balance, reason or '' })
+    return true
+end
+local function euro(v) return string.format('%.2f Euro', tonumber(v) or 0) end
+
+local function plateGen()
+    return 'EA-' .. tostring(math.random(1000, 9999))
+end
+RegisterCommand('autohaus', function(src)
+    if not near(src, Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 15.0) then notify(src, 'Du musst im Autohaus sein.', 'error') return end
+    local rows = MySQL.query.await('SELECT * FROM rp_vehicles_catalog ORDER BY price') or {}
+    TriggerClientEvent('eisenach_vehicles:catalog', src, rows)
+end, false)
+RegisterNetEvent('eisenach_vehicles:buy', function(model)
+    local src = source; local citizenid = cid(src); if not citizenid then return end
+    if not near(src, Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 15.0) then return end
+    local row = MySQL.single.await('SELECT * FROM rp_vehicles_catalog WHERE model = ?', { model })
+    if not row then return end
+    local lic = MySQL.single.await("SELECT * FROM rp_licenses WHERE citizenid = ? AND type = 'fuehrerschein_b'", { citizenid })
+    if not lic then notify(src, 'Du brauchst den Fuehrerschein Klasse B (Fahrschule).', 'error') return end
+    if not removeMoney(citizenid, 'balance', tonumber(row.price), 'Fahrzeugkauf ' .. row.label) then
+        notify(src, 'Nicht genug Guthaben: ' .. euro(row.price), 'error') return
+    end
+    local plate = plateGen()
+    local id = MySQL.insert.await('INSERT INTO rp_player_vehicles (citizenid, model, plate, garage) VALUES (?, ?, ?, ?)',
+        { citizenid, model, plate, 'bahnhof' })
+    MySQL.insert.await('INSERT INTO rp_vehicle_keys (vehicle_id, citizenid) VALUES (?, ?)', { id, citizenid })
+    notify(src, row.label .. ' gekauft, Kennzeichen ' .. plate .. '. Steht in der Garage Bahnhof.', 'success')
+    log('fahrzeug', citizenid, 'Gekauft: ' .. model .. ' ' .. plate)
+end)
+RegisterNetEvent('eisenach_vehicles:garage', function(garageId)
+    local src = source; local citizenid = cid(src); if not citizenid then return end
+    local rows = MySQL.query.await("SELECT * FROM rp_player_vehicles WHERE citizenid = ? AND garage = ? AND state = 'garage'", { citizenid, garageId }) or {}
+    TriggerClientEvent('eisenach_vehicles:garageMenu', src, garageId, rows)
+end)
+RegisterNetEvent('eisenach_vehicles:spawn', function(vehicleId, garageId)
+    local src = source; local citizenid = cid(src); if not citizenid then return end
+    local veh = MySQL.single.await('SELECT * FROM rp_player_vehicles WHERE id = ? AND citizenid = ? AND garage = ?', { vehicleId, citizenid, garageId })
+    if not veh then return end
+    local g
+    for _, row in ipairs(Config.Garages) do if row.id == garageId then g = row end end
+    if not g or not near(src, g.x, g.y, g.z, 20.0) then return end
+    MySQL.update.await("UPDATE rp_player_vehicles SET state = 'draussen' WHERE id = ?", { vehicleId })
+    TriggerClientEvent('eisenach_vehicles:spawnClient', src, veh.model, veh.plate, veh.fuel, g.x, g.y, g.z)
+end)
+RegisterCommand('einparken', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    notify(src, 'Fahrzeug wird eingeparkt (Kennzeichen angeben: /einparken EA-1234 garage).')
+end, false)
+RegisterCommand('fahrzeuge', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    local rows = MySQL.query.await('SELECT * FROM rp_player_vehicles WHERE citizenid = ?', { citizenid }) or {}
+    notify(src, 'Deine Fahrzeuge: ' .. #rows)
+    for _, v in ipairs(rows) do notify(src, v.model .. ' [' .. v.plate .. '] ' .. v.state .. ' / ' .. v.garage) end
+end, false)
+RegisterNetEvent('eisenach_vehicles:fuel', function(plate, fuel)
+    local citizenid = cid(source); if not citizenid then return end
+    MySQL.update.await('UPDATE rp_player_vehicles SET fuel = ? WHERE plate = ? AND citizenid = ?',
+        { math.max(0, math.min(100, tonumber(fuel) or 0)), (plate or ''):gsub('%s+', ''), citizenid })
+end)
+RegisterCommand('tanken', function(src, args)
+    local citizenid = cid(src); local liters = math.min(tonumber(args[1]) or 20, 60)
+    if not citizenid then return end
+    local cost = math.floor(liters * Config.FuelPricePerLiter * 100) / 100
+    if removeMoney(citizenid, 'cash', cost, 'Tanken') then
+        notify(src, liters .. ' Liter getankt fuer ' .. euro(cost) .. '.', 'success')
+    else notify(src, 'Nicht genug Bargeld: ' .. euro(cost), 'error') end
+end, false)
+RegisterCommand('abschlepphof', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    local rows = MySQL.query.await("SELECT * FROM rp_player_vehicles WHERE citizenid = ? AND state = 'abgeschleppt'", { citizenid }) or {}
+    if #rows == 0 then notify(src, 'Keine abgeschleppten Fahrzeuge.') return end
+    local veh = rows[1]
+    if removeMoney(citizenid, 'cash', Config.Impound.fee, 'Abschlepphof') then
+        MySQL.update.await("UPDATE rp_player_vehicles SET state = 'garage', garage = 'bahnhof', impound_fee = 0 WHERE id = ?", { veh.id })
+        notify(src, veh.plate .. ' ausgeloest, steht in Garage Bahnhof.', 'success')
+    else notify(src, 'Ausloesegebuehr: ' .. euro(Config.Impound.fee), 'error') end
+end, false)
+exports('FindByPlate', function(plate)
+    return MySQL.single.await('SELECT v.*, c.firstname, c.lastname FROM rp_player_vehicles v LEFT JOIN rp_characters c ON c.citizenid = v.citizenid WHERE v.plate = ?', { plate })
+end)

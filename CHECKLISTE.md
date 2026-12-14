@@ -1,0 +1,28 @@
+# Eisenach RP (SQL) – Checkliste
+
+## Installation
+- [ ] MariaDB 10.9+ installiert, Datenbank `eisenach_rp` + Benutzer angelegt
+- [ ] `sql/01_grund.sql` importiert (53 Tabellen)
+- [ ] `sql/02_seed.sql` importiert (Jobs, 64 Häuser, Fahrzeuge, Shops)
+- [ ] txAdmin eingerichtet, eigener Cfx.re-Schlüssel eingetragen (nicht im Chat!)
+- [ ] QBox-Rezept ausgeführt (ox_lib, oxmysql, ox_inventory, qbx_core)
+- [ ] `resources/[custom]/eisenach_*` in den Server kopiert
+- [ ] `config/custom.cfg`: Datenbank-Verbindung + eigene license-ID eingetragen
+- [ ] `exec config/custom.cfg` am Ende der server.cfg
+- [ ] Job-Snippet in qbx_core eingefügt, Item-Snippet in ox_inventory eingefügt
+- [ ] Server startet ohne Fehler in der Konsole
+
+## Test im Spiel (Stufe für Stufe)
+- [ ] Stufe 2: Login, HUD, `/hilfe`, `/konto`
+- [ ] Stufe 3: Shop, Bank, SMS, Fahrschule, `/skills`
+- [ ] Stufe 4: Arbeitsagentur, `/dienst`, `/arbeit`, Gehalt
+- [ ] Stufe 5: `/admin`, Ban/Warn/Report, Whitelist
+- [ ] Stufe 6: Autohaus, Garage, `/haeuserliste`, Hauskauf, `/hauskauf`
+- [ ] Stufe 7: `/leitstelle uebernehmen`, `/110` Anruf, MDT, Haft/Kaution
+- [ ] Stufe 8: Firma, Pacht, Marktplatz, Weihnachtsmarkt, Haustier, Crafting
+
+## Sicherheit
+- [ ] Keine echten Passwörter/Keys in Dateien, die geteilt werden
+- [ ] Nur eigene license-ID als Admin eingetragen
+- [ ] Datenbank-Benutzer hat nur Rechte auf `eisenach_rp`
+- [ ] Regelmäßiges SQL-Backup einplanen (mysqldump)

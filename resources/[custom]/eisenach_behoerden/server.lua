@@ -1,0 +1,315 @@
+
+-- Gemeinsame Server-Hilfen (SQL ueber oxmysql, QBox defensiv)
+local cooldowns = {}
+local function cid(src)
+    local ok, p = pcall(function() return exports.qbx_core:GetPlayer(src) end)
+    if ok and p and p.PlayerData then return p.PlayerData.citizenid end
+    return nil
+end
+local function player(src)
+    local ok, p = pcall(function() return exports.qbx_core:GetPlayer(src) end)
+    if ok then return p end return nil
+end
+local function notify(src, msg, typ)
+    TriggerClientEvent('ox_lib:notify', src, { title = 'Eisenach RP', description = msg, type = typ or 'inform' })
+end
+local function log(category, citizenid, message)
+    MySQL.insert.await('INSERT INTO rp_logs (category, citizenid, message) VALUES (?, ?, ?)', { category, citizenid, message })
+end
+local function cooldown(src, key, seconds)
+    local k = src .. ':' .. key
+    local now = os.time()
+    if cooldowns[k] and cooldowns[k] > now then return false end
+    cooldowns[k] = now + seconds
+    return true
+end
+local function near(src, x, y, z, dist)
+    local ped = GetPlayerPed(src)
+    if ped == 0 then return false end
+    local c = GetEntityCoords(ped)
+    return #(c - vector3(x, y, z)) <= (dist or 5.0)
+end
+local function ensureAccount(citizenid)
+    local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    if not acc then
+        local iban = 'DE' .. tostring(math.random(1000000000, 1999999999)) .. tostring(math.random(10000000, 99999999))
+        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, 1000.00, 500.00)', { citizenid, iban })
+        acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    end
+    return acc
+end
+-- Geld: kind = 'balance' (Konto) oder 'cash' (Bargeld), alles mit Transaktions-Log
+local function addMoney(citizenid, kind, amount, reason)
+    amount = math.floor(amount * 100) / 100
+    if amount <= 0 then return false end
+    ensureAccount(citizenid)
+    MySQL.update.await('UPDATE rp_accounts SET ' .. kind .. ' = ' .. kind .. ' + ? WHERE citizenid = ?', { amount, citizenid })
+    local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    MySQL.insert.await('INSERT INTO rp_transactions (citizenid, type, amount, balance_after, reason) VALUES (?, ?, ?, ?, ?)',
+        { citizenid, kind == 'balance' and 'einzahlung' or 'bargeld_plus', amount, acc.balance, reason or '' })
+    return true
+end
+local function removeMoney(citizenid, kind, amount, reason)
+    amount = math.floor(amount * 100) / 100
+    if amount <= 0 then return false end
+    local acc = ensureAccount(citizenid)
+    if tonumber(acc[kind]) < amount then return false end
+    local changed = MySQL.update.await('UPDATE rp_accounts SET ' .. kind .. ' = ' .. kind .. ' - ? WHERE citizenid = ? AND ' .. kind .. ' >= ?', { amount, citizenid, amount })
+    if not changed or changed == 0 then return false end
+    local after = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
+    MySQL.insert.await('INSERT INTO rp_transactions (citizenid, type, amount, balance_after, reason) VALUES (?, ?, ?, ?, ?)',
+        { citizenid, kind == 'balance' and 'auszahlung' or 'bargeld_minus', -amount, after.balance, reason or '' })
+    return true
+end
+local function euro(v) return string.format('%.2f Euro', tonumber(v) or 0) end
+
+local function jobOf(src)
+    local p = player(src)
+    return p and p.PlayerData.job and p.PlayerData.job.name or 'arbeitslos'
+end
+local function agencyOfJob(job)
+    for agency, jobs in pairs(Config.AgencyJobs) do
+        for _, j in ipairs(jobs) do if j == job then return agency end end
+    end
+    return nil
+end
+local function onDuty(src, agency)
+    local citizenid = cid(src); if not citizenid then return false end
+    local row = MySQL.single.await('SELECT pj.on_duty FROM rp_player_jobs pj WHERE pj.citizenid = ? AND pj.on_duty = 1', { citizenid })
+    return row ~= nil and agencyOfJob(jobOf(src)) == agency
+end
+local function srcByCitizen(citizenid)
+    for _, s in ipairs(GetPlayers()) do
+        if cid(tonumber(s)) == citizenid then return tonumber(s) end
+    end
+    return nil
+end
+-- Leitstelle im Handy uebernehmen/abgeben (SQL)
+RegisterCommand('leitstelle', function(src, args)
+    local citizenid = cid(src); local agency = agencyOfJob(jobOf(src))
+    if args[1] == 'uebernehmen' or args[1] == 'übernehmen' then
+        if not agency or not onDuty(src, agency) then notify(src, 'Nur Polizei/Rettung/Feuerwehr im Dienst.', 'error') return end
+        local current = MySQL.single.await('SELECT * FROM rp_dispatchers WHERE agency = ?', { agency })
+        if current and current.citizenid ~= citizenid then
+            notify(src, 'Leitstelle ist schon besetzt (' .. current.citizenid .. ').', 'warning') return
+        end
+        MySQL.insert.await('INSERT INTO rp_dispatchers (agency, citizenid) VALUES (?, ?) ON DUPLICATE KEY UPDATE citizenid = VALUES(citizenid), since = CURRENT_TIMESTAMP',
+            { agency, citizenid })
+        notify(src, 'Du bist jetzt die Leitstelle (' .. agency .. '). Notrufe kommen bei dir an.', 'success')
+        log('leitstelle', citizenid, 'uebernommen: ' .. agency)
+    elseif args[1] == 'abgeben' then
+        MySQL.update.await('DELETE FROM rp_dispatchers WHERE agency = ? AND citizenid = ?', { agency, citizenid })
+        notify(src, 'Leitstelle abgegeben.')
+    else
+        local rows = MySQL.query.await('SELECT * FROM rp_dispatchers') or {}
+        if #rows == 0 then notify(src, 'Keine Leitstelle besetzt. /leitstelle uebernehmen') end
+        for _, r in ipairs(rows) do notify(src, 'Leitstelle ' .. r.agency .. ': ' .. r.citizenid) end
+        local calls = MySQL.query.await("SELECT * FROM rp_dispatch_calls WHERE status = 'offen' ORDER BY priority, id LIMIT 10") or {}
+        notify(src, 'Offene Einsaetze: ' .. #calls .. '. /einsatz annehmen ID, /einsatz status frei|einsatz|pause')
+        for _, c in ipairs(calls) do notify(src, '#' .. c.id .. ' [' .. c.agency .. '] P' .. c.priority .. ' ' .. c.description) end
+    end
+end, false)
+-- Anruf an 110/112: kommt bei der Leitstelle an, sonst alle Diensthabenden
+local function emergencyCall(src, number, description)
+    local citizenid = cid(src); if not citizenid then return end
+    if not cooldown(src, 'notruf', 20) then notify(src, 'Bitte kurz warten.', 'warning') return end
+    local info = Config.Agencies[number]
+    local c = GetEntityCoords(GetPlayerPed(src))
+    local callId = MySQL.insert.await('INSERT INTO rp_dispatch_calls (agency, caller_citizenid, description, priority, x, y, z) VALUES (?, ?, ?, 1, ?, ?, ?)',
+        { info.agency, citizenid, description ~= '' and description or ('Notruf ' .. number), c.x, c.y, c.z })
+    MySQL.insert.await('INSERT INTO rp_phone_calls (from_citizenid, to_number, agency, status) VALUES (?, ?, ?, ?)',
+        { citizenid, number, info.agency, 'klingelt' })
+    notify(src, 'Notruf ' .. number .. ' wird verbunden ... Einsatz #' .. callId)
+    local dispatcher = MySQL.single.await('SELECT * FROM rp_dispatchers WHERE agency = ?', { info.agency })
+    local rang = 0
+    if dispatcher then
+        local ds = srcByCitizen(dispatcher.citizenid)
+        if ds then
+            TriggerClientEvent('eisenach_behoerden:ring', ds, GetPlayerName(src) or citizenid, number)
+            rang = rang + 1
+        end
+    end
+    if rang == 0 then
+        for _, s in ipairs(GetPlayers()) do
+            local t = tonumber(s)
+            if onDuty(t, info.agency) then
+                TriggerClientEvent('eisenach_behoerden:ring', t, GetPlayerName(src) or citizenid, number)
+                rang = rang + 1
+            end
+        end
+    end
+    if rang == 0 then
+        notify(src, 'Gerade ist keine Einheit im Dienst. Dein Notruf wurde als Einsatz #' .. callId .. ' gespeichert.', 'warning')
+        MySQL.update.await("UPDATE rp_phone_calls SET status = 'verpasst', ended_at = CURRENT_TIMESTAMP WHERE agency = ? AND status = 'klingelt'", { info.agency })
+    end
+    log('notruf', citizenid, number .. ' Einsatz #' .. callId)
+end
+RegisterCommand('110', function(src, args) emergencyCall(src, '110', table.concat(args, ' ')) end, false)
+RegisterCommand('112', function(src, args) emergencyCall(src, '112', table.concat(args, ' ')) end, false)
+RegisterCommand('notruf', function(src, args)
+    local number = args[1] == '112' and '112' or '110'
+    if args[1] == '110' or args[1] == '112' then table.remove(args, 1) end
+    emergencyCall(src, number, table.concat(args, ' '))
+end, false)
+-- Handy-Anrufe allgemein
+RegisterCommand('anrufen', function(src, args)
+    local number = args[1] or ''
+    if number == '110' or number == '112' then emergencyCall(src, number, '') return end
+    local citizenid = cid(src); if not citizenid then return end
+    local target = MySQL.single.await('SELECT citizenid FROM rp_characters WHERE phone = ?', { number })
+    if not target then notify(src, 'Nummer nicht vergeben.', 'error') return end
+    local ts = srcByCitizen(target.citizenid)
+    MySQL.insert.await('INSERT INTO rp_phone_calls (from_citizenid, to_number, to_citizenid, status) VALUES (?, ?, ?, ?)',
+        { citizenid, number, target.citizenid, ts and 'klingelt' or 'verpasst' })
+    if ts then
+        TriggerClientEvent('eisenach_behoerden:ring', ts, GetPlayerName(src) or citizenid, number)
+        notify(src, 'Es klingelt ...')
+    else
+        notify(src, 'Teilnehmer nicht erreichbar.', 'warning')
+    end
+end, false)
+RegisterCommand('annehmen', function(src)
+    local citizenid = cid(src); local agency = agencyOfJob(jobOf(src))
+    local call = MySQL.single.await([[SELECT * FROM rp_phone_calls WHERE status = 'klingelt'
+        AND (to_citizenid = ? OR agency = ?) ORDER BY id DESC LIMIT 1]], { citizenid, agency })
+    if not call then notify(src, 'Kein eingehender Anruf.') return end
+    MySQL.update.await("UPDATE rp_phone_calls SET status = 'verbunden', to_citizenid = ? WHERE id = ?", { citizenid, call.id })
+    local callerSrc = srcByCitizen(call.from_citizenid)
+    notify(src, 'Verbunden. Sprich ueber Voice-Chat. /auflegen zum Beenden.', 'success')
+    if callerSrc then TriggerClientEvent('eisenach_behoerden:callState', callerSrc, 'Leitstelle/Teilnehmer hat angenommen. Sprich ueber Voice-Chat.') end
+end, false)
+RegisterCommand('ablehnen', function(src)
+    local citizenid = cid(src); local agency = agencyOfJob(jobOf(src))
+    MySQL.update.await([[UPDATE rp_phone_calls SET status = 'abgelehnt', ended_at = CURRENT_TIMESTAMP
+        WHERE status = 'klingelt' AND (to_citizenid = ? OR agency = ?)]], { citizenid, agency })
+    notify(src, 'Anruf abgelehnt.')
+end, false)
+RegisterCommand('auflegen', function(src)
+    local citizenid = cid(src)
+    MySQL.update.await([[UPDATE rp_phone_calls SET status = 'beendet', ended_at = CURRENT_TIMESTAMP
+        WHERE status = 'verbunden' AND (from_citizenid = ? OR to_citizenid = ?)]], { citizenid, citizenid })
+    notify(src, 'Aufgelegt.')
+end, false)
+RegisterCommand('anrufe', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    local rows = MySQL.query.await('SELECT * FROM rp_phone_calls WHERE from_citizenid = ? OR to_citizenid = ? ORDER BY id DESC LIMIT 8', { citizenid, citizenid }) or {}
+    notify(src, 'Letzte Anrufe: ' .. #rows)
+    for _, r in ipairs(rows) do notify(src, r.to_number .. ' - ' .. r.status) end
+end, false)
+-- Einsaetze / Einheitenstatus
+RegisterCommand('einsatz', function(src, args)
+    local citizenid = cid(src); local agency = agencyOfJob(jobOf(src))
+    if not agency then notify(src, 'Nur Behoerden.', 'error') return end
+    if args[1] == 'annehmen' then
+        local id = tonumber(args[2]) or 0
+        local call = MySQL.single.await('SELECT * FROM rp_dispatch_calls WHERE id = ?', { id })
+        if not call then notify(src, 'Einsatz nicht gefunden.', 'error') return end
+        MySQL.update.await("UPDATE rp_dispatch_calls SET status = 'angenommen', assigned_citizenid = ? WHERE id = ?", { citizenid, id })
+        MySQL.insert.await('INSERT INTO rp_dispatch_units (citizenid, agency, status, call_id) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status), call_id = VALUES(call_id)',
+            { citizenid, agency, 'einsatz', id })
+        TriggerClientEvent('eisenach_behoerden:waypoint', src, call.x, call.y)
+        notify(src, 'Einsatz #' .. id .. ' angenommen.', 'success')
+    elseif args[1] == 'status' and args[2] then
+        MySQL.insert.await('INSERT INTO rp_dispatch_units (citizenid, agency, status) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status)',
+            { citizenid, agency, args[2] })
+        notify(src, 'Status: ' .. args[2], 'success')
+    elseif args[1] == 'fertig' then
+        MySQL.update.await("UPDATE rp_dispatch_calls SET status = 'fertig' WHERE assigned_citizenid = ? AND status = 'angenommen'", { citizenid })
+        MySQL.update.await("UPDATE rp_dispatch_units SET status = 'frei', call_id = NULL WHERE citizenid = ?", { citizenid })
+        notify(src, 'Einsatz abgeschlossen.', 'success')
+    else
+        notify(src, '/einsatz annehmen ID | /einsatz status frei|einsatz|pause | /einsatz fertig')
+    end
+end, false)
+-- MDT (eigenstaendig, SQL)
+RegisterCommand('mdt', function(src, args)
+    local job = jobOf(src)
+    if job ~= 'police' and job ~= 'ambulance' and job ~= 'feuerwehr' then notify(src, 'Nur Behoerden.', 'error') return end
+    if args[1] == 'buerger' and args[2] then
+        local rows = MySQL.query.await('SELECT * FROM rp_characters WHERE lastname LIKE ? OR firstname LIKE ? LIMIT 10',
+            { '%' .. args[2] .. '%', '%' .. args[2] .. '%' }) or {}
+        notify(src, 'Treffer: ' .. #rows)
+        for _, r in ipairs(rows) do
+            local warrants = MySQL.scalar.await('SELECT COUNT(*) FROM rp_warrants WHERE citizenid = ? AND active = 1', { r.citizenid }) or 0
+            notify(src, r.firstname .. ' ' .. r.lastname .. ' | ' .. r.job .. ' | Tel ' .. (r.phone or '-') .. ' | Haftbefehle: ' .. warrants)
+        end
+    elseif args[1] == 'fahrzeug' and args[2] then
+        local ok, veh = pcall(function() return exports.eisenach_vehicles:FindByPlate(args[2]:upper()) end)
+        if ok and veh then
+            notify(src, veh.plate .. ' ' .. veh.model .. ' | Halter: ' .. (veh.firstname or '?') .. ' ' .. (veh.lastname or '') .. ' | Status: ' .. veh.state)
+        else notify(src, 'Kennzeichen nicht gefunden.', 'error') end
+    elseif args[1] == 'bericht' then
+        table.remove(args, 1)
+        local title = table.concat(args, ' ')
+        if title == '' then notify(src, '/mdt bericht TITEL', 'error') return end
+        MySQL.insert.await('INSERT INTO rp_mdt_reports (author_citizenid, title, body) VALUES (?, ?, ?)', { cid(src), title, title })
+        notify(src, 'Bericht gespeichert.', 'success')
+    elseif args[1] == 'fahndung' then
+        local rows = MySQL.query.await('SELECT w.*, c.firstname, c.lastname FROM rp_warrants w LEFT JOIN rp_characters c ON c.citizenid = w.citizenid WHERE w.active = 1 LIMIT 15') or {}
+        notify(src, 'Aktive Haftbefehle: ' .. #rows)
+        for _, r in ipairs(rows) do notify(src, (r.firstname or '?') .. ' ' .. (r.lastname or '') .. ': ' .. r.reason) end
+    else
+        notify(src, '/mdt buerger NAME | /mdt fahrzeug KENNZEICHEN | /mdt bericht TITEL | /mdt fahndung')
+    end
+end, false)
+RegisterCommand('haftbefehl', function(src, args)
+    if jobOf(src) ~= 'police' and jobOf(src) ~= 'richter' then notify(src, 'Nur Polizei/Richter.', 'error') return end
+    local target = tonumber(args[1]) or 0; table.remove(args, 1)
+    local tc = cid(target); if not tc then notify(src, '/haftbefehl ID GRUND', 'error') return end
+    MySQL.insert.await('INSERT INTO rp_warrants (citizenid, reason, issued_by) VALUES (?, ?, ?)',
+        { tc, table.concat(args, ' '), cid(src) })
+    notify(src, 'Haftbefehl ausgestellt.', 'success')
+end, false)
+-- Beweise / Gericht / Haft / Kaution
+RegisterCommand('beweis', function(src, args)
+    if jobOf(src) ~= 'police' then notify(src, 'Nur Polizei.', 'error') return end
+    local label = table.concat(args, ' ')
+    if label == '' then notify(src, '/beweis BESCHREIBUNG', 'error') return end
+    local id = MySQL.insert.await('INSERT INTO rp_evidence (label, description, secured_by) VALUES (?, ?, ?)', { label, label, cid(src) })
+    notify(src, 'Beweis #' .. id .. ' gesichert (Asservatenkammer).', 'success')
+end, false)
+RegisterCommand('asservaten', function(src)
+    if jobOf(src) ~= 'police' and jobOf(src) ~= 'richter' then notify(src, 'Nur Polizei/Richter.', 'error') return end
+    local rows = MySQL.query.await('SELECT * FROM rp_evidence ORDER BY id DESC LIMIT 10') or {}
+    notify(src, 'Asservaten: ' .. #rows)
+    for _, r in ipairs(rows) do notify(src, '#' .. r.id .. ' ' .. r.label) end
+end, false)
+RegisterCommand('anklage', function(src, args)
+    if jobOf(src) ~= 'police' then notify(src, 'Nur Polizei.', 'error') return end
+    local target = tonumber(args[1]) or 0; table.remove(args, 1)
+    local tc = cid(target); if not tc then notify(src, '/anklage ID VORWURF', 'error') return end
+    local id = MySQL.insert.await('INSERT INTO rp_court_cases (defendant_citizenid, charge, hearing_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 DAY))',
+        { tc, table.concat(args, ' ') })
+    notify(src, 'Gerichtsfall #' .. id .. ' angelegt, Termin morgen.', 'success')
+    notify(target, 'Anklage erhoben. Gerichtstermin morgen am Amtsgericht Eisenach.', 'warning')
+end, false)
+RegisterCommand('urteil', function(src, args)
+    if jobOf(src) ~= 'richter' then notify(src, 'Nur Richter.', 'error') return end
+    local caseId = tonumber(args[1]) or 0; table.remove(args, 1)
+    MySQL.update.await("UPDATE rp_court_cases SET verdict = ?, judge_citizenid = ?, status = 'geschlossen' WHERE id = ?",
+        { table.concat(args, ' '), cid(src), caseId })
+    notify(src, 'Urteil gespeichert.', 'success')
+end, false)
+RegisterCommand('haft', function(src, args)
+    if jobOf(src) ~= 'police' then notify(src, 'Nur Polizei.', 'error') return end
+    local target = tonumber(args[1]) or 0; local minutes = tonumber(args[2]) or 15; local bail = tonumber(args[3]) or 0
+    local tc = cid(target); if not tc then notify(src, '/haft ID MINUTEN KAUTION', 'error') return end
+    MySQL.insert.await('INSERT INTO rp_jail (citizenid, reason, minutes, bail) VALUES (?, ?, ?, ?)', { tc, 'Polizeihaft', minutes, bail })
+    MySQL.update.await('UPDATE rp_warrants SET active = 0 WHERE citizenid = ?', { tc })
+    TriggerClientEvent('eisenach_behoerden:waypoint', target, Config.Jail.x, Config.Jail.y)
+    local ped = GetPlayerPed(target)
+    if ped ~= 0 then SetEntityCoords(ped, Config.Jail.x, Config.Jail.y, Config.Jail.z, false, false, false, false) end
+    notify(target, 'Haft: ' .. minutes .. ' Minuten. Kaution: ' .. euro(bail) .. ' (/kaution)', 'warning')
+    notify(src, 'Inhaftiert.', 'success')
+end, false)
+RegisterCommand('kaution', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    local row = MySQL.single.await('SELECT * FROM rp_jail WHERE citizenid = ? AND released_at IS NULL ORDER BY id DESC LIMIT 1', { citizenid })
+    if not row then notify(src, 'Du bist nicht in Haft.') return end
+    if tonumber(row.bail) <= 0 then notify(src, 'Keine Kaution moeglich.', 'error') return end
+    if removeMoney(citizenid, 'balance', tonumber(row.bail), 'Kaution') then
+        MySQL.update.await('UPDATE rp_jail SET released_at = CURRENT_TIMESTAMP WHERE id = ?', { row.id })
+        SetEntityCoords(GetPlayerPed(src), 441.0, -981.0, 30.7, false, false, false, false)
+        notify(src, 'Kaution bezahlt, du bist frei.', 'success')
+    else notify(src, 'Kaution: ' .. euro(row.bail), 'error') end
+end, false)

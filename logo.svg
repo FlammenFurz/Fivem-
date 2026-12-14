@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Eisenach RP Logo</title>
+  <desc id="desc">Grün-goldenes Wappen mit Wartburg-Silhouette und Schriftzug Eisenach RP</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#12351d"/>
+      <stop offset="1" stop-color="#07170d"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset="1" stop-color="#c9a227"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="180" fill="url(#bg)"/>
+  <rect x="42" y="42" width="940" height="940" rx="150" fill="none" stroke="url(#gold)" stroke-width="18"/>
+  <path d="M150 690 L330 520 L430 565 L520 455 L610 545 L700 500 L875 690 Z" fill="#1d5c33"/>
+  <g fill="url(#gold)">
+    <rect x="390" y="360" width="250" height="150"/>
+    <rect x="420" y="285" width="70" height="225"/>
+    <rect x="545" y="315" width="58" height="195"/>
+    <path d="M405 285 L455 215 L505 285 Z"/>
+    <path d="M532 315 L574 255 L616 315 Z"/>
+    <rect x="350" y="435" width="55" height="95"/>
+    <path d="M340 435 L377 385 L415 435 Z"/>
+    <rect x="625" y="445" width="52" height="85"/>
+    <path d="M615 445 L651 398 L687 445 Z"/>
+  </g>
+  <g fill="#12351d">
+    <rect x="442" y="330" width="26" height="44" rx="12"/>
+    <rect x="562" y="355" width="24" height="40" rx="12"/>
+    <rect x="492" y="430" width="46" height="80" rx="22"/>
+    <rect x="425" y="455" width="24" height="36" rx="10"/>
+    <rect x="580" y="455" width="24" height="36" rx="10"/>
+  </g>
+  <path d="M455 215 L455 165 L535 185 L455 208" fill="#ffd94d"/>
+  <text x="512" y="800" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="112" font-weight="800" letter-spacing="8" fill="#ffffff">EISENACH</text>
+  <text x="512" y="905" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="96" font-weight="800" letter-spacing="34" fill="url(#gold)">RP</text>
+</svg>
