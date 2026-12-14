@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Kaffee to go">
-<rect width="256" height="256" rx="36" fill="#0e2a18"/>
-<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#c9a227" stroke-width="5"/>
-<path d="M74 78h108l-12 128a14 14 0 0 1-14 12h-56a14 14 0 0 1-14-12z" fill="#ffffff"/><rect x="70" y="58" width="116" height="20" rx="8" fill="#c9a227"/><path d="M96 40c0-12 12-12 12-24M132 40c0-12 12-12 12-24" stroke="#7fd08a" stroke-width="8" fill="none" stroke-linecap="round"/>
-</svg>
