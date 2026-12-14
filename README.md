@@ -10,7 +10,7 @@ Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
 
-**100% Selfmade:** Alle `eisenach_*`-Resources, das SQL-Schema mit Seeds,
+**100% Selfmade:** Alle eigenen Resources in den Kategorie-Ordnern, das SQL-Schema mit Seeds,
 alle deutschen Texte, Item-Bilder und das Logo sind eigenständig von uns
 erstellt – keine kopierten, geleakten oder gekauften Scripts und keine
 fremden Code-Snippets. QBox (`qbx_core`), `ox_lib`, `oxmysql` und
@@ -80,16 +80,16 @@ Fahrzeug-Fahndungsflags).
 | Stufe | Inhalt | Resource / Datei |
 |---|---|---|
 | 1 Grund | Projektstruktur, SQL-Schema (124 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `sql/06_gotha.sql`, `sql/07_fraktionen_jobcenter.sql`, `config/custom.cfg`, `MANIFEST.md` |
-| 10 Gotha (v5) | Zweite Stadt Gotha: 24 Orte/Dienstpunkte, 24 kaufbare Häuser, Bus/Taxi/Thüringerwaldbahn, Leitstelle je Stadt, `/stadt` `/gotha` `/verbindung` | `eisenach_core`, `eisenach_behoerden`, `eisenach_housing`, `eisenach_jobs`, `eisenach_vehicles`, `eisenach_db` |
-| 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `eisenach_core`, `eisenach_loadscreen` |
-| 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `eisenach_player` |
-| 4 Jobs | 14 Jobs: Fraktionen nur per `/fraktion` (Bewerbung/Einladung), Jobcenter-Jobs direkt, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen, Opel-Produktionskette | `eisenach_jobs` |
-| 11 Fraktionen/Jobcenter (v6) | `/fraktion` Bewerbung/Einladung/Leitung entscheidet, `/jobcenter` Direkt-Jobs, Verlauf in SQL, `MANIFEST.md` | `eisenach_jobs`, `sql/07_fraktionen_jobcenter.sql` |
-| 5 Admin | Rollen Owner/Admin/Mod/Support, Teleport/NoClip/Heal/Revive, Geldlimits, Kick/Ban/Warn (SQL), Jail, Reports mit Priorität, Admin-Notizen, Whitelist, Logging | `eisenach_admin` |
-| 6 Fahrzeuge & Häuser | Autohaus/Garagen/Abschlepphof/Schlüssel/Verbrauch; **alle Häuser kaufbar** (64er-Katalog + `/hauskauf` an jedem Wohnhaus), Raten/Schlüssel/Weiterverkauf, Innenraum/Lager/Kleiderschrank/Möbel | `eisenach_vehicles`, `eisenach_housing` |
-| 7 Behörden | Leitstelle 110/112 mit Handy-Anrufen an die Polizei, Leitstelle im Handy übernehmen/abgeben, Klingel-UI/Timeout/Besetzt-Schutz, Einsätze/Einheiten, MDT, Beweise/Gericht/Haft/Kaution | `eisenach_behoerden` |
-| 9 Items & Datenbank | 48 Items mit SVG-Bildern (`/items`, F6), zentrale DB-Zentrale mit Cache und `/dbreload` | `eisenach_items`, `eisenach_db` |
-| 8 Wirtschaft & Stadt | Firmen/Lieferkette/Buchungen, Pacht, Marktplatz, Kleinanzeigen/Stadtnews, Gastronomie, Weihnachtsmarkt, sechs Tagesaufgaben/Erfolgspunkte, Haustiere, Crafting | `eisenach_wirtschaft` |
+| 10 Gotha (v5) | Zweite Stadt Gotha: 24 Orte/Dienstpunkte, 24 kaufbare Häuser, Bus/Taxi/Thüringerwaldbahn, Leitstelle je Stadt, `/stadt` `/gotha` `/verbindung` | `core`, `polizei`, `haeuser`, `jobcenter`, `fahrzeuge`, `datenbank` |
+| 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `core`, `loadscreen` |
+| 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `handy` |
+| 4 Jobs | 14 Jobs: Fraktionen nur per `/fraktion` (Bewerbung/Einladung), Jobcenter-Jobs direkt, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen, Opel-Produktionskette | `jobcenter` |
+| 11 Fraktionen/Jobcenter (v6) | `/fraktion` Bewerbung/Einladung/Leitung entscheidet, `/jobcenter` Direkt-Jobs, Verlauf in SQL, `MANIFEST.md` | `jobcenter`, `sql/07_fraktionen_jobcenter.sql` |
+| 5 Admin | Rollen Owner/Admin/Mod/Support, Teleport/NoClip/Heal/Revive, Geldlimits, Kick/Ban/Warn (SQL), Jail, Reports mit Priorität, Admin-Notizen, Whitelist, Logging | `admin` |
+| 6 Fahrzeuge & Häuser | Autohaus/Garagen/Abschlepphof/Schlüssel/Verbrauch; **alle Häuser kaufbar** (64er-Katalog + `/hauskauf` an jedem Wohnhaus), Raten/Schlüssel/Weiterverkauf, Innenraum/Lager/Kleiderschrank/Möbel | `fahrzeuge`, `haeuser` |
+| 7 Behörden | Leitstelle 110/112 mit Handy-Anrufen an die Polizei, Leitstelle im Handy übernehmen/abgeben, Klingel-UI/Timeout/Besetzt-Schutz, Einsätze/Einheiten, MDT, Beweise/Gericht/Haft/Kaution | `polizei` |
+| 9 Items & Datenbank | 48 Items mit SVG-Bildern (`/items`, F6), zentrale DB-Zentrale mit Cache und `/dbreload` | `items`, `datenbank` |
+| 8 Wirtschaft & Stadt | Firmen/Lieferkette/Buchungen, Pacht, Marktplatz, Kleinanzeigen/Stadtnews, Gastronomie, Weihnachtsmarkt, sechs Tagesaufgaben/Erfolgspunkte, Haustiere, Crafting | `firmen` |
 
 ## Installation Schritt für Schritt
 
@@ -111,7 +111,7 @@ Fahrzeug-Fahndungsflags).
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
    Cfx.re-Lizenzkey von portal.cfx.re eintragen (niemals in den Chat schreiben),
    „Popular Recipes → QBox Framework“ ausführen, MariaDB-Daten eintragen.
-4. **Dieses Paket kopieren**: Ordner `resources/[custom]/eisenach_*` in den
+4. **Dieses Paket kopieren**: Kategorie-Ordner `resources/[core]`, `resources/[fraktionen]`, `resources/[jobs]` usw. in den
    Server-`resources`-Ordner, `config/custom.cfg` in den Serverdaten-Ordner.
 5. **`config/custom.cfg` anpassen**:
    - `mysql_connection_string` mit eigenem Benutzer/Passwort/Datenbank füllen.
@@ -229,7 +229,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 
 1. Server stoppen und Datenbank sichern.
 2. Nur `sql/03_vertiefung.sql` importieren (10 neue Tabellen, neue Spalten/Indizes, Seeds für Möbel, Großhandel und Tagesaufgaben).
-3. `resources/[custom]/`, `config/custom.cfg`, README und Checkliste durch die v2-Dateien ersetzen.
+3. `resources/`, `config/custom.cfg`, README und Checkliste durch die v2-Dateien ersetzen.
 4. In `config/custom.cfg` die eigene Lizenz als `group.owner` eintragen; Mod/Support bei Bedarf ergänzen.
 5. Server starten und `/adminrolle`, `/hausbetreten`, `/lieferkette katalog`, `/tagesaufgaben` und einen 110-Testanruf prüfen.
 
@@ -266,7 +266,7 @@ Nach einer Änderung in der Datenbank im Spiel `/dbreload` eingeben
 | Fahrten-Protokoll | `rp_transport_trips` | nur Anzeige/Auswertung |
 
 Neues Item anlegen: Zeile in `rp_items` einfügen, Bild als
-`resources/[custom]/eisenach_items/html/images/<item_key>.svg` ablegen
+`resources/items/html/images/<item_key>.svg` ablegen
 (Pfad in `rp_items.image` eintragen), `/dbreload`. Für ox_inventory
 zusätzlich Eintrag aus `snippets/ox-items-snippet.lua` übernehmen und
 das SVG nach `ox_inventory/web/images/<item_key>.svg` kopieren –
@@ -278,9 +278,9 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 1. Server stoppen, Datenbank sichern.
 2. Nur `sql/04_items_datenbank.sql` importieren (14 neue Tabellen,
    48 Items mit Bildpfaden, alle Einstellungen/Orte/Texte/Kataloge).
-3. `resources/[custom]/` (neu: `eisenach_db`, `eisenach_items` mit
+3. `resources/` (neu: `datenbank`, `items` mit
    48 Item-Bildern), `config/custom.cfg`, README, Checkliste ersetzen.
-4. Server starten, Konsole: `[eisenach_db] Spieldaten aus SQL geladen`.
+4. Server starten, Konsole: `[datenbank] Spieldaten aus SQL geladen`.
 5. Im Spiel `/items` (oder F6) prüfen, danach `/dbreload` testen.
 
 
@@ -309,7 +309,7 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 1. Server stoppen, Datenbank sichern.
 2. Nur `sql/05_opel_produktion.sql` importieren (6 neue Tabellen, 83 gesamt,
    7 Opel-Stationen, neue Einstellungen/Texte).
-3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste ersetzen.
+3. `resources/`, `config/custom.cfg`, README, Checkliste ersetzen.
 4. Server starten, Opel-Job testen: `/dienst` am Werk, `/opel`, erste Station.
 5. `/fahrzeugmenu` und als Polizei `/mdt` (Menü) prüfen.
 
@@ -340,10 +340,10 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
 1. Server stoppen, Datenbank sichern.
 2. Nur `sql/06_gotha.sql` importieren (4 neue Tabellen, 87 gesamt,
    Gothaer Orte/Häuser/Linien, 2 neue Items mit Bildern).
-3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste ersetzen;
+3. `resources/`, `config/custom.cfg`, README, Checkliste ersetzen;
    Item-Snippet in ox_inventory um die 2 neuen Items ergänzen und die
    SVGs nach `ox_inventory/web/images/` kopieren (optional).
-4. Server starten, Konsole: `[eisenach_db] ... 50 Items, ... 2 Staedte, 6 Linien`.
+4. Server starten, Konsole: `[datenbank] ... 50 Items, ... 2 Staedte, 6 Linien`.
 5. Im Spiel `/gotha`, Busfahrt mit `/verbindung`, `/haeuserliste gotha`
    und einen 110-Testanruf in Gotha prüfen.
 
@@ -387,7 +387,7 @@ Welcher Job welchen Weg nutzt, steht in `rp_jobs.join_type`
 2. `sql/07_fraktionen_jobcenter.sql`, `sql/08_design_tasten.sql` und
    `sql/09_bezahlen_schulden_schufa.sql` importieren (102 Tabellen gesamt, `join_type` an `rp_jobs`, Tasten,
    Handy-Modelle, SIM-Anbieter/Tarife, Hilfe-Texte, Einstellungen).
-3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste und
+3. `resources/`, `config/custom.cfg`, README, Checkliste und
    `MANIFEST.md` ersetzen; Snippets sind unsere eigenen Datenlisten aus SQL
    (Job-Snippet ggf. in qbx_core aktualisieren).
 4. Server starten und `/jobcenter` (nur Direkt-Jobs) sowie `/fraktion`
@@ -429,7 +429,7 @@ ausgewählt; EC/NFC über 50 € verlangt die PIN.
 
 ## Aktivitäten, Crime & NPC-Zeugen (v7, alles SQL)
 
-Neue Resource `eisenach_aktivitaeten`, Katalog in `rp_activities`
+Neue Resource `aktivitaeten`, Katalog in `rp_activities`
 (37 Aktivitäten: 18 Crime, 19 neutral), Orte in `rp_locations`, 40 neue
 Items mit eigenen SVG-Bildern in `rp_items` (gesamt 104 Items), Balance
 (Cooldowns, Mindest-Polizei, Beute, Strafen, Zeugen-Chancen) in SQL.
@@ -477,7 +477,7 @@ Haustiere pflegen und Gartenbau (`/garten pflanzen|ernten|status`).
 
 **Update auf v7:** Server stoppen, Datenbank sichern,
 `sql/10_aktivitaeten_crime_zeugen.sql` importieren (124 Tabellen gesamt),
-`resources/[custom]/`, `config/custom.cfg`, README, Checkliste und
+`resources/`, `config/custom.cfg`, README, Checkliste und
 `MANIFEST.md` ersetzen, Item-Snippet aktualisieren, Server starten und
 `/aktivitaeten`, Bankraub mit Mindest-Polizei, NPC-Zeugen-Meldung im
 Dispatch und eine neutrale Aktivität (z. B. Angeln) prüfen.
@@ -486,7 +486,7 @@ Dispatch und eine neutrale Aktivität (z. B. Angeln) prüfen.
 
 Daniel: „Nur fehlende einbauen“ – vorhandene Jobs, Häuser, Banking, Handy,
 HUD und MDT bleiben unverändert. Neu ist nur die Resource
-`eisenach_extras` plus Migration `sql/11_fehlende_teile.sql`:
+`stadt` plus Migration `sql/11_fehlende_teile.sql`:
 
 1. **ox_target-Interaktionen** (`rp_target_points`, Labels aus SQL) an
    Jobcenter, Rathaus/Fraktionen, Polizei, Klinikum, Handyladen, Autohaus,
@@ -539,7 +539,7 @@ nicht zu unserem Script (100% Selfmade bleibt).
 **Update-Schritte:** `sql/11_fehlende_teile.sql` importieren, Item-Snippet
 um die 3 neuen Items (Rechnung, Gang-Tuch, Quest-Marke) ergänzen und die
 3 SVGs nach `ox_inventory/web/images/` kopieren, `config/custom.cfg`
-übernehmen (neue Startreihenfolge + `ensure eisenach_extras`), Server
+übernehmen (neue Startreihenfolge + `ensure stadt`), Server
 neu starten, `/dbreload`.
 9. **E57-Sirene nur Feuerwehr + Divera-24/7-Melder:** Bei Feuerwehr-Alarm
    (Brand, technische Hilfe, 112-Feuerwehr-Einsatz über Leitstelle oder
@@ -582,6 +582,55 @@ neu starten, `/dbreload`.
   gesamt jetzt 120 Häuser, alle kaufbar. Thematisch auf der GTA-Karte
   platziert, keine echte Karte.
 
-**Update:** `sql/12_jobketten_handy_orte.sql` importieren, Server neu
+**Update v10:** `sql/13_struktur_ordner.sql` importieren, alte `resources/[custom]`-Ordner loeschen, neue Kategorie-Ordner kopieren, Server neu
 starten, `/dbreload`.
 
+## Struktur (v10, eigene Ordner)
+
+Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (sql/13). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
+
+```
+resources/
+  [core]/
+    admin/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    core/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    datenbank/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    items/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    loadscreen/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    stadt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [fraktionen]/
+    feuerwehr/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    gericht/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    makler/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    polizei/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    presse/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    rettungsdienst/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [jobs]/
+    bus/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    jobcenter/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    lieferung/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    muell/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    opel/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    paket/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    shop/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    taxi/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    werkstatt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [spieler]/
+    charakter/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    handy/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    hud/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    inventar/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [wirtschaft]/
+    bank/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    firmen/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    markt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [immobilien]/
+    haeuser/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [crime]/
+    aktivitaeten/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    gangs/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [fahrzeuge]/
+    fahrzeuge/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+```
+
+Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Divera ohne Sirene. Polizei: Leitstelle/MDT/Fahndung. Job-Ordner (taxi, bus, muell, paket, lieferung, shop) haben eigenen Dienstplan/Wegpunkt, Dienst/Gehalt/Ketten laufen zentral ueber jobcenter. Opel und Werkstatt haben ihren eigenen Code (Produktionskette bzw. Schluessel/Tuning).

@@ -1,0 +1,2 @@
+-- Eisenach RP Ladebildschirm (Server): keine Logik, Anzeige in html/
+-- Shutdown macht der Client nach Spawn (loadscreen_manual_shutdown).

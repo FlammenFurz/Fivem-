@@ -1,0 +1,13 @@
+RegisterNetEvent('items:open', function(items)
+    SetNuiFocus(true, true)
+    SendNUIMessage({ action = 'open', items = items })
+end)
+RegisterNUICallback('close', function(_, cb)
+    SetNuiFocus(false, false)
+    cb('ok')
+end)
+CreateThread(function()
+    while not exports.datenbank:IsClientReady() do Wait(100) end
+    local cfg = exports.datenbank:GetClientConfig('items')
+    RegisterKeyMapping('items', 'Items anzeigen', 'keyboard', (cfg and cfg.Keys and cfg.Keys.items) or 'F6')
+end)

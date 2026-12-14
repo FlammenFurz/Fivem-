@@ -7,7 +7,7 @@
 - [ ] `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql` und `sql/06_gotha.sql` importiert (87 Tabellen, 50 Items mit Bildern, 7 Opel-Stationen, 2 Städte, 88 Häuser)
 - [ ] txAdmin eingerichtet, eigener Cfx.re-Schlüssel eingetragen (nicht im Chat!)
 - [ ] QBox-Rezept ausgeführt (ox_lib, oxmysql, ox_inventory, qbx_core)
-- [ ] `resources/[custom]/eisenach_*` in den Server kopiert
+- [ ] Kategorie-Ordner aus `resources/` in den Server kopiert
 - [ ] `config/custom.cfg`: Datenbank-Verbindung + eigene license-ID eingetragen
 - [ ] `exec config/custom.cfg` am Ende der server.cfg
 - [ ] Job-Snippet in qbx_core eingefügt, Item-Snippet in ox_inventory eingefügt
@@ -40,7 +40,7 @@
 
 ## v3-Checks (alles per Datenbank)
 
-- [ ] Konsole zeigt `[eisenach_db] Spieldaten aus SQL geladen: 48 Items ...`
+- [ ] Konsole zeigt `[datenbank] Spieldaten aus SQL geladen: 48 Items ...`
 - [ ] `/items` (F6): alle Items mit Bild, Name, Beschreibung, Gewicht, Preis; Suche + Kategorien gehen
 - [ ] `/iteminfo wasser` zeigt nur das Wasser-Item mit Bild
 - [ ] Wert in `rp_settings` ändern (z. B. `fuel_price_per_liter`), `/dbreload`, Tankpreis wirkt ohne Neustart
@@ -62,7 +62,7 @@
 
 ## v5-Checks (Gotha als zweite Stadt)
 
-- [ ] Konsole zeigt `[eisenach_db] ... 50 Items, ... 2 Staedte, 6 Linien`
+- [ ] Konsole zeigt `[datenbank] ... 50 Items, ... 2 Staedte, 6 Linien`
 - [ ] `/stadt` zeigt Eisenach (Hauptstadt) + Gotha, `/gotha` nur Gothaer Orte; Wegpunkte gehen
 - [ ] Gotha-Blips: Schloss Friedenstein, Hauptmarkt, Bahnhof, Polizeiinspektion, Helios Klinikum, Rathaus, Thüringerwaldbahn, Jobcenter, Autohaus/Werkstatt, Shops/Tankstelle
 - [ ] Bus Eisenach Bahnhof → Gotha Bahnhof mit `/verbindung`: Fahrkarte vom Kiosk oder 12 Euro Bargeld, Ankunft in Gotha; Rückfahrt geht
@@ -85,7 +85,7 @@
 - [ ] Leitung lädt per Menü oder `/fraktion einladen ID` ein; Einladung annehmen/ablehnen geht, abgelaufene Einladung nicht
 - [ ] Fraktionsmitglied kann keinen Jobcenter-Job annehmen, erst `/kuendigen`
 - [ ] Verlauf in `rp_faction_history` und Bewerbungen in `rp_faction_applications` prüfen
-- [ ] Selfmade: nur `eisenach_*`-Resources + SQL + eigene Bilder/Logo im Paket; QBox/ox_lib/oxmysql/ox_inventory nur als Framework installiert
+- [ ] Selfmade: nur eigene Resources aus den Kategorie-Ordnern + SQL + eigene Bilder/Logo im Paket; QBox/ox_lib/oxmysql/ox_inventory nur als Framework installiert
 
 
 ## v6-Checks (Design, Handy-Modelle, SIM-Anbieter)
@@ -140,3 +140,52 @@
 - [ ] `/handyapps` zeigt Anrufe/SMS/Bank/Kleinanzeigen/News/Jobangebote/Divera/Wetter mit aktuellen Daten.
 - [ ] `/stadt` zeigt Waltershausen, Bad Salzungen, Ruhla, Wutha-Farnroda; Häuser dort kaufbar; Bus-Linien ab Eisenach gehen.
 
+## Struktur (v10, eigene Ordner)
+
+Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (sql/13). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
+
+```
+resources/
+  [core]/
+    admin/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    core/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    datenbank/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    items/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    loadscreen/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    stadt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [fraktionen]/
+    feuerwehr/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    gericht/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    makler/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    polizei/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    presse/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    rettungsdienst/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [jobs]/
+    bus/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    jobcenter/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    lieferung/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    muell/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    opel/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    paket/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    shop/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    taxi/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    werkstatt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [spieler]/
+    charakter/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    handy/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    hud/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    inventar/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [wirtschaft]/
+    bank/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    firmen/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    markt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [immobilien]/
+    haeuser/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [crime]/
+    aktivitaeten/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    gangs/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [fahrzeuge]/
+    fahrzeuge/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+```
+
+Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Divera ohne Sirene. Polizei: Leitstelle/MDT/Fahndung. Job-Ordner (taxi, bus, muell, paket, lieferung, shop) haben eigenen Dienstplan/Wegpunkt, Dienst/Gehalt/Ketten laufen zentral ueber jobcenter. Opel und Werkstatt haben ihren eigenen Code (Produktionskette bzw. Schluessel/Tuning).

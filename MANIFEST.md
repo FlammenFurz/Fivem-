@@ -45,7 +45,7 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
     geschickt, wenn Daniel ausdrücklich „fertig“ sagt. Bis dahin gibt es nur
     Feedbacks zum Stand und den aktuellen Code auf GitHub.
 11. **100% Selfmade.** Das Eisenach-RP-Script ist komplett selbst erstellt:
-    alle `eisenach_*`-Resources, das SQL-Schema mit allen Seeds, alle
+    alle eigenen Resources in den Kategorie-Ordnern, das SQL-Schema mit allen Seeds, alle
     deutschen Texte, alle Item-Bilder und das Logo sind eigenständig von
     uns gemacht. Keine kopierten Scripts, keine geleakten oder gekauften
     Scripts, keine fremden Code-Snippets. Andere Server dienen nur als
@@ -235,3 +235,52 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
   Waltershausen, Bad Salzungen, Ruhla, Wutha-Farnroda mit Häusern,
   Bus-Linien und Zuständigkeiten – alles per Datenbank, 100% Selfmade.
 
+## Struktur (v10, eigene Ordner)
+
+Jeder Bereich hat seinen eigenen Ordner und ist eingetragen: fxmanifest.lua in jedem Ordner, Start-Reihenfolge in `config/custom.cfg`, Registry in SQL `rp_resource_registry` (sql/13). config.lua enthaelt nur Technik, alle Spieldaten stehen in SQL.
+
+```
+resources/
+  [core]/
+    admin/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    core/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    datenbank/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    items/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    loadscreen/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    stadt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [fraktionen]/
+    feuerwehr/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    gericht/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    makler/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    polizei/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    presse/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    rettungsdienst/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [jobs]/
+    bus/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    jobcenter/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    lieferung/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    muell/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    opel/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    paket/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    shop/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    taxi/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    werkstatt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [spieler]/
+    charakter/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    handy/  (client.lua, server.lua, config.lua, fxmanifest.lua, html/)
+    hud/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    inventar/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [wirtschaft]/
+    bank/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    firmen/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    markt/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [immobilien]/
+    haeuser/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [crime]/
+    aktivitaeten/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+    gangs/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+  [fahrzeuge]/
+    fahrzeuge/  (client.lua, server.lua, config.lua, fxmanifest.lua)
+```
+
+Feuerwehr: E57-Sirene nur Feuerwehr + Divera-Melder (html/). Rettungsdienst: Divera ohne Sirene. Polizei: Leitstelle/MDT/Fahndung. Job-Ordner (taxi, bus, muell, paket, lieferung, shop) haben eigenen Dienstplan/Wegpunkt, Dienst/Gehalt/Ketten laufen zentral ueber jobcenter. Opel und Werkstatt haben ihren eigenen Code (Produktionskette bzw. Schluessel/Tuning).

@@ -1,0 +1,2 @@
+-- Eisenach RP v10 Struktur: eigener Ordner, alles SQL, 100%% Selfmade.
+-- Inventar oeffnet der Client (ox_inventory), Items/Bilder aus SQL (items).

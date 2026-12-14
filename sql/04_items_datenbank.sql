@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS `rp_items` (
     `usable` TINYINT(1) NOT NULL DEFAULT 0,
     `need_type` VARCHAR(16) NULL COMMENT 'hunger/thirst',
     `need_amount` INT UNSIGNED NOT NULL DEFAULT 0,
-    `image` VARCHAR(255) NOT NULL COMMENT 'Bildpfad in eisenach_items',
+    `image` VARCHAR(255) NOT NULL COMMENT 'Bildpfad in items',
     `active` TINYINT(1) NOT NULL DEFAULT 1,
     PRIMARY KEY (`item_key`), KEY `idx_items_category` (`category`,`active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

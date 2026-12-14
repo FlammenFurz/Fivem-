@@ -1,0 +1,2 @@
+-- Eisenach RP: markt (Client)
+-- Menues/Anzeigen laufen ueber ox_lib bzw. die Server-Events dieser Resource.

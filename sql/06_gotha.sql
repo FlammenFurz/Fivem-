@@ -157,7 +157,7 @@ ON DUPLICATE KEY UPDATE `district`=VALUES(`district`),`city_key`=VALUES(`city_ke
 `price`=VALUES(`price`),`rooms`=VALUES(`rooms`),`garage`=VALUES(`garage`),
 `x`=VALUES(`x`),`y`=VALUES(`y`),`z`=VALUES(`z`),`monthly_costs`=VALUES(`monthly_costs`);
 
--- Neue Items nur mit Bild (SVG in eisenach_items/html/images/).
+-- Neue Items nur mit Bild (SVG in items/html/images/).
 INSERT INTO `rp_items` (`item_key`,`label`,`description`,`category`,`weight`,`price`,`sell_price`,`stackable`,`usable`,`need_type`,`need_amount`,`image`,`active`) VALUES
 ('andenken_friedenstein','Schloss-Friedenstein-Andenken','Erinnerung an Schloss Friedenstein in Gotha.','Sonstiges',200,12.00,5.00,1,0,NULL,0,'images/andenken_friedenstein.svg',1),
 ('fahrkarte_eisenach_gotha','Fahrkarte Eisenach-Gotha','Gueltig fuer eine Busfahrt zwischen Eisenach und Gotha.','Alltag',20,12.00,0.00,1,1,NULL,0,'images/fahrkarte_eisenach_gotha.svg',1)

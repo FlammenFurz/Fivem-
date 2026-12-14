@@ -7,7 +7,7 @@
 -- SO GEHT ES: Eintraege in resources/[qbx]/qbx_core/shared/jobs.lua
 -- in die Jobs-Tabelle einfuegen. Gibt es 'police', 'ambulance' oder
 -- 'mechanic' schon, diese Eintraege ERSETZEN statt doppelt einfuegen.
--- payment = 0, weil eisenach_jobs das Gehalt selbst aus SQL zahlt.
+-- payment = 0, weil jobcenter das Gehalt selbst aus SQL zahlt.
 -- Fraktionen (police/ambulance/feuerwehr/richter/makler/presse) sind
 -- hier nur als Daten eingetragen; Beitritt nur per /fraktion.
 -- ============================================================

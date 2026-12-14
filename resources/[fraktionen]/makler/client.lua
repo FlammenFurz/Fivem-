@@ -1,0 +1,2 @@
+-- Eisenach RP: makler (Client)
+-- Menues/Anzeigen laufen ueber ox_lib bzw. die Server-Events dieser Resource.

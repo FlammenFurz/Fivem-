@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Items – Eisenach RP</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:transparent;color:#fff;display:none}
+#box{position:absolute;inset:4vh 6vw;background:rgba(8,26,15,.96);border:2px solid #c9a227;border-radius:16px;padding:18px;overflow:auto}
+h1{color:#ffd94d;margin:0 0 6px;letter-spacing:2px}
+#bar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+input,select{padding:9px;border-radius:8px;border:1px solid #c9a227;background:#12351d;color:#fff;font-size:15px}
+button{padding:9px 16px;border-radius:8px;border:0;background:#c9a227;color:#12351d;font-weight:bold;cursor:pointer}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(201,162,39,.55);border-radius:12px;padding:12px;text-align:center}
+.card img{width:110px;height:110px}
+.card h3{margin:8px 0 2px;font-size:16px}
+.cat{color:#7fd08a;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.desc{font-size:13px;color:#ddd;min-height:32px}
+.meta{font-size:13px;color:#ffd94d}
+</style></head><body>
+<div id="box">
+<h1>ITEMS – EISENACH RP</h1>
+<div>Alle Items mit Bildern direkt aus der Datenbank.</div>
+<div id="bar">
+<input id="search" placeholder="Item suchen ...">
+<select id="category"><option value="">Alle Kategorien</option></select>
+<button id="close">Schließen (ESC)</button>
+</div>
+<div id="grid"></div>
+</div>
+<script>
+let all=[];
+function euro(v){return Number(v||0).toFixed(2).replace('.',',')+' €';}
+function render(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const c=document.getElementById('category').value;
+  const grid=document.getElementById('grid'); grid.innerHTML='';
+  all.filter(i=>(!c||i.category===c)&&(!q||(i.label+' '+i.item_key+' '+i.description).toLowerCase().includes(q)))
+  .forEach(i=>{
+    const d=document.createElement('div'); d.className='card';
+    d.innerHTML='<img src="'+i.image+'" alt=""><div class="cat">'+i.category+'</div><h3>'+i.label+'</h3>'+
+      '<div class="desc">'+i.description+'</div><div class="meta">'+euro(i.price)+' · '+(i.weight>=1000?(i.weight/1000)+' kg':i.weight+' g')+'</div>'+
+      '<div class="meta">Verkauf '+euro(i.sell_price)+(i.usable==1?' · benutzbar':'')+'</div>';
+    grid.appendChild(d);
+  });
+}
+window.addEventListener('message',e=>{
+  if(e.data.action==='open'){
+    all=e.data.items||[];
+    const sel=document.getElementById('category');
+    sel.innerHTML='<option value="">Alle Kategorien</option>';
+    [...new Set(all.map(i=>i.category))].sort().forEach(c=>{
+      const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);
+    });
+    document.body.style.display='block'; render();
+  }
+});
+document.getElementById('search').addEventListener('input',render);
+document.getElementById('category').addEventListener('change',render);
+function close(){document.body.style.display='none';fetch('https://items/close',{method:'POST',body:'{}'});}
+document.getElementById('close').addEventListener('click',close);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+</script></body></html>

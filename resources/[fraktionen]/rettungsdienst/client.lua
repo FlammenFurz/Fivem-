@@ -1,0 +1,5 @@
+-- Eisenach RP Rettungsdienst Client: Behandlung (Melder-Anzeige: feuerwehr, ohne Sirene)
+RegisterNetEvent('rettungsdienst:heal', function()
+    SetEntityHealth(PlayerPedId(), 200)
+    lib.notify({ title = 'Eisenach RP', description = 'Du wurdest behandelt.', type = 'success' })
+end)
