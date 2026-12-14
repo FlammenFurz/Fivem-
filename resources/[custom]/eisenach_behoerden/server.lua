@@ -190,6 +190,8 @@ local function emergencyCall(src, number, description)
         MySQL.update.await("UPDATE rp_phone_calls SET status = 'verpasst', ended_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'klingelt'", { phoneCallId })
     end
     if rang > 0 then scheduleRingTimeout(phoneCallId, citizenid) end
+    TriggerEvent('eisenach_extras:dispatchAlarm', { callId = callId, agency = info.agency, number = number,
+        description = text, priority = 1, x = c.x, y = c.y, z = c.z, cityKey = city.key, source = 'leitstelle' })
     log('notruf', citizenid, number .. ' ' .. cityLabel .. ' Einsatz #' .. callId .. ' ' .. station)
 end
 RegisterCommand('110', function(src, args) emergencyCall(src, '110', table.concat(args, ' ')) end, false)

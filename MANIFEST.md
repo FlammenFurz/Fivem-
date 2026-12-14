@@ -206,3 +206,27 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
 - **Balance:** Große Raube nur mit Mindest-Polizei online, Cooldowns,
   serverseitige Prüfung, keine Duplikation, Fahndung/Spuren/Haft/Kaution/
   Gericht/Schulden/Schufa als Folgen.
+
+## v8: Nur fehlende Teile (Daniels Vorgabe)
+
+- **Nur Fehlendes, nichts ersetzen:** Vorhandene Jobs, Häuser, Banking,
+  Handy, HUD und MDT bleiben. Neu sind nur ox_target-Interaktionen mit
+  [E]-Fallback, ox_inventory-Stashes (Haus/Firma/Gang/Asservaten),
+  pma-voice-Funkkanäle, illenium-appearance/qbx_multicharacter als reine
+  Integration, Fahrzeug-Schlüssel teilen + Tuning, Rechnungs-System mit
+  Schulden/Schufa-Folgen, Gangs mit Rängen/Kasse/Lager/Territorien und
+  KI-NPCs (lokale Händler/Questgeber, Dialoge/Quests aus SQL, optionale
+  KI-API nur serverseitig ohne Key im Client).
+- **Alles per Datenbank:** Zielpunkte, Stashes, Funkkanäle, Tuning-Preise,
+  Rechnungen, Gangs, Territorien, NPCs, Dialoge, Quests und NPC-Shops
+  stehen in SQL (`sql/11_fehlende_teile.sql`), Werte per `/dbreload`.
+- **100% Selfmade bleibt:** Keine gekauften/geleakten/kopierten Scripts,
+  kein lb-phone, ps-mdt, Renewed-Banking oder qbx_hud. Frameworks sind
+  nur Abhängigkeiten, die Daniel per txAdmin-Rezept installiert.
+- **E57 nur Feuerwehr, Divera für Feuerwehr + Rettung:** Feuerwehr-Alarm
+  löst die E57-Sirene in der ganzen Stadt aus (Standorte/Dauer in SQL,
+  eigener WebAudio-Ton, Probealarm nur Leitung/Admin). Feuerwehr und
+  Rettungsdienst bekommen Divera-24/7-Melder mit Rückmeldung
+  (komme/komme nicht/später) und Verlauf in SQL. Rettung bekommt keine
+  Sirene, Polizei nur Dispatch/Funk.
+

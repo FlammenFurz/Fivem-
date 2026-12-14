@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v7
+# Eisenach RP – SQL-Neuaufbau v8
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -481,3 +481,81 @@ Haustiere pflegen und Gartenbau (`/garten pflanzen|ernten|status`).
 `MANIFEST.md` ersetzen, Item-Snippet aktualisieren, Server starten und
 `/aktivitaeten`, Bankraub mit Mindest-Polizei, NPC-Zeugen-Meldung im
 Dispatch und eine neutrale Aktivität (z. B. Angeln) prüfen.
+
+## Update auf v8: Nur fehlende Teile
+
+Daniel: „Nur fehlende einbauen“ – vorhandene Jobs, Häuser, Banking, Handy,
+HUD und MDT bleiben unverändert. Neu ist nur die Resource
+`eisenach_extras` plus Migration `sql/11_fehlende_teile.sql`:
+
+1. **ox_target-Interaktionen** (`rp_target_points`, Labels aus SQL) an
+   Jobcenter, Rathaus/Fraktionen, Polizei, Klinikum, Handyladen, Autohaus,
+   Werkbank, Makler und allen weiteren Orten aus `rp_locations`.
+   Fallback ohne ox_target: **[E]** am Ort oder die bisherigen Befehle.
+2. **ox_inventory-Stashes** (`rp_stashes`): Haus-Lager (`/lager` am eigenen
+   Haus), Firma/Gang-Lager (`/gang lager`), Polizei-Asservatenkammer
+   Eisenach/Gotha (`/assevaten`, nur Polizei im Dienst), Medizin-/
+   Gerätelager. Item-Snippet aus `rp_items` (107 Items mit Bildern).
+3. **pma-voice + Funk** (`rp_radio_channels`): `/funk KANAL`, `/funk aus`,
+   `/funkkanaele` – Leitstelle, Polizei, Rettung, Feuerwehr (Eisenach/Gotha),
+   Gericht, Opel, Taxi, Bus. Nur Job im Dienst, Funkgerät-Item nötig
+   (`funk_requires_item` in `rp_settings`).
+4. **illenium-appearance + qbx_multicharacter**: nur Integration/Doku
+   (Startreihenfolge in `config/custom.cfg`, `/aussehen` öffnet den Editor,
+   wenn installiert). Outfits/Kleidung bleiben aus SQL (`/kleidung`,
+   `/outfit`), Charaktere bleiben unsere SQL-Charaktere.
+5. **Fahrzeug-Schlüssel + Tuning**: Schlüssel teilen/entziehen
+   (`/schluessel geben|entziehen SPIELERID KENNZEICHEN`, Besitzer bleibt),
+   Tuning-Katalog mit Preisen in SQL (`rp_tuning_catalog`, Optik/Leistung/
+   Sicherheit), Einbau nur Mechaniker im Dienst (`/tuning KENNZEICHEN`),
+   bezahlt vom Besitzer-Konto, Service-Log.
+6. **Rechnungs-System** (`rp_invoices`): Polizei/Medic/Feuerwehr/Mechaniker/
+   Richter im Dienst stellen Rechnungen
+   (`/rechnung stellen SPIELERID BETRAG GRUND`), Spieler zahlen
+   (`/rechnungen`, `/rechnung zahlen ID`). Nicht gezahlt nach Zahlungsziel
+   (`invoice_due_days`) → Inkasso-Schulden + Schufa-Minus; pünktlich zahlen
+   verbessert den Score leicht.
+7. **Gangs** (selbst gebaut, SQL): `/gang erstellen NAME` (Gebühr in
+   `rp_settings`), Ränge mit Rechten (Einladen/Kicken/Lager/Kasse),
+   Einladungen, Mitglieder, Gang-Kasse (`/gang kasse …`), Gang-Lager,
+   Territorien Eisenach/Gotha (`/gang gebiete`,
+   `/gang gebiet beanspruchen`).
+8. **KI-NPCs** (selbst gebaut, SQL): lokale Händler/Questgeber/Empfang an
+   Rathaus, Bahnhof, Markt Eisenach, Wartburg-Führer, Hauptmarkt und
+   Schloss Friedenstein Gotha (`rp_npc_defs`, lokale Peds = Performance).
+   Dialoge (`rp_npc_dialogs`, `/npcfrage STICHWORT`), Quests mit Wegpunkt,
+   Ziel-Besuch und Belohnung (`/npc`, `/quests`), NPC-Shop kaufen/verkaufen
+   (`rp_npc_shop_items`). Optionale KI-API nur serverseitig: in SQL
+   `npc_ai_enabled` aktivieren und Key als Convar `eisenach_npc_ai_key` in
+   der server.cfg setzen – **nie im Client**, ohne Aktivierung antworten
+   die SQL-Dialoge.
+
+**Nicht eingebaut:** keine gekauften/geleakten/kopierten Scripts, kein
+lb-phone, kein ps-mdt, kein Renewed-Banking, kein qbx_hud. Framework-
+Abhängigkeiten (QBox/ox_*/pma-voice/illenium-appearance/
+qbx_multicharacter) installiert Daniel per txAdmin-Rezept; sie gehören
+nicht zu unserem Script (100% Selfmade bleibt).
+
+**Update-Schritte:** `sql/11_fehlende_teile.sql` importieren, Item-Snippet
+um die 3 neuen Items (Rechnung, Gang-Tuch, Quest-Marke) ergänzen und die
+3 SVGs nach `ox_inventory/web/images/` kopieren, `config/custom.cfg`
+übernehmen (neue Startreihenfolge + `ensure eisenach_extras`), Server
+neu starten, `/dbreload`.
+9. **E57-Sirene nur Feuerwehr + Divera-24/7-Melder:** Bei Feuerwehr-Alarm
+   (Brand, technische Hilfe, 112-Feuerwehr-Einsatz über Leitstelle oder
+   NPC-Meldung) heult die **E57-Sirene in der ganzen Stadt** – Eisenach
+   bzw. Gotha je Einsatzort, Lautstärke nach Entfernung zu den
+   Sirenen-Standorten in SQL (`rp_sirens`: Feuerwache, Rathaus, Wartburg /
+   Hauptmarkt, Schloss Friedenstein, Bahnhof Gotha). Eigener generierter
+   Heulton per WebAudio/NUI, keine fremde Audiodatei; Dauer/Wiederholung/
+   Lautstärke in `rp_settings` (`e57_*`), abschaltbar. Probealarm nur
+   Feuerwehr-Leitung/Admin: `/probealarm eisenach|gotha`.
+   **Divera-Melder:** Feuerwehr **und** Rettungsdienst bekommen
+   Melder-Alarm wie Divera 24/7 (Pager-Anzeige mit Stichwort, Ort,
+   Priorität, Alarmton je Fraktion, Wegpunkt), Rückmeldung
+   `/melder komme|nicht|spaeter`, Bereitschaft `/melder bereit an|aus`,
+   Status `/melder status`, Verlauf in SQL (`rp_pager_alerts`,
+   `rp_pager_responses`). Nur Mitglieder im Dienst oder mit
+   Melder-Bereitschaft. **Rettungsdienst: Melder, aber keine E57-Sirene.
+   Polizei: Dispatch/Funk, keine Sirene.**
+

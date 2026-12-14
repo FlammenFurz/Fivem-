@@ -114,3 +114,7 @@
     ['gartenwerkzeug'] = { label = 'Gartenwerkzeug', weight = 1500, stack = false, close = true, description = 'Werkzeug fuer Gartenbau und Farming.', client = { image = 'gartenwerkzeug.svg' } },
     ['duenger'] = { label = 'Dünger', weight = 1000, stack = true, close = true, description = 'Laesst Pflanzen schneller wachsen.', client = { image = 'duenger.svg' } },
     ['blumen'] = { label = 'Blumen', weight = 300, stack = true, close = true, description = 'Frische Blumen aus dem Garten.', client = { image = 'blumen.svg' } },
+-- v8 fehlende Teile (sql/11)
+['gang_tuch'] = { label = 'Gang-Tuch', weight = 100, stack = true, close = true, description = 'Zeichen deiner Gang.' },
+['quest_marke'] = { label = 'Quest-Marke', weight = 50, stack = true, close = true, description = 'Marke eines Questgebers in Eisenach oder Gotha.' },
+['rechnung'] = { label = 'Rechnung', weight = 10, stack = true, close = true, description = 'Offene Rechnung. Bezahlen mit /rechnungen.' },

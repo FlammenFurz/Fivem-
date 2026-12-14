@@ -120,3 +120,17 @@
 - [ ] NPC-Zeuge: Schüsse/Schlägerei/Unfall lösen verzögert 110/112 aus; Dispatch zeigt Quelle „NPC-Zeuge“, `/zeugen` listet Meldungen, Maske macht Beschreibung grober, nachts weniger Zeugen, kein Spam am selben Ort.
 - [ ] Polizei: `/spuren` + `/spuren sammeln` erzeugt Beweis/MDT; `/festnehmen ID GRUND` gibt Haft/Kaution/Gericht/Bußgeld oder Schulden + Schufa-Minus.
 - [ ] Neutral: Angeln/Jagen/Bergbau/Holz/Farming/Schatz/Foto/Zeitung/Musik/Fitness/Schwimmen/Fahrrad/Flohmarkt/Auktion/Lotterie/Casino/Dating/Haustier/Garten geben Item/Geld/XP nur einmal pro Session.
+
+## v8-Checks (nur fehlende Teile)
+- [ ] SQL 11 importiert; ox_target/pma-voice/illenium-appearance/qbx_multicharacter per txAdmin-Rezept installiert, Startreihenfolge aus custom.cfg.
+- [ ] Auge/Alt an Jobcenter/Rathaus/Polizei/Klinikum/Handyladen/Autohaus zeigt SQL-Labels; ohne ox_target geht [E] am Ort.
+- [ ] `/lager` am eigenen Haus, `/gang lager`, `/assevaten` nur Polizei im Dienst; Stash-Inhalte bleiben nach Neustart.
+- [ ] `/funk 2` nur Polizei im Dienst mit Funkgerät; falscher Job/Dienst wird abgelehnt; `/funk aus` geht.
+- [ ] `/aussehen` öffnet illenium-appearance (falls installiert); Outfits weiter per `/kleidung` aus SQL.
+- [ ] `/schluessel geben|entziehen` nur Besitzer; `/tuning KENNZEICHEN` nur Mechaniker im Dienst, Besitzer-Konto wird belastet.
+- [ ] `/rechnung stellen` nur Einsatz-Job im Dienst; `/rechnung zahlen ID` bucht um; überfällige Rechnung wird Inkasso + Schufa-Minus.
+- [ ] `/gang erstellen`, Einladung annehmen, Kasse einzahlen/auszahlen mit Rechten, Gebiet beanspruchen, `/gang gebiete` stimmt.
+- [ ] NPCs an Rathaus/Bahnhof/Markt/Schloss sprechen per Auge/[E]/`/npc`; Quest annehmen, Ziel besuchen, Belohnung abholen; NPC-Shop kaufen/verkaufen.
+- [ ] 112 mit „Brand …“ löst E57 in Eisenach aus + Divera-Melder Feuerwehr; 112 ohne Feuer nur Melder Rettung, keine Sirene; 110 keine Sirene/Melder.
+- [ ] `/probealarm gotha` nur Feuerwehr-Leitung/Admin; `/melder bereit an`, Rückmeldung komme/nicht/spaeter und `/melder status` stimmen.
+

@@ -184,6 +184,8 @@ local function createDispatch(agency, callerCid, description, priority, x, y, z,
           city.city_key, city.name, station, source or 'spieler', witnessId or 0 })
     local label = source == 'npc_zeuge' and 'NPC-Zeuge' or (source == 'fehlalarm' and 'Fehlalarm?' or 'Alarm')
     notifyAgency(agency, ('%s (%s, %s): %s'):format(label, city.name, station, description), x, y, z)
+    TriggerEvent('eisenach_extras:dispatchAlarm', { callId = id, agency = agency, description = description,
+        priority = priority or 2, x = x, y = y, z = z, cityKey = city.city_key, source = source or 'spieler' })
     return id, city, station
 end
 
