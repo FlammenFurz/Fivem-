@@ -5162,6 +5162,114 @@ INSERT INTO rp_migrations (`version`) VALUES ('27_v22_bildung_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+
+-- ============================================================
+-- v23 Gesundheit Plus (Migration 28_v23_gesundheit_plus)
+-- Arzttermin, Untersuchung, Impfung, Blutspende, Rezept,
+-- Apotheke, Krankmeldung. Alles SQL, nur Spielgeld.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_health_places (
+    place_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(48) NOT NULL DEFAULT 'eisenach',
+    place_kind VARCHAR(24) NOT NULL DEFAULT 'klinik',
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    radius DOUBLE NOT NULL DEFAULT 30, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (place_key), KEY idx_health_place_kind (place_kind, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_health_services (
+    service_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    description VARCHAR(255) NOT NULL DEFAULT '',
+    fee INT NOT NULL DEFAULT 0, wait_hours INT NOT NULL DEFAULT 24,
+    place_label VARCHAR(120) NOT NULL DEFAULT 'Klinikum Eisenach / Gotha',
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (service_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_health_appointments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    service_key VARCHAR(48) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'gebucht',
+    fee_paid INT NOT NULL DEFAULT 0, appointment_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_health_appointment_player (citizenid, status),
+    KEY idx_health_appointment_time (appointment_at, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_health_records (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    record_type VARCHAR(32) NOT NULL, detail VARCHAR(255) NOT NULL DEFAULT '',
+    place_label VARCHAR(120) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_health_record_player (citizenid, record_type, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_health_prescriptions (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    prescription_number VARCHAR(48) NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'gueltig',
+    valid_until TIMESTAMP NULL, redeemed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_health_prescription_number (prescription_number),
+    KEY idx_health_prescription_player (citizenid, status, valid_until)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_health_places (place_key,label,city_key,place_kind,x,y,z,radius,sort_order) VALUES
+('klinikum_eisenach','St. Georg Klinikum Eisenach','eisenach','klinik',295,-1446,29.9,35,1),
+('klinikum_gotha','Helios Klinikum Gotha','gotha','klinik',1815,3648,34,35,2),
+('apotheke_eisenach','Apotheke Eisenach','eisenach','apotheke',-545,-204,38.2,25,3),
+('apotheke_gotha','Apotheke Gotha','gotha','apotheke',1935,3775,32.5,25,4)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),place_kind=VALUES(place_kind),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_health_services (service_key,label,description,fee,wait_hours,place_label,sort_order) VALUES
+('vorsorge','Vorsorge-Untersuchung','Allgemeine Untersuchung und Beratung.',60,24,'Klinikum Eisenach / Gotha',1),
+('zahnarzt','Zahnarzt','Kontrolle und Beratung.',50,48,'Klinikum Eisenach / Gotha',2),
+('augenarzt','Augenarzt','Sehtest und Beratung.',45,48,'Klinikum Eisenach / Gotha',3),
+('impfberatung','Impfberatung','Impfpass pruefen und Beratung.',20,12,'Klinikum Eisenach / Gotha',4),
+('blutwerte','Blutwerte','Labor und Auswertung.',70,72,'Klinikum Eisenach / Gotha',5),
+('ruecken','Ruecken / Physio','Ruecken pruefen und Uebungen.',55,48,'Klinikum Eisenach / Gotha',6)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),fee=VALUES(fee),wait_hours=VALUES(wait_hours),place_label=VALUES(place_label),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('health_place_distance','30','number','Naehe zu Klinikum/Apotheke in Metern'),
+('health_show_distance','10','number','Naehe zum Gesundheitsakte zeigen in Metern'),
+('health_max_open_appointments','3','number','Maximale offene Arzttermine je Spieler'),
+('health_exam_fee','60','number','Untersuchung Gebuehr nur Spielgeld'),
+('health_exam_cooldown_days','7','number','Pause zwischen Untersuchungen in Tagen'),
+('health_vaccine_fee','25','number','Impfung Gebuehr nur Spielgeld'),
+('health_vaccine_cooldown_days','30','number','Pause gleiche Impfung in Tagen'),
+('health_blood_cooldown_days','14','number','Pause zwischen Blutspenden in Tagen'),
+('health_blood_reward','40','number','Blutspende Aufwandsentschaedigung nur Spielgeld'),
+('health_prescription_exam_days','14','number','Rezept nur nach Untersuchung innerhalb dieser Tage'),
+('health_prescription_valid_days','7','number','Rezept Gueltigkeit in Tagen'),
+('health_medicine_price','35','number','Medikament Preis nur Spielgeld'),
+('health_sick_note_fee','20','number','Krankmeldung Gebuehr nur Spielgeld'),
+('health_sick_note_max_days','5','number','Krankmeldung maximale Tage')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('termin_karte','Termin-Karte','Dein Arzttermin, /meinetermine.','gesundheit',30,0,0,'termin_karte.svg',1,1),
+('gesundheitskarte','Gesundheitskarte','Karte fuer Klinikum und Apotheke, /gesundheit.','gesundheit',40,0,0,'gesundheitskarte.svg',0,1),
+('impfpass','Impfpass','Deine Impfungen, /impfpass.','gesundheit',60,0,0,'impfpass.svg',0,1),
+('blutspende_ausweis','Blutspende-Ausweis','Nachweis deiner Blutspende.','gesundheit',40,0,0,'blutspende_ausweis.svg',0,1),
+('rezept','Rezept','Gueltiges Rezept fuer die Apotheke, /apotheke.','gesundheit',20,0,0,'rezept.svg',1,1),
+('medikament','Medikament','Medikament aus der Apotheke.','gesundheit',150,35,5,'medikament.svg',1,1),
+('krankmeldung','Krankmeldung','Krankmeldung fuer den Job.','gesundheit',30,0,0,'krankmeldung.svg',1,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('gesundheit','Gesundheit','fa-solid fa-heart-pulse','/gesundheit',26),
+('arzttermin','Arzttermin','fa-solid fa-calendar-check','/arzttermin',27)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v23_haupt_1','haupt','Gesundheit','Arzttermin, Impfung, Rezept','G','gesundheit',701),
+('v23_stadt_1','stadt','Gesundheit / Klinikum','Eisenach und Gotha','G','gesundheit',701),
+('v23_stadt_2','stadt','Arzttermin','Termin buchen nur Spielgeld','A','arzttermin',702),
+('v23_stadt_3','stadt','Apotheke','Medikament mit Rezept','A','apotheke',703),
+('v23_charakter_1','charakter','Meine Termine','Arzttermine ansehen','T','meinetermine',701),
+('v23_charakter_2','charakter','Gesundheitsakte','Untersuchung und Impfungen','G','gesundheitsakte',702),
+('v23_handy_1','handy','Gesundheit','Arzttermin und Rezept','G','gesundheit',701),
+('v23_handy_2','handy','Impfpass','Meine Impfungen','I','impfpass',702)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','gesundheit_plus','resources/[core]/gesundheit_plus',57)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('28_v23_gesundheit_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

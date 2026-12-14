@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Gesundheitskarte">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<rect x="42" y="70" width="172" height="116" rx="18" fill="#16202E"/><path d="M118 96h20v22h22v20h-22v22h-20v-22H96v-20h22z" fill="#F97316"/>
+</svg>

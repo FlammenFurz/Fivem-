@@ -302,6 +302,14 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/buergertermin reisepass`, `/buergertermin`, `/buergertermin absagen`
 - [ ] `/notfallkontakt Max Muster 0151000000` speichern und wieder ansehen
 
+## v23-Checks (Gesundheit Plus)
+- [ ] `/gesundheit` Menü, `/arzttermin` Liste mit 6 Leistungen
+- [ ] `/arzttermin vorsorge` Gebühr nur Spielgeld, max. 3 offene Termine, `/meinetermine`, `/terminabsagen ID`
+- [ ] `/untersuchung` und `/impfung grippe` nur am Klinikum Eisenach/Gotha, Pause aus SQL
+- [ ] `/impfpass`, `/blutspende` mit Pause und Spielgeld, `/gesundheitsakte` und zeigen in der Nähe
+- [ ] `/rezept` erst nach Untersuchung, `/medikament` nur an Apotheke mit gültigem Rezept
+- [ ] `/krankmeldung 2` nur am Klinikum
+
 ## v22-Checks (Bildung Plus)
 - [ ] `/bildung` Menü, `/kurse` Liste mit 8 Kursen
 - [ ] `/kurseinschreiben erste_hilfe` Gebühr nur Spielgeld, max. 3 aktive Kurse

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Blutspende-Ausweis">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<path d="M128 42c34 48 58 78 58 112a58 58 0 1 1-116 0c0-34 24-64 58-112z" fill="#F97316"/><path d="M104 156c8 14 20 22 36 22" stroke="#fff" stroke-width="11" fill="none" stroke-linecap="round"/>
+</svg>

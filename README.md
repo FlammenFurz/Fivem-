@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v22
+# Eisenach RP – SQL-Neuaufbau v23
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,35 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v23 Gesundheit Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Rettungsdienst und
+Patientenakte gab es, aber keine Vorsorge mit Arzttermin, Impfung,
+Blutspende, Rezept und Apotheke. Neue eigene Resource
+`gesundheit_plus` (`resources/[core]/gesundheit_plus`), alles SQL in
+der einen Datei `sql/eisenach_rp_komplett.sql`, Menüs
+dunkelblau-schwarz/orange:
+
+- **Gesundheit** `/gesundheit`: Klinikum und Apotheke Eisenach/Gotha,
+  Übersicht mit Termin, Untersuchung, Impfung, Blutspende, Rezept.
+- **Arzttermin** `/arzttermin [LEISTUNG]`, `/meinetermine`,
+  `/terminabsagen ID`: Vorsorge, Zahnarzt, Augenarzt, Impfberatung,
+  Blutwerte und Rücken/Physio mit Gebühr und Wartezeit aus SQL,
+  maximal 3 offene Termine, nur Spielgeld.
+- **Untersuchung** `/untersuchung`, **Impfung**
+  `/impfung grippe|tetanus|corona|zecken`, **Impfpass** `/impfpass`:
+  nur am Klinikum, Gebühr und Pause aus SQL, Eintrag in der Akte.
+- **Blutspende** `/blutspende`: Pause und Aufwandsentschädigung nur
+  Spielgeld aus SQL.
+- **Rezept** `/rezept` nach Untersuchung, **Apotheke** `/apotheke`,
+  **Medikament** `/medikament` nur mit gültigem Rezept, Rezept wird
+  eingelöst.
+- **Krankmeldung** `/krankmeldung [TAGE]`, **Gesundheitsakte**
+  `/gesundheitsakte [ID]` in der Nähe zeigen.
+- 7 neue Items mit Bildern, Handy-Apps Gesundheit/Arzttermin,
+  F1-Menüpunkte, Registry 57.
 
 ## v22 Bildung Plus: selbst Arbeit gesucht
 
