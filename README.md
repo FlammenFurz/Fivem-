@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v19
+# Eisenach RP – SQL-Neuaufbau v20
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,34 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v20 Sozial Plus + Unwetter/Katastrophen: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“ plus
+„Wetter auch starke Unwetter und Katastrophen hinzufügen“ (ohne UE5, nur
+FiveM). Selbst gefundene Lücken: kein Freunde-/Ruf-System und nur normales
+Wetter. Neue eigene Resources `sozial_plus`
+(`resources/[spieler]/sozial_plus`) und `unwetter_katastrophen`
+(`resources/[core]/unwetter_katastrophen`), alles SQL in der einen Datei
+`sql/eisenach_rp_komplett.sql`, Menüs dunkelblau-schwarz/orange:
+
+- **Sozial** `/sozial`, `/freunde`, `/freund ID`, `/freundannehmen`,
+  `/freundablehnen`, `/freundentfernen`, `/blockieren`, `/entblocken`,
+  `/blockliste`: Freundschaftsanfragen, Online-Anzeige, Blockieren.
+- **Ruf** `/ruf ID GRUND` (in der Nähe, einmal pro Tag je Spieler),
+  `/meinruf`; **Status/Stimmung** `/status TEXT`, `/stimmung`;
+  **Geschenk** `/geschenk ID BETRAG` nur Spielgeld, Limit aus SQL.
+- **Unwetter/Katastrophen** `/unwetter`, `/unwetterlage`, `/warnstufe`,
+  `/sperren`, `/evakuieren`, `/schadenmelden`: Sturm, Orkan, Starkregen,
+  Hagel, Gewitter, Schneechaos, Hochwasser, Erdrutsch, Waldbrand-Gefahr
+  und Stromausfall mit Warnstufen 1–5, Sirenen-/Handy-Warnung an alle,
+  Einsätzen für Feuerwehr/Rettung/Polizei in der Leitstelle,
+  Straßensperren, Schäden und Evakuierung zum Sammelpunkt, alles SQL.
+- Admin `/katastrophe ART [eisenach|gotha|alle]`, `/katastropheende`,
+  `/unwetterwarnung TEXT`; automatisches Ende nach SQL-Dauer,
+  Zufalls-Unwetter per SQL-Setting abschaltbar (Standard aus).
+- 6 neue Items mit Bildern, Handy-Apps Sozial/Unwetter-Warnung,
+  Registry 54.
 
 ## v19 Stadt-Dynamik: selbst Arbeit gesucht
 

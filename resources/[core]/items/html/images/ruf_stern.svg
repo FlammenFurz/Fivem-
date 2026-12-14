@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Ruf-Stern">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<path d="M128 34l28 62 68 8-50 46 14 67-60-34-60 34 14-67-50-46 68-8z" fill="#F97316"/>
+</svg>

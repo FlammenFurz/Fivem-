@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Warnweste">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<path d="M88 42h80l28 52v120H60V94z" fill="#F97316"/><rect x="60" y="140" width="136" height="22" fill="#ffffff"/><rect x="118" y="42" width="20" height="172" fill="#0B0F1A"/>
+</svg>

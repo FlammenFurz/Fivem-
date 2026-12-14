@@ -280,3 +280,14 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/marktpreise` zeigt Trend/Nachfrage, Preise bleiben 60–160 Prozent Basis
 - [ ] `/preisalarm kaffee 3` setzen, `/preisalarm liste` zeigt ihn, Löschen geht
 - [ ] Admin `/wetterwechsel` und `/stadtupdate` gehen, Spieler ohne Admin nicht
+
+## v20-Checks (Sozial + Unwetter/Katastrophen)
+
+- [ ] `/sozial` Menü, `/freund ID` Anfrage, annehmen/ablehnen, `/freunde`
+- [ ] `/blockieren ID`, `/blockliste`, `/entblocken CITIZENID`
+- [ ] `/ruf ID GRUND` in der Nähe, `/meinruf`, `/status`, `/stimmung`
+- [ ] `/geschenk ID BETRAG` nur Spielgeld, Limit und Nähe geprüft
+- [ ] Admin `/katastrophe orkan alle`: Sirene/Handy-Warnung, Wetter,
+      Einsätze Feuerwehr/Rettung/Polizei, `/sperren`, `/warnstufe`
+- [ ] `/evakuieren` in Gefahrenzone zum Sammelpunkt, `/schadenmelden`
+- [ ] Admin `/katastropheende`: Entwarnung, Wetter normal, Einsätze erledigt

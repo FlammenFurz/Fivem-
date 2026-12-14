@@ -4790,6 +4790,193 @@ INSERT INTO rp_migrations (`version`) VALUES ('24_v19_stadt_dynamik')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+-- ============================================================
+-- v20 Sozial Plus + Unwetter/Katastrophen (selbst Arbeit gesucht)
+-- Freunde/Blockieren/Ruf/Status/Geschenke + Sturm bis Stromausfall,
+-- Warnstufen, Sirenen/Handy-Warnung, Einsaetze, Sperren, Evakuierung.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_social_friends (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    requester_citizenid VARCHAR(64) NOT NULL, target_citizenid VARCHAR(64) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_social_friend_pair (requester_citizenid, target_citizenid),
+    KEY idx_social_friend_target (target_citizenid, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_social_blocks (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    citizenid VARCHAR(64) NOT NULL, blocked_citizenid VARCHAR(64) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_social_block (citizenid, blocked_citizenid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_social_reputation (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    from_citizenid VARCHAR(64) NOT NULL, to_citizenid VARCHAR(64) NOT NULL,
+    points INT NOT NULL DEFAULT 1, reason VARCHAR(160) NOT NULL DEFAULT '',
+    day_key DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_social_rep_day (from_citizenid, to_citizenid, day_key),
+    KEY idx_social_rep_to (to_citizenid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_social_moods (
+    mood_key VARCHAR(32) NOT NULL, label VARCHAR(80) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (mood_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_social_status (
+    citizenid VARCHAR(64) NOT NULL, status_text VARCHAR(120) NOT NULL DEFAULT '',
+    mood_key VARCHAR(32) NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (citizenid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_social_gifts (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    from_citizenid VARCHAR(64) NOT NULL, to_citizenid VARCHAR(64) NOT NULL,
+    amount INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_social_gift_to (to_citizenid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_disaster_types (
+    disaster_key VARCHAR(40) NOT NULL, label VARCHAR(80) NOT NULL,
+    gta_weather VARCHAR(32) NOT NULL DEFAULT 'RAIN',
+    warn_level TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    duration_minutes INT NOT NULL DEFAULT 30,
+    wind_speed DECIMAL(6,2) NOT NULL DEFAULT 10.00,
+    rain_level DECIMAL(4,2) NOT NULL DEFAULT 0.50,
+    blackout TINYINT(1) NOT NULL DEFAULT 0,
+    advice VARCHAR(255) NOT NULL DEFAULT '',
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (disaster_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_disaster_warn_levels (
+    warn_level TINYINT UNSIGNED NOT NULL, label VARCHAR(80) NOT NULL,
+    advice VARCHAR(255) NOT NULL DEFAULT '', active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (warn_level)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_disaster_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    disaster_key VARCHAR(40) NOT NULL, area VARCHAR(20) NOT NULL DEFAULT 'alle',
+    warn_level TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    status VARCHAR(16) NOT NULL DEFAULT 'active',
+    started_by VARCHAR(64) NOT NULL DEFAULT 'system',
+    started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ends_at TIMESTAMP NULL, ended_at TIMESTAMP NULL,
+    PRIMARY KEY (id), KEY idx_disaster_status (status, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_disaster_zones (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    label VARCHAR(120) NOT NULL, area VARCHAR(20) NOT NULL DEFAULT 'eisenach',
+    kind VARCHAR(24) NOT NULL DEFAULT 'sperre',
+    disaster_key VARCHAR(40) NULL,
+    x FLOAT NOT NULL DEFAULT 0, y FLOAT NOT NULL DEFAULT 0, z FLOAT NOT NULL DEFAULT 0,
+    radius FLOAT NOT NULL DEFAULT 100,
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (id), UNIQUE KEY uq_disaster_zone (label, area, kind)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_disaster_warnings (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, event_id BIGINT UNSIGNED NULL,
+    warn_level TINYINT UNSIGNED NOT NULL DEFAULT 1, message VARCHAR(512) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_disaster_damage (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, event_id BIGINT UNSIGNED NULL,
+    zone_label VARCHAR(255) NOT NULL, area VARCHAR(20) NOT NULL DEFAULT 'eisenach',
+    damage_euro INT NOT NULL DEFAULT 0, repaired TINYINT(1) NOT NULL DEFAULT 0,
+    reported_by VARCHAR(64) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_disaster_damage_event (event_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_disaster_evacuees (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, event_id BIGINT UNSIGNED NOT NULL,
+    citizenid VARCHAR(64) NOT NULL, zone_label VARCHAR(120) NOT NULL,
+    safe_point VARCHAR(120) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_disaster_evac_event (event_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_social_moods (mood_key,label,sort_order) VALUES
+('gut','Mir geht es gut',1),('muede','Muede von der Schicht',2),
+('stress','Stressig heute',3),('frei','Frei und entspannt',4),
+('arbeit','Am Arbeiten, bitte nicht stoeren',5),('hilfe','Brauche Hilfe',6),
+('feiern','Am Feiern in Eisenach',7),('unterwegs','Unterwegs nach Gotha',8)
+ON DUPLICATE KEY UPDATE label=VALUES(label),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_disaster_types (disaster_key,label,gta_weather,warn_level,duration_minutes,wind_speed,rain_level,blackout,advice,sort_order) VALUES
+('sturm','Sturm','RAIN',3,30,28.00,0.60,0,'Lose Gegenstaende sichern, nicht unter Baeumen parken.',1),
+('orkan','Orkan','THUNDER',5,45,45.00,0.90,1,'Zuhause bleiben, Fenster zu, Evakuierung beachten.',2),
+('starkregen','Starkregen','RAIN',3,40,14.00,1.00,0,'Unterfuehrungen meiden, langsam fahren.',3),
+('hagel','Hagel','THUNDER',4,25,20.00,0.80,0,'Fahrzeug unterstellen, nicht draussen bleiben.',4),
+('gewitter','Starkes Gewitter','THUNDER',4,30,24.00,0.85,0,'Nicht unter Baeumen stehen, Wasser meiden.',5),
+('schneechaos','Schneechaos','BLIZZARD',4,60,18.00,0.00,0,'Nur noetige Fahrten, Winterreifen, langsam fahren.',6),
+('hochwasser','Hochwasser','RAIN',5,60,12.00,1.00,0,'Ufer und Keller meiden, Evakuierung beachten.',7),
+('erdrutsch','Erdrutsch','CLOUDS',4,45,8.00,0.40,0,'Hanglagen und gesperrte Strassen meiden.',8),
+('waldbrand','Waldbrand-Gefahr','EXTRASUNNY',4,45,16.00,0.00,0,'Kein offenes Feuer, Rauch sofort per 112 melden.',9),
+('stromausfall','Stromausfall','CLEAR',3,40,6.00,0.00,1,'Taschenlampe nutzen, Ampeln als Kreuzung behandeln.',10)
+ON DUPLICATE KEY UPDATE label=VALUES(label),gta_weather=VALUES(gta_weather),warn_level=VALUES(warn_level),duration_minutes=VALUES(duration_minutes),wind_speed=VALUES(wind_speed),rain_level=VALUES(rain_level),blackout=VALUES(blackout),advice=VALUES(advice),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_disaster_warn_levels (warn_level,label,advice) VALUES
+(1,'Hinweis','Wetter beobachten, keine Gefahr.'),
+(2,'Vorwarnung','Unwetter moeglich, Handy-Warnung beachten.'),
+(3,'Warnung','Starkes Unwetter, draussen vorsichtig sein.'),
+(4,'Unwetterwarnung','Gefahr fuer Personen und Gebaeude, Sperren beachten.'),
+(5,'Katastrophenwarnung','Lebensgefahr moeglich, Sirenen beachten, Evakuierung folgen.')
+ON DUPLICATE KEY UPDATE label=VALUES(label),advice=VALUES(advice),active=1;
+INSERT INTO rp_disaster_zones (label,area,kind,disaster_key,x,y,z,radius,sort_order) VALUES
+('Bahnhof Eisenach Unterfuehrung','eisenach','sperre','hochwasser',-285.0,-886.0,31.0,120,1),
+('Rathausplatz Eisenach','eisenach','sperre',NULL,-545.0,-204.0,38.0,100,2),
+('Wartburg Zufahrt','eisenach','sperre','erdrutsch',-1020.0,250.0,180.0,150,3),
+('Opel-Werk Zufahrt','eisenach','sperre','sturm',720.0,-980.0,25.0,130,4),
+('Helios Klinikum Gotha Zufahrt','gotha','sperre',NULL,340.0,-580.0,43.0,110,5),
+('Schloss Friedenstein Zufahrt','gotha','sperre','waldbrand',-760.0,320.0,120.0,140,6),
+('Sammelpunkt Rathaus Eisenach','eisenach','sammelpunkt',NULL,-545.0,-204.0,38.0,60,7),
+('Sammelpunkt Hauptmarkt Gotha','gotha','sammelpunkt',NULL,-120.0,-640.0,36.0,60,8),
+('Evakuierungszone Flussufer Eisenach','eisenach','evakuierung','hochwasser',-285.0,-886.0,31.0,180,9),
+('Evakuierungszone Wald Gotha','gotha','evakuierung','waldbrand',-760.0,320.0,120.0,200,10)
+ON DUPLICATE KEY UPDATE kind=VALUES(kind),disaster_key=VALUES(disaster_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('social_friend_limit','100','number','Maximale Freunde je Spieler'),
+('social_gift_max','500','number','Max. Geschenk in Euro Spielgeld'),
+('social_near_distance','10','number','Naehe in Metern fuer Ruf und Geschenk'),
+('disaster_random_enabled','0','number','Zufalls-Unwetter automatisch 1/0'),
+('disaster_random_chance_percent','2','number','Chance je Minute fuer Zufalls-Unwetter in Prozent'),
+('disaster_damage_min','500','number','Mindestschaden je Zone in Euro Spielgeld'),
+('disaster_damage_max','25000','number','Hoechstschaden je Zone in Euro Spielgeld')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('freundschaftsband','Freundschaftsband','Freunde verwalten mit /freunde.','sozial',50,25,5,'freundschaftsband.svg',1,1),
+('ruf_stern','Ruf-Stern','Ruf ansehen mit /meinruf.','sozial',100,60,10,'ruf_stern.svg',1,1),
+('geschenkbox','Geschenkbox','Geschenk geben mit /geschenk ID BETRAG.','sozial',500,80,15,'geschenkbox.svg',1,1),
+('unwetter_sirene','Unwetter-Sirene','Warnlage mit /unwetterlage.','stadt',1500,300,60,'unwetter_sirene.svg',0,1),
+('warnweste','Warnweste','Bei Unwetter und Evakuierung tragen.','stadt',400,45,10,'warnweste.svg',1,1),
+('notfallrucksack','Notfallrucksack','Fuer Evakuierung und Katastrophen.','stadt',3000,180,40,'notfallrucksack.svg',0,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('sozial','Sozial','fa-solid fa-user-group','/sozial',20),
+('unwetter','Unwetter-Warnung','fa-solid fa-triangle-exclamation','/unwetterlage',21)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v20_haupt_1','haupt','Sozial','Freunde, Ruf, Status','S','sozial',401),
+('v20_haupt_2','haupt','Unwetter/Katastrophen','Warnlage und Sperren','U','unwetter',402),
+('v20_charakter_1','charakter','Meine Freunde','Anfragen und Liste','F','freunde',401),
+('v20_charakter_2','charakter','Mein Ruf','Bewertungen ansehen','R','meinruf',402),
+('v20_charakter_3','charakter','Stimmung','Status und Stimmung','S','stimmung',403),
+('v20_handy_1','handy','Sozial','Freunde und Ruf','S','sozial',401),
+('v20_handy_2','handy','Unwetter-Warnung','Warnstufe und Sperren','U','unwetterlage',402),
+('v20_stadt_1','stadt','Unwetterlage','Katastrophe aktiv?','U','unwetterlage',401),
+('v20_stadt_2','stadt','Warnstufen','Stufen 1 bis 5','W','warnstufe',402),
+('v20_stadt_3','stadt','Strassensperren','Gesperrte Gebiete','S','sperren',403),
+('v20_stadt_4','stadt','Evakuierung','Zum Sammelpunkt','E','evakuieren',404),
+('v20_admin_1','admin','Katastrophe starten','Admin: /katastrophe ART','K','katastrophe',401),
+('v20_admin_2','admin','Katastrophe beenden','Entwarnung senden','K','katastropheende',402),
+('v20_admin_3','admin','Unwetterwarnung','Sirene und Handy an alle','U','unwetterwarnung',403)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('spieler','sozial_plus','resources/[spieler]/sozial_plus',53),
+('core','unwetter_katastrophen','resources/[core]/unwetter_katastrophen',54)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('25_v20_sozial_unwetter')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

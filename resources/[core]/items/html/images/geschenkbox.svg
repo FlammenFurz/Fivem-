@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Geschenkbox">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<rect x="48" y="104" width="160" height="104" rx="10" fill="#F97316"/><rect x="38" y="78" width="180" height="34" rx="8" fill="#ffffff"/><rect x="116" y="78" width="24" height="130" fill="#0B0F1A"/>
+</svg>
