@@ -1,3 +1,6 @@
+-- Spieldaten aus SQL (eisenach_db-Cache), Reload per /dbreload
+CreateThread(function() while not exports.eisenach_db:IsReady() do Wait(100) end Config = exports.eisenach_db:GetConfig('eisenach_player') end)
+AddEventHandler('eisenach_db:reloaded', function() Config = exports.eisenach_db:GetConfig('eisenach_player') end)
 
 -- Gemeinsame Server-Hilfen (SQL ueber oxmysql, QBox defensiv)
 local cooldowns = {}
@@ -33,7 +36,7 @@ local function ensureAccount(citizenid)
     local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     if not acc then
         local iban = 'DE' .. tostring(math.random(1000000000, 1999999999)) .. tostring(math.random(10000000, 99999999))
-        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, 1000.00, 500.00)', { citizenid, iban })
+        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, ?, ?)', { citizenid, iban, Config.StartBalance or 0, Config.StartCash or 0 })
         acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     end
     return acc
@@ -84,7 +87,7 @@ end, false)
 RegisterCommand('ueberweisen', function(src, args)
     local citizenid = cid(src); local target = tonumber(args[1]) or 0; local amount = tonumber(args[2]) or 0
     local tc = cid(target)
-    if not citizenid or not tc or amount <= 0 or amount > 100000 then notify(src, 'Ungueltig. /ueberweisen ID BETRAG', 'error') return end
+    if not citizenid or not tc or amount <= 0 or amount > (Config.TransferMax or 100000) then notify(src, 'Ungueltig. /ueberweisen ID BETRAG', 'error') return end
     if removeMoney(citizenid, 'balance', amount, 'Ueberweisung an ' .. tc) then
         addMoney(tc, 'balance', amount, 'Ueberweisung von ' .. citizenid)
         notify(src, euro(amount) .. ' ueberwiesen.', 'success'); notify(target, euro(amount) .. ' erhalten.', 'success')
@@ -92,7 +95,7 @@ RegisterCommand('ueberweisen', function(src, args)
 end, false)
 -- Shops (Preise/Bestand aus SQL)
 RegisterNetEvent('eisenach_player:shop', function(shopId)
-    local items = MySQL.query.await('SELECT * FROM rp_shop_items WHERE shop = ? ORDER BY label', { shopId })
+    local items = MySQL.query.await('SELECT s.*, i.label AS item_label, i.description, i.image, i.weight FROM rp_shop_items s JOIN rp_items i ON i.item_key = s.item AND i.active = 1 WHERE s.shop = ? ORDER BY i.label', { shopId })
     TriggerClientEvent('eisenach_player:shopMenu', source, shopId, items or {})
 end)
 RegisterNetEvent('eisenach_player:buy', function(shopId, item)
@@ -108,21 +111,21 @@ RegisterNetEvent('eisenach_player:buy', function(shopId, item)
     pcall(function() exports.ox_inventory:AddItem(src, item, 1) end)
     notify(src, row.label .. ' gekauft fuer ' .. euro(row.price), 'success')
 end)
--- Essen/Trinken aus SQL-Inventar-Zusatz
-local function consume(src, items, field, amount)
+-- Essen/Trinken: welche Items wirken, steht in rp_items (need_type/need_amount)
+local function consume(src, needType)
     local citizenid = cid(src); if not citizenid then return end
-    for _, item in ipairs(items) do
-        local row = MySQL.single.await('SELECT * FROM rp_inventory_extra WHERE citizenid = ? AND item = ? AND amount > 0', { citizenid, item })
-        if row then
-            MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - 1 WHERE id = ?', { row.id })
-            MySQL.update.await('UPDATE rp_needs SET ' .. field .. ' = LEAST(100, ' .. field .. ' + ?) WHERE citizenid = ?', { amount, citizenid })
-            notify(src, 'Gut getan. ' .. field .. ' aufgefuellt.', 'success'); return
-        end
-    end
-    notify(src, 'Nichts Passendes im Inventar. Im Shop kaufen.', 'error')
+    local rows = MySQL.query.await([[SELECT i.item_key, i.label, i.need_amount, inv.id
+        FROM rp_items i JOIN rp_inventory_extra inv ON inv.item = i.item_key
+        WHERE inv.citizenid = ? AND inv.amount > 0 AND i.active = 1 AND i.need_type = ?
+        ORDER BY i.need_amount DESC]], { citizenid, needType }) or {}
+    local row = rows[1]
+    if not row then notify(src, 'Nichts Passendes im Inventar. /items zeigt alle Items, kaufen im Shop.', 'error') return end
+    MySQL.update.await('UPDATE rp_inventory_extra SET amount = amount - 1 WHERE id = ?', { row.id })
+    MySQL.update.await('UPDATE rp_needs SET ' .. needType .. ' = LEAST(100, ' .. needType .. ' + ?) WHERE citizenid = ?', { row.need_amount, citizenid })
+    notify(src, row.label .. ' konsumiert. ' .. needType .. ' aufgefuellt.', 'success')
 end
-RegisterCommand('essen', function(src) consume(src, { 'broetchen', 'brot', 'apfel', 'fertiggericht', 'schokoriegel', 'bratwurst' }, 'hunger', 45) end, false)
-RegisterCommand('trinken', function(src) consume(src, { 'wasser', 'kaffee', 'gluehwein' }, 'thirst', 50) end, false)
+RegisterCommand('essen', function(src) consume(src, 'hunger') end, false)
+RegisterCommand('trinken', function(src) consume(src, 'thirst') end, false)
 -- Fahrschule / TÜV / Lizenzen in SQL
 RegisterCommand('fahrschule', function(src)
     local citizenid = cid(src); if not citizenid then return end

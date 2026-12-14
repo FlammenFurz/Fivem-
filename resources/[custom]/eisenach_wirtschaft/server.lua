@@ -1,3 +1,6 @@
+-- Spieldaten aus SQL (eisenach_db-Cache), Reload per /dbreload
+CreateThread(function() while not exports.eisenach_db:IsReady() do Wait(100) end Config = exports.eisenach_db:GetConfig('eisenach_wirtschaft') end)
+AddEventHandler('eisenach_db:reloaded', function() Config = exports.eisenach_db:GetConfig('eisenach_wirtschaft') end)
 
 -- Gemeinsame Server-Hilfen (SQL ueber oxmysql, QBox defensiv)
 local cooldowns = {}
@@ -33,7 +36,7 @@ local function ensureAccount(citizenid)
     local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     if not acc then
         local iban = 'DE' .. tostring(math.random(1000000000, 1999999999)) .. tostring(math.random(10000000, 99999999))
-        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, 1000.00, 500.00)', { citizenid, iban })
+        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, ?, ?)', { citizenid, iban, Config.StartBalance or 0, Config.StartCash or 0 })
         acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     end
     return acc
@@ -94,7 +97,7 @@ RegisterCommand('auftrag', function(src, args)
     local citizenid = cid(src); if not citizenid then return end
     if args[1] == 'neu' then
         local reward = tonumber(args[2]) or 0; table.remove(args, 1); table.remove(args, 1)
-        if reward <= 0 or reward > 50000 then notify(src, '/auftrag neu BELOHNUNG TEXT', 'error') return end
+        if reward <= 0 or reward > (Config.JobOfferRewardMax or 50000) then notify(src, '/auftrag neu BELOHNUNG TEXT', 'error') return end
         if not removeMoney(citizenid, 'balance', reward, 'Auftrag hinterlegt') then notify(src, 'Nicht genug Guthaben.', 'error') return end
         MySQL.insert.await('INSERT INTO rp_job_offers (title, body, salary) VALUES (?, ?, ?)',
             { 'Auftrag von ' .. citizenid, table.concat(args, ' '), reward })
@@ -220,7 +223,7 @@ end, false)
 RegisterCommand('trinkgeld', function(src, args)
     local citizenid = cid(src); local target = tonumber(args[1]) or 0; local amount = tonumber(args[2]) or 0
     local tc = cid(target)
-    if citizenid and tc and amount > 0 and amount <= 500 and removeMoney(citizenid, 'cash', amount, 'Trinkgeld') then
+    if citizenid and tc and amount > 0 and amount <= (Config.TipMax or 500) and removeMoney(citizenid, 'cash', amount, 'Trinkgeld') then
         addMoney(tc, 'cash', amount, 'Trinkgeld'); notify(src, 'Trinkgeld gegeben.', 'success'); notify(target, 'Trinkgeld erhalten: ' .. euro(amount), 'success')
     else notify(src, '/trinkgeld ID BETRAG', 'error') end
 end, false)
@@ -231,7 +234,7 @@ RegisterCommand('weihnachtsmarkt', function(src)
     if hour < Config.ChristmasMarket.openHour or hour >= Config.ChristmasMarket.closeHour then
         notify(src, 'Geoeffnet ' .. Config.ChristmasMarket.openHour .. '-' .. Config.ChristmasMarket.closeHour .. ' Uhr.', 'warning') return
     end
-    local items = MySQL.query.await("SELECT * FROM rp_shop_items WHERE shop = 'weihnachtsmarkt'") or {}
+    local items = MySQL.query.await("SELECT s.*, i.label AS item_label, i.image FROM rp_shop_items s JOIN rp_items i ON i.item_key = s.item WHERE s.shop = 'weihnachtsmarkt'") or {}
     for _, it in ipairs(items) do notify(src, it.label .. ' - ' .. euro(it.price) .. ' (/marktstand ' .. it.item .. ')') end
 end, false)
 RegisterCommand('marktstand', function(src, args)
@@ -334,7 +337,7 @@ end, false)
 RegisterCommand('crafting', function(src, args)
     local citizenid = cid(src); if not citizenid then return end
     if not args[1] then
-        local rows = MySQL.query.await('SELECT * FROM rp_crafting_recipes') or {}
+        local rows = MySQL.query.await('SELECT r.*, i.label AS item_label, i.image FROM rp_crafting_recipes r JOIN rp_items i ON i.item_key = r.result_item') or {}
         for _, r in ipairs(rows) do notify(src, r.result_item .. ' - ' .. r.label .. ' (Material: ' .. r.ingredients .. ')') end
         notify(src, 'Herstellen: /crafting ITEM (an der Werkbank)')
         return
@@ -388,7 +391,7 @@ RegisterCommand('lieferkette', function(src, args)
     local citizenid = cid(src); if not citizenid then return end
     local action = args[1] or 'hilfe'
     if action == 'katalog' then
-        local rows = MySQL.query.await('SELECT * FROM rp_supply_catalog WHERE active = 1 ORDER BY item') or {}
+        local rows = MySQL.query.await('SELECT s.*, i.label AS item_label, i.image, i.price AS item_price FROM rp_supply_catalog s JOIN rp_items i ON i.item_key = s.item WHERE s.active = 1 ORDER BY s.item') or {}
         notify(src, 'Grosshandel (Einkauf -> empfohlener Verkauf):')
         for _, row in ipairs(rows) do
             notify(src, row.item .. ' - ' .. row.label .. ' - ' .. euro(row.wholesale_price) .. ' -> ' .. euro(row.recommended_price))
@@ -468,7 +471,7 @@ RegisterCommand('lieferkette', function(src, args)
     elseif action == 'preis' then
         if not canManageCompany(company) then notify(src, 'Nur Inhaber/Geschaeftsfuehrer duerfen Preise setzen.', 'error') return end
         local item, price = args[2] or '', tonumber(args[3]) or 0
-        if price <= 0 or price > 100000 then notify(src, '/lieferkette preis ITEM PREIS', 'error') return end
+        if price <= 0 or price > (Config.CompanyPriceMax or 100000) then notify(src, '/lieferkette preis ITEM PREIS', 'error') return end
         local changed = MySQL.update.await('UPDATE rp_company_stock SET sell_price = ? WHERE company_id = ? AND item = ?',
             { price, company.id, item })
         notify(src, changed and changed > 0 and ('Preis gesetzt: ' .. item .. ' ' .. euro(price)) or 'Item nicht im Lager.',

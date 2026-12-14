@@ -34,6 +34,8 @@ end
 -- HUD + Orte + Hilfe
 local hudOn = true
 CreateThread(function()
+    while not exports.eisenach_db:IsClientReady() do Wait(100) end
+    Config = exports.eisenach_db:GetClientConfig('eisenach_core')
     for _, p in ipairs(Config.Places) do blip(p.x, p.y, p.z, p.sprite, p.color, p.name) end
 end)
 RegisterNetEvent('eisenach_core:hud', function(data)
@@ -46,17 +48,17 @@ RegisterCommand('hud', function()
 end, false)
 RegisterKeyMapping('hud', 'HUD ein/aus', 'keyboard', 'F9')
 RegisterCommand('regeln', function()
-    lib.alertDialog({ header = 'Regeln Eisenach RP', content = '1. Realistisches Roleplay, kein RDM/VDM.\n2. Kein Fail-RP, keine Beleidigungen.\n3. Notruf-Missbrauch wird bestraft.\n4. Admin-Anweisungen folgen.\n5. Viel Spass in Eisenach!', centered = true })
+    local r = (Config.Texts and Config.Texts.regeln) or { title = 'Regeln', body = 'Regeln stehen in der Datenbank (rp_texts).' }
+    lib.alertDialog({ header = r.title, content = r.body, centered = true })
 end, false)
 RegisterCommand('hilfe', function()
-    lib.registerContext({ id = 'hilfe', title = 'Hilfe - Eisenach RP', options = {
-        { title = 'Geld & Bank', description = '/konto /einzahlen /abheben /ueberweisen', icon = 'landmark' },
-        { title = 'Handy', description = '/handy /apps /sms /anrufen', icon = 'mobile' },
-        { title = 'Jobs', description = '/dienst /jobhilfe /skills /zweitjob', icon = 'briefcase' },
-        { title = 'Fahrzeuge & Haeuser', description = '/autohaus /garage /haeuserliste /haus', icon = 'house' },
-        { title = 'Notruf', description = '/110 Polizei, /112 Rettung/Feuerwehr', icon = 'phone' },
-        { title = 'Support', description = '/report fuer Hilfe vom Team', icon = 'headset' },
-        { title = 'Regeln', description = '/regeln', icon = 'book', onSelect = function() ExecuteCommand('regeln') end },
-    }})
+    local options = {}
+    local order = { 'hilfe_geld', 'hilfe_handy', 'hilfe_jobs', 'hilfe_fahrzeuge', 'hilfe_notruf', 'hilfe_items', 'hilfe_support' }
+    for _, key in ipairs(order) do
+        local tx = Config.Texts and Config.Texts[key]
+        if tx then options[#options + 1] = { title = tx.title, description = tx.body } end
+    end
+    options[#options + 1] = { title = 'Regeln', description = '/regeln', icon = 'book', onSelect = function() ExecuteCommand('regeln') end }
+    lib.registerContext({ id = 'hilfe', title = 'Hilfe - Eisenach RP', options = options })
     lib.showContext('hilfe')
 end, false)

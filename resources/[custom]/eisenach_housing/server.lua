@@ -1,3 +1,6 @@
+-- Spieldaten aus SQL (eisenach_db-Cache), Reload per /dbreload
+CreateThread(function() while not exports.eisenach_db:IsReady() do Wait(100) end Config = exports.eisenach_db:GetConfig('eisenach_housing') end)
+AddEventHandler('eisenach_db:reloaded', function() Config = exports.eisenach_db:GetConfig('eisenach_housing') end)
 
 -- Gemeinsame Server-Hilfen (SQL ueber oxmysql, QBox defensiv)
 local cooldowns = {}
@@ -33,7 +36,7 @@ local function ensureAccount(citizenid)
     local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     if not acc then
         local iban = 'DE' .. tostring(math.random(1000000000, 1999999999)) .. tostring(math.random(10000000, 99999999))
-        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, 1000.00, 500.00)', { citizenid, iban })
+        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, ?, ?)', { citizenid, iban, Config.StartBalance or 0, Config.StartCash or 0 })
         acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     end
     return acc
@@ -108,7 +111,7 @@ RegisterCommand('hauskauf', function(src, args)
     local c = GetEntityCoords(GetPlayerPed(src))
     local nearHouse = MySQL.single.await('SELECT id FROM rp_houses WHERE ABS(x - ?) < 15 AND ABS(y - ?) < 15 LIMIT 1', { c.x, c.y })
     if nearHouse then notify(src, 'Dieses Haus steht im Katalog: /haeuserliste', 'warning') return end
-    local price = 180000 + rooms * 45000
+    local price = (Config.BasePrice or 180000) + rooms * (Config.PricePerRoom or 45000)
     local id = MySQL.insert.await('INSERT INTO rp_house_requests (citizenid, x, y, z, rooms, price_offer) VALUES (?, ?, ?, ?, ?, ?)',
         { citizenid, c.x, c.y, c.z, rooms, price })
     notify(src, ('Kaufanfrage #%d gesendet: %d Zimmer, Preis ca. %s. Makler/Admin prueft (/hausanfragen).'):format(id, rooms, euro(price)), 'success')
@@ -130,7 +133,7 @@ RegisterCommand('hausgenehmigen', function(src, args)
     if not req then notify(src, 'Anfrage nicht gefunden.', 'error') return end
     local address = 'Wohnhaus ' .. req.id .. ', Eisenach'
     local houseId = MySQL.insert.await('INSERT INTO rp_houses (address, district, price, rooms, garage, x, y, z, monthly_costs) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)',
-        { address, 'Eisenach', req.price_offer, req.rooms, req.x, req.y, req.z, math.floor(tonumber(req.price_offer) * 0.0012) })
+        { address, 'Eisenach', req.price_offer, req.rooms, req.x, req.y, req.z, math.floor(tonumber(req.price_offer) * (Config.MonthlyCostFactor or 0.0012)) })
     MySQL.update.await("UPDATE rp_house_requests SET status = 'genehmigt', decided_by = ? WHERE id = ?", { cid(src), req.id })
     notify(src, 'Haus angelegt: ' .. address .. ' (ID ' .. houseId .. '). Kaeufer kann jetzt kaufen.', 'success')
 end, false)
@@ -186,7 +189,7 @@ RegisterCommand('hausverkauf', function(src, args)
         notify(src, 'Haus an Bank verkauft: +' .. euro(payout), 'success')
         log('haus', citizenid, 'Verkauft an Bank: ' .. house.address)
     else
-        notify(src, '/hausverkauf bank (70% des Preises)')
+        notify(src, '/hausverkauf bank (' .. (Config.ResellBankPercent or 70) .. '% des Preises)')
     end
 end, false)
 RegisterCommand('alarmanlage', function(src)
@@ -194,10 +197,10 @@ RegisterCommand('alarmanlage', function(src)
     local house = MySQL.single.await('SELECT * FROM rp_houses WHERE owner_citizenid = ? ORDER BY id LIMIT 1', { citizenid })
     if not house then notify(src, 'Du besitzt kein Haus.', 'error') return end
     if house.alarm == 1 then notify(src, 'Alarmanlage ist schon eingebaut.') return end
-    if removeMoney(citizenid, 'balance', 2500, 'Alarmanlage') then
+    if removeMoney(citizenid, 'balance', Config.AlarmPrice or 2500, 'Alarmanlage') then
         MySQL.update.await('UPDATE rp_houses SET alarm = 1 WHERE id = ?', { house.id })
-        notify(src, 'Alarmanlage eingebaut (2.500 Euro).', 'success')
-    else notify(src, 'Kosten: 2.500 Euro.', 'error') end
+        notify(src, 'Alarmanlage eingebaut (' .. euro(Config.AlarmPrice or 2500) .. ').', 'success')
+    else notify(src, 'Kosten: ' .. euro(Config.AlarmPrice or 2500), 'error') end
 end, false)
 
 -- ---------------------------------------------------------------------------
@@ -398,7 +401,7 @@ RegisterCommand('moebel', function(src, args)
         if not row then notify(src, '/moebel entfernen SLOT', 'error') return end
         local changed = MySQL.update.await('DELETE FROM rp_house_furniture WHERE id = ? AND house_id = ?', { row.id, house.id })
         if changed and changed > 0 then
-            local refund = math.floor(tonumber(row.price) * 0.4 * 100) / 100
+            local refund = math.floor(tonumber(row.price) * (Config.FurnitureRefundPercent or 40) / 100 * 100) / 100
             addMoney(citizenid, 'balance', refund, 'Moebel-Verkauf ' .. row.label)
             notify(src, row.label .. ' entfernt, Rueckgabe ' .. euro(refund), 'success')
         end

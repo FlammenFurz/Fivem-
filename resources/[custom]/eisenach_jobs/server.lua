@@ -1,3 +1,6 @@
+-- Spieldaten aus SQL (eisenach_db-Cache), Reload per /dbreload
+CreateThread(function() while not exports.eisenach_db:IsReady() do Wait(100) end Config = exports.eisenach_db:GetConfig('eisenach_jobs') end)
+AddEventHandler('eisenach_db:reloaded', function() Config = exports.eisenach_db:GetConfig('eisenach_jobs') end)
 
 -- Gemeinsame Server-Hilfen (SQL ueber oxmysql, QBox defensiv)
 local cooldowns = {}
@@ -33,7 +36,7 @@ local function ensureAccount(citizenid)
     local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     if not acc then
         local iban = 'DE' .. tostring(math.random(1000000000, 1999999999)) .. tostring(math.random(10000000, 99999999))
-        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, 1000.00, 500.00)', { citizenid, iban })
+        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, ?, ?)', { citizenid, iban, Config.StartBalance or 0, Config.StartCash or 0 })
         acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     end
     return acc
@@ -128,7 +131,7 @@ end, false)
 -- Gehalt alle 15 Minuten anteilig, nur im Dienst (SQL)
 CreateThread(function()
     while true do
-        Wait(Config.SalaryTickMinutes * 60000)
+        Wait((Config.SalaryTickMinutes or 15) * 60000)
         local rows = MySQL.query.await([[SELECT pj.citizenid, pj.job, pj.grade, g.salary_hour FROM rp_player_jobs pj
             JOIN rp_job_grades g ON g.job = pj.job AND g.grade = pj.grade WHERE pj.on_duty = 1]]) or {}
         for _, r in ipairs(rows) do
@@ -173,7 +176,7 @@ end, false)
 RegisterCommand('busgeld', function(src, args)
     local job = jobOf(src); local target = tonumber(args[1]) or 0; local amount = tonumber(args[2]) or 0
     table.remove(args, 1); table.remove(args, 1)
-    if job ~= 'police' or not cid(target) or amount < 10 or amount > 2500 then notify(src, '/busgeld ID BETRAG GRUND (10-2500)', 'error') return end
+    if job ~= 'police' or not cid(target) or amount < (Config.FineMin or 10) or amount > (Config.FineMax or 2500) then notify(src, '/busgeld ID BETRAG GRUND (' .. (Config.FineMin or 10) .. '-' .. (Config.FineMax or 2500) .. ', Katalog: rp_fines_catalog)', 'error') return end
     MySQL.insert.await('INSERT INTO rp_fines (citizenid, amount, reason, issued_by) VALUES (?, ?, ?, ?)',
         { cid(target), amount, table.concat(args, ' '), cid(src) })
     notify(src, 'Bussgeld ausgestellt: ' .. euro(amount), 'success')

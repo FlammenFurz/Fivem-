@@ -32,6 +32,8 @@ local function point(x, y, z, label, onUse, dist)
 end
 
 CreateThread(function()
+    while not exports.eisenach_db:IsClientReady() do Wait(100) end
+    Config = exports.eisenach_db:GetClientConfig('eisenach_vehicles')
     blip(Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 225, 2, 'Autohaus Eisenach')
     point(Config.Dealer.x, Config.Dealer.y, Config.Dealer.z, 'Autohaus Eisenach', function() ExecuteCommand('autohaus') end)
     for _, g in ipairs(Config.Garages) do

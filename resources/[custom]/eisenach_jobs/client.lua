@@ -32,6 +32,8 @@ local function point(x, y, z, label, onUse, dist)
 end
 
 CreateThread(function()
+    while not exports.eisenach_db:IsClientReady() do Wait(100) end
+    Config = exports.eisenach_db:GetClientConfig('eisenach_jobs')
     blip(Config.JobCenter.x, Config.JobCenter.y, Config.JobCenter.z, 351, 2, 'Arbeitsagentur Eisenach')
     point(Config.JobCenter.x, Config.JobCenter.y, Config.JobCenter.z, 'Arbeitsagentur', function() ExecuteCommand('arbeitsagentur') end)
 end)

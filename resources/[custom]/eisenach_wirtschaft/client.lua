@@ -32,6 +32,8 @@ local function point(x, y, z, label, onUse, dist)
 end
 
 CreateThread(function()
+    while not exports.eisenach_db:IsClientReady() do Wait(100) end
+    Config = exports.eisenach_db:GetClientConfig('eisenach_wirtschaft')
     blip(Config.Restaurant.x, Config.Restaurant.y, Config.Restaurant.z, 93, 2, 'Restaurant Eisenach')
     point(Config.Restaurant.x, Config.Restaurant.y, Config.Restaurant.z, 'Restaurant Eisenach', function() ExecuteCommand('speisekarte') end)
     if Config.ChristmasMarket.enabled then

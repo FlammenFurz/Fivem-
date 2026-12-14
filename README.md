@@ -1,9 +1,11 @@
-# Eisenach RP – SQL-Neuaufbau v2
+# Eisenach RP – SQL-Neuaufbau v3
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
 Einstellungen, Preise und Orte. Das alte Paket (`fivem-qbox-server`) bleibt als
 Backup/Referenz bestehen und wird nicht gebraucht.
+
+**v3: ALLES per Datenbank** – alle 48 Items mit Bildern in `rp_items`, dazu Einstellungen, Orte/Blips, Texte, Ankündigungen und Kataloge in SQL; Config-Dateien enthalten nur noch Technik. Werte in SQL ändern + `/dbreload`.
 
 **v2:** betretbare Häuser mit Lager/Kleiderschrank/Möbeln, Firmen-Lieferkette, Admin-Rollen Owner/Admin/Mod/Support, sechs Tagesaufgaben mit Abholung und Erfolgspunkten, bessere Handy-Anruf-Anzeige, Transaktions-/Race-Härtung.
 
@@ -11,13 +13,14 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 
 | Stufe | Inhalt | Resource / Datei |
 |---|---|---|
-| 1 Grund | Projektstruktur, SQL-Schema (63 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `config/custom.cfg` |
+| 1 Grund | Projektstruktur, SQL-Schema (63 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `config/custom.cfg` |
 | 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `eisenach_core`, `eisenach_loadscreen` |
 | 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `eisenach_player` |
 | 4 Jobs | 11 Jobs + Richter/Presse/Makler, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen | `eisenach_jobs` |
 | 5 Admin | Rollen Owner/Admin/Mod/Support, Teleport/NoClip/Heal/Revive, Geldlimits, Kick/Ban/Warn (SQL), Jail, Reports mit Priorität, Admin-Notizen, Whitelist, Logging | `eisenach_admin` |
 | 6 Fahrzeuge & Häuser | Autohaus/Garagen/Abschlepphof/Schlüssel/Verbrauch; **alle Häuser kaufbar** (64er-Katalog + `/hauskauf` an jedem Wohnhaus), Raten/Schlüssel/Weiterverkauf, Innenraum/Lager/Kleiderschrank/Möbel | `eisenach_vehicles`, `eisenach_housing` |
 | 7 Behörden | Leitstelle 110/112 mit Handy-Anrufen an die Polizei, Leitstelle im Handy übernehmen/abgeben, Klingel-UI/Timeout/Besetzt-Schutz, Einsätze/Einheiten, MDT, Beweise/Gericht/Haft/Kaution | `eisenach_behoerden` |
+| 9 Items & Datenbank | 48 Items mit SVG-Bildern (`/items`, F6), zentrale DB-Zentrale mit Cache und `/dbreload` | `eisenach_items`, `eisenach_db` |
 | 8 Wirtschaft & Stadt | Firmen/Lieferkette/Buchungen, Pacht, Marktplatz, Kleinanzeigen/Stadtnews, Gastronomie, Weihnachtsmarkt, sechs Tagesaufgaben/Erfolgspunkte, Haustiere, Crafting | `eisenach_wirtschaft` |
 
 ## Installation Schritt für Schritt
@@ -27,7 +30,8 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 2. **SQL importieren** – in dieser Reihenfolge:
    - `sql/01_grund.sql` (53 Grundtabellen)
    - `sql/02_seed.sql` (Jobs/Ränge, 64 Häuser, 15 Fahrzeuge, Shop-Items, Rezepte)
-   - `sql/03_vertiefung.sql` (v2: 10 weitere Tabellen, Seeds und Indizes; bei Update von v1 nur diese Datei)
+   - `sql/03_vertiefung.sql` (v2: 10 weitere Tabellen, Seeds und Indizes)
+   - `sql/04_items_datenbank.sql` (v3: Items mit Bildern + alle Spieldaten-Tabellen; bei Update von v2 nur diese Datei)
    Import z. B. mit HeidiSQL/phpMyAdmin oder:
    `mysql -u BENUTZER -p eisenach_rp < sql/01_grund.sql`
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
@@ -58,7 +62,7 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 - **QBox**: Charakter/Job werden defensiv über qbx_core-Exports synchronisiert;
   die SQL-Tabellen sind die maßgebliche Quelle für Eisenach-RP-Daten.
 
-## Tabellen-Übersicht (63)
+## Tabellen-Übersicht (77)
 
 Grund: `rp_migrations`, `rp_players`, `rp_characters`, `rp_accounts`,
 `rp_transactions`, `rp_jobs`, `rp_job_grades`, `rp_player_jobs`,
@@ -79,10 +83,14 @@ v2: `rp_house_storage`, `rp_house_wardrobe`, `rp_furniture_catalog`,
 `rp_house_furniture`, `rp_supply_catalog`, `rp_company_supply_orders`,
 `rp_company_transactions`, `rp_admin_notes`, `rp_security_events`,
 `rp_daily_task_defs`
+v3 (alles per Datenbank): `rp_items`, `rp_settings`, `rp_locations`,
+`rp_texts`, `rp_announcements`, `rp_job_tasks`, `rp_outfits_catalog`,
+`rp_restaurant_menu`, `rp_leases_catalog`, `rp_agencies`,
+`rp_admin_role_limits`, `rp_skills_catalog`, `rp_company_types`, `rp_fines_catalog`
 
 ## Wichtigste Befehle
 
-Spieler: `/hilfe /regeln /hud /konto /einzahlen /abheben /ueberweisen /handy
+Spieler: `/items /iteminfo /hilfe /regeln /hud /konto /einzahlen /abheben /ueberweisen /handy
 /sms /posteingang /anrufen /110 /112 /essen /trinken /fahrschule /tuev
 /lizenzen /outfit /skills /zweitjob /apps /orte`
 Jobs: `/arbeitsagentur /dienst /arbeit /jobhilfe /kuendigen /bossmenu
@@ -103,7 +111,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 
 ## Test-Checkliste je Stufe
 
-- [ ] Stufe 1: SQL-Import ohne Fehler, 63 Tabellen, Seed sichtbar (64 Häuser, Möbel, Großhandel).
+- [ ] Stufe 1: SQL-Import ohne Fehler, 77 Tabellen, Seed sichtbar (64 Häuser, Möbel, Großhandel, 48 Items).
 - [ ] Stufe 2: Login legt Spieler/Charakter/Konto/Bedürfnisse in SQL an, HUD zeigt Geld/Hunger.
 - [ ] Stufe 3: Shop-Kauf, Einzahlung, SMS, Führerschein – Einträge in SQL prüfen.
 - [ ] Stufe 4: Job annehmen, Dienst am Arbeitsort, Aufgabe, Gehalt nach 15 Min.
@@ -111,6 +119,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 - [ ] Stufe 6: Fahrzeug kaufen/ausparken, Haus kaufen (Anzahlung + Raten), `/hauskauf` an freiem Haus.
 - [ ] Stufe 7: Polizei `/leitstelle uebernehmen`, Bürger `/110`, Anruf kommt an, `/annehmen`, Einsatz annehmen.
 - [ ] Stufe 8: Firma gründen, Pacht, Marktplatz-Kauf, Weihnachtsmarkt, Haustier, Crafting.
+- [ ] Stufe 9: `/items` zeigt alle 48 Items mit Bildern, Suche/Kategorien gehen; Wert in `rp_settings` ändern, `/dbreload`, Änderung wirkt.
 
 ## Ehrliche Grenzen
 
@@ -133,3 +142,44 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 3. `resources/[custom]/`, `config/custom.cfg`, README und Checkliste durch die v2-Dateien ersetzen.
 4. In `config/custom.cfg` die eigene Lizenz als `group.owner` eintragen; Mod/Support bei Bedarf ergänzen.
 5. Server starten und `/adminrolle`, `/hausbetreten`, `/lieferkette katalog`, `/tagesaufgaben` und einen 110-Testanruf prüfen.
+
+## Alles per Datenbank – so änderst du Werte
+
+Alle Spieldaten stehen in SQL, in den Config-Dateien nur noch Technik.
+Nach einer Änderung in der Datenbank im Spiel `/dbreload` eingeben
+(Admin) oder Server neu starten – kein Code muss angefasst werden.
+
+| Was | Tabelle | Beispiel |
+|---|---|---|
+| Items (Name, Beschreibung, Kategorie, Gewicht, Preise, Bild) | `rp_items` | `UPDATE rp_items SET price=1.50 WHERE item_key='wasser';` |
+| Einstellungen (Startgeld, Hunger-/Durst-Raten, Tank-/Reparaturpreis, Bußgeld-Grenzen, Admin-Limits, Haus-Prozente, Gebühren) | `rp_settings` | `UPDATE rp_settings SET value='3' WHERE setting_key='hunger_loss';` |
+| Orte/Blips (Shops, Banken, Garagen, Spawn, Jail, Innenraum) | `rp_locations` | `UPDATE rp_locations SET x=-1000 WHERE loc_key='spawn';` |
+| Regeln/Hilfetexte | `rp_texts` | `UPDATE rp_texts SET body='...' WHERE text_key='regeln';` |
+| Ankündigungen | `rp_announcements` | Zeile einfügen/ändern, `active=0` zum Abschalten |
+| Job-Gehälter/Ränge | `rp_jobs`, `rp_job_grades` | `salary_hour` ändern |
+| Job-Aufgaben/Belohnungen | `rp_job_tasks` | `reward` ändern |
+| Shop-Sortiment/Preise/Bestand | `rp_shop_items` (+ Name/Bild aus `rp_items`) | `price`/`stock` ändern |
+| Fahrzeug-/Häuserkatalog | `rp_vehicles_catalog`, `rp_houses` | Preise/Adressen ändern |
+| Rezepte | `rp_crafting_recipes` | Zutaten als `item:anzahl,item:anzahl` |
+| Tagesaufgaben | `rp_daily_task_defs` | Ziel/Belohnung ändern |
+| Outfits, Speisekarte, Pacht, Skills, Firmentypen | `rp_outfits_catalog`, `rp_restaurant_menu`, `rp_leases_catalog`, `rp_skills_catalog`, `rp_company_types` | Preise/Mieten ändern |
+| Notruf-Nummern/Behörden, Admin-Geldlimits, Bußgeld-Katalog | `rp_agencies`, `rp_admin_role_limits`, `rp_fines_catalog` | Werte ändern |
+| Möbel, Großhandel | `rp_furniture_catalog`, `rp_supply_catalog` | Preise ändern |
+
+Neues Item anlegen: Zeile in `rp_items` einfügen, Bild als
+`resources/[custom]/eisenach_items/html/images/<item_key>.svg` ablegen
+(Pfad in `rp_items.image` eintragen), `/dbreload`. Für ox_inventory
+zusätzlich Eintrag aus `snippets/ox-items-snippet.lua` übernehmen und
+das SVG nach `ox_inventory/web/images/<item_key>.svg` kopieren –
+ox_inventory zeigt dann dasselbe Bild im Inventar. Das Snippet wird
+aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
+
+## Update auf v3
+
+1. Server stoppen, Datenbank sichern.
+2. Nur `sql/04_items_datenbank.sql` importieren (14 neue Tabellen,
+   48 Items mit Bildpfaden, alle Einstellungen/Orte/Texte/Kataloge).
+3. `resources/[custom]/` (neu: `eisenach_db`, `eisenach_items` mit
+   48 Item-Bildern), `config/custom.cfg`, README, Checkliste ersetzen.
+4. Server starten, Konsole: `[eisenach_db] Spieldaten aus SQL geladen`.
+5. Im Spiel `/items` (oder F6) prüfen, danach `/dbreload` testen.

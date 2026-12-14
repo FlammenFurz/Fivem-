@@ -32,6 +32,8 @@ local function point(x, y, z, label, onUse, dist)
 end
 
 CreateThread(function()
+    while not exports.eisenach_db:IsClientReady() do Wait(100) end
+    Config = exports.eisenach_db:GetClientConfig('eisenach_housing')
     blip(Config.Makler.x, Config.Makler.y, Config.Makler.z, 374, 2, 'Immobilien Eisenach')
     point(Config.Makler.x, Config.Makler.y, Config.Makler.z, 'Immobilien Eisenach', function() ExecuteCommand('haeuserliste') end)
 end)

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Zimmerpflanze">
+<rect width="256" height="256" rx="36" fill="#0e2a18"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#c9a227" stroke-width="5"/>
+<path d="M84 150h88l-12 70H96z" fill="#b5522d"/><path d="M128 150V84" stroke="#2e7d4f" stroke-width="10"/><path d="M128 104c-34 4-52-16-56-44 30-2 52 14 56 44zM128 88c30 6 50-10 58-38-28-6-52 8-58 38zM128 70c-4-30 8-50 28-62 12 24 2 52-28 62z" fill="#7fd08a"/>
+</svg>

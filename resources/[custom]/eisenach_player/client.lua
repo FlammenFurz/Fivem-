@@ -32,6 +32,8 @@ local function point(x, y, z, label, onUse, dist)
 end
 
 CreateThread(function()
+    while not exports.eisenach_db:IsClientReady() do Wait(100) end
+    Config = exports.eisenach_db:GetClientConfig('eisenach_player')
     for _, b in ipairs(Config.Banks) do
         blip(b.x, b.y, b.z, 108, 2, b.name)
         point(b.x, b.y, b.z, b.name, function() ExecuteCommand('bankmenu') end)

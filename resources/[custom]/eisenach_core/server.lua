@@ -1,3 +1,6 @@
+-- Spieldaten aus SQL (eisenach_db-Cache), Reload per /dbreload
+CreateThread(function() while not exports.eisenach_db:IsReady() do Wait(100) end Config = exports.eisenach_db:GetConfig('eisenach_core') end)
+AddEventHandler('eisenach_db:reloaded', function() Config = exports.eisenach_db:GetConfig('eisenach_core') end)
 
 -- Gemeinsame Server-Hilfen (SQL ueber oxmysql, QBox defensiv)
 local cooldowns = {}
@@ -33,7 +36,7 @@ local function ensureAccount(citizenid)
     local acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     if not acc then
         local iban = 'DE' .. tostring(math.random(1000000000, 1999999999)) .. tostring(math.random(10000000, 99999999))
-        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, 1000.00, 500.00)', { citizenid, iban })
+        MySQL.insert.await('INSERT INTO rp_accounts (citizenid, iban, balance, cash) VALUES (?, ?, ?, ?)', { citizenid, iban, Config.StartBalance or 0, Config.StartCash or 0 })
         acc = MySQL.single.await('SELECT * FROM rp_accounts WHERE citizenid = ?', { citizenid })
     end
     return acc
@@ -116,7 +119,7 @@ end)
 -- Beduerfnisse sinken langsam (SQL)
 CreateThread(function()
     while true do
-        Wait(Config.NeedsTickMinutes * 60000)
+        Wait((Config.NeedsTickMinutes or 5) * 60000)
         MySQL.update.await('UPDATE rp_needs SET hunger = GREATEST(0, hunger - ?), thirst = GREATEST(0, thirst - ?)', { Config.HungerLoss, Config.ThirstLoss })
         for _, src in ipairs(GetPlayers()) do
             local s = tonumber(src); pushHud(s)
@@ -132,7 +135,7 @@ end)
 CreateThread(function()
     local i = 1
     while true do
-        Wait(Config.AnnounceMinutes * 60000)
+        Wait((Config.AnnounceMinutes or 15) * 60000)
         TriggerClientEvent('ox_lib:notify', -1, { title = 'Eisenach RP', description = Config.Announcements[i], type = 'inform' })
         i = i % #Config.Announcements + 1
     end
