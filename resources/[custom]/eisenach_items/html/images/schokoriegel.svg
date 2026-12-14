@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Schokoriegel">
-<rect width="256" height="256" rx="36" fill="#0e2a18"/>
-<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#c9a227" stroke-width="5"/>
-<rect x="62" y="62" width="132" height="132" rx="14" fill="#6b3a12" transform="rotate(-12 128 128)"/><path d="M62 106h132M62 150h132M106 62v132M150 62v132" stroke="#4a2708" stroke-width="10" transform="rotate(-12 128 128)"/>
-</svg>
