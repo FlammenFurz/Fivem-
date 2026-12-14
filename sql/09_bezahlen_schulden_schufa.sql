@@ -1,3 +1,0 @@
--- VERALTET (v11): Diese Einzeldatei nicht mehr importieren.
--- Alles steht jetzt in EINER Datei: sql/eisenach_rp_komplett.sql
--- Original nur noch als Archiv: sql/archiv/09_bezahlen_schulden_schufa.sql
