@@ -392,6 +392,13 @@ Unwetter/Katastrophen mit Warnstufen, Sirenen/Handy-Warnung, Einsätzen,
 Sperren, Schäden und Evakuierung als eigene Resources, alles SQL,
 Menüs dunkelblau-schwarz/orange, 100% Selfmade, ohne UE5 nur FiveM.
 
+## v24 Korrektur Gesundheit
+Gesundheit läuft per Spieler-Job Rettungsdienst, nicht automatisch
+und nicht per NPC: Patienten-Anfrage/Warteschlange, Rettungsdienst
+im Dienst nimmt an und behandelt vor Ort, Leitstelle/Divera,
+Bezahlung nur Spielgeld an Spieler + Fraktion. Ohne Rettungsdienst
+keine Behandlung, nur Notfall-Hinweis 112.
+
 ## v24 Umwelt Plus
 Selbst gesuchte Lücke geschlossen: Pfand, Sammeln, Recyclinghof,
 Sperrmüll-Termin, Stadtputz, Umweltbilanz und Müllmeldung in

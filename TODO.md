@@ -27,3 +27,4 @@ diese Liste aktualisiert: Erledigtes löschen, Neues eintragen.
 | Mittel | v22: Bildung-Balance nach Live-Test (Kursgebühren, Lektionen, Bestehensquoten, Förderung in SQL) | Offen, v22 gebaut |
 | Mittel | v23: Gesundheit-Balance nach Live-Test (Gebühren, Pausen, Wartezeiten, Rezept-Gültigkeit in SQL) | Offen, v23 gebaut |
 | Mittel | v24: Umwelt-Balance nach Live-Test (Pfandwert, Sammel-Pause, Recycling-Preise, Stadtputz-Belohnung in SQL) | Offen, v24 gebaut |
+| Mittel | v24: Gesundheit-Rettungsdienst-Balance nach Live-Test (Anteil Spieler/Fraktion, Gebühren, Warteschlange in SQL) | Offen, v24 umgebaut |

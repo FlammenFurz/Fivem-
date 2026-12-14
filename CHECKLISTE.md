@@ -302,6 +302,14 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/buergertermin reisepass`, `/buergertermin`, `/buergertermin absagen`
 - [ ] `/notfallkontakt Max Muster 0151000000` speichern und wieder ansehen
 
+## v24-Checks (Gesundheit per Rettungsdienst-Spieler)
+- [ ] Patient `/untersuchung` stellt nur Anfrage, keine Auto-Behandlung, Warteschlange + Divera an Rettungsdienst
+- [ ] Rettungsdienst ohne Dienst `/rettungsqueue` abgelehnt, mit `/dienst` Queue sichtbar
+- [ ] `/patientannehmen ID`, Patient bekommt Nachricht, `/behandeln ID` nur in Nähe des Patienten
+- [ ] Bezahlung erst bei Behandlung: Patient zahlt Spielgeld, Anteil Spieler + Rest Fraktion, `/rettungsbilanz`
+- [ ] `/impfung ID grippe`, `/blutspende ID`, `/rezept ID`, `/krankmeldung ID 2` nur durch Rettungsdienst-Spieler
+- [ ] Kein Rettungsdienst im Dienst: Anfrage bleibt Warteschlange, nur Notfall-Hinweis 112
+
 ## v24-Checks (Umwelt Plus)
 - [ ] `/umwelt` Menü, `/sammeln` nur an Sammelstelle Eisenach/Gotha, Pause aus SQL
 - [ ] `/pfand` nur am Pfandautomat, Spielgeld je Flasche, `/recycling` nur am Recyclinghof

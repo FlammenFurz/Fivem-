@@ -5381,6 +5381,60 @@ INSERT INTO rp_migrations (`version`) VALUES ('29_v24_umwelt_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+
+-- ============================================================
+-- v24 Korrektur Gesundheit per Rettungsdienst-Spieler
+-- (Migration 30_v24_gesundheit_rettungsdienst)
+-- Keine automatische Behandlung, kein NPC-Arzt: Patient stellt
+-- Anfrage, Rettungsdienst-Spieler im Dienst nimmt an/behandelt.
+-- ============================================================
+ALTER TABLE rp_health_appointments
+    ADD COLUMN IF NOT EXISTS request_type VARCHAR(32) NOT NULL DEFAULT 'termin',
+    ADD COLUMN IF NOT EXISTS note VARCHAR(255) NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS medic_citizenid VARCHAR(64) NULL,
+    ADD COLUMN IF NOT EXISTS dispatch_call_id BIGINT UNSIGNED NULL,
+    ADD COLUMN IF NOT EXISTS accepted_at TIMESTAMP NULL,
+    ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP NULL;
+CREATE TABLE IF NOT EXISTS rp_health_payments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    appointment_id BIGINT UNSIGNED NOT NULL,
+    patient_citizenid VARCHAR(64) NOT NULL,
+    medic_citizenid VARCHAR(64) NOT NULL,
+    amount INT NOT NULL DEFAULT 0,
+    medic_amount INT NOT NULL DEFAULT 0,
+    faction_amount INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_health_payment_medic (medic_citizenid, created_at),
+    KEY idx_health_payment_appointment (appointment_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_health_faction_balance (
+    faction_key VARCHAR(48) NOT NULL, balance BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (faction_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_health_faction_balance (faction_key, balance) VALUES ('ambulance', 0)
+ON DUPLICATE KEY UPDATE faction_key=VALUES(faction_key);
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('health_require_medic_player','1','bool','Gesundheit nur durch Rettungsdienst-Spieler, keine Auto-Behandlung'),
+('health_medic_share_percent','30','number','Anteil behandelnder Rettungsdienst-Spieler in Prozent, Rest Fraktion'),
+('health_treatment_fee','50','number','Allgemeine Behandlung Gebuehr nur Spielgeld'),
+('health_treat_distance','10','number','Naehe Patient zu Rettungsdienst bei Behandlung in Metern'),
+('health_request_expire_hours','24','number','Gesundheit-Anfrage Warteschlange Ablauf in Stunden')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('rettungsqueue','Rettungsdienst Queue','fa-solid fa-truck-medical','/rettungsqueue',30)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v24_gesundheit_1','haupt','Gesundheit anfragen','Rettungsdienst-Spieler behandelt','G','gesundheit',711),
+('v24_gesundheit_2','stadt','Arzttermin anfragen','Warteschlange Rettungsdienst','A','arzttermin',711),
+('v24_gesundheit_3','fraktion','Rettungsdienst Queue','Patienten annehmen/behandeln','R','rettungsqueue',711),
+('v24_gesundheit_4','fraktion','Rettungsdienst Bilanz','Fraktionskonto Spielgeld','R','rettungsbilanz',712),
+('v24_gesundheit_5','handy','Meine Gesundheits-Anfragen','Status und Warteschlange','G','meinetermine',711)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_migrations (`version`) VALUES ('30_v24_gesundheit_rettungsdienst')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

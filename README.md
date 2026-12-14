@@ -19,6 +19,18 @@ es, aber kein Umwelt-System für Spieler. Neue eigene Resource
 einen Datei `sql/eisenach_rp_komplett.sql`, Menüs
 dunkelblau-schwarz/orange:
 
+- **Korrektur Gesundheit:** Keine automatische Behandlung und kein
+  NPC-Arzt. Patienten stellen Anfrage/Termin (`/gesundheit`,
+  `/arzttermin`, `/untersuchung`, `/impfung`, `/blutspende`,
+  `/rezept`, `/krankmeldung`), Rettungsdienst-Spieler im Dienst
+  nehmen aus der Warteschlange an (`/rettungsqueue`,
+  `/patientannehmen ID`) und behandeln vor Ort (`/behandeln ID`,
+  `/untersuchung ID`, `/impfung ID ART`, `/blutspende ID`,
+  `/rezept ID`, `/krankmeldung ID TAGE`). Leitstelle + Divera-Melder
+  an Rettungsdienst, Bezahlung erst bei Behandlung nur Spielgeld,
+  Anteil an behandelnden Spieler, Rest aufs Fraktionskonto
+  (`/rettungsbilanz`). Kein Rettungsdienst da: Anfrage bleibt in
+  Warteschlange, nur Notfall-Hinweis 112.
 - **Umwelt** `/umwelt`: Sammelstellen, Pfandautomaten und
   Recyclinghöfe Eisenach/Gotha, Übersicht mit allen Funktionen.
 - **Sammeln** `/sammeln`: Pfandflaschen, Altglas, Altpapier,
