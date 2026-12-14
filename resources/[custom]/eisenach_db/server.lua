@@ -103,6 +103,12 @@ local function buildConfigs(d)
     driving.practicePrice = s.driving_practice_price
     local tuev = loc('tuev')
     tuev.price = s.tuev_price
+    -- v6 Design-Tasten aus rp_settings (Handy/Charakter/Inventar nur auf Aufruf)
+    local keys = {
+        handy = s.key_handy or 'I', charakter = s.key_charakter or 'F5',
+        inventar = s.key_inventar or 'F2', hud = s.key_hud or 'F9',
+        items = s.key_items or 'F6',
+    }
     local impound = loc('abschlepphof')
     impound.fee = s.impound_fee
     return {
@@ -115,13 +121,13 @@ local function buildConfigs(d)
             Cities = cities, CityPlaces = cityPlaces, TransportRoutes = routes,
             TransportTicketItem = s.transport_ticket_item,
             TransportDepartureDistance = s.transport_departure_distance,
-            TransportCooldownSec = s.transport_cooldown_sec,
+            TransportCooldownSec = s.transport_cooldown_sec, Keys = keys,
         },
         eisenach_player = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
             Banks = cat('bank'), Shops = cat('shop'), Clothing = cat('clothing'),
             DrivingSchool = driving, Tuev = tuev, Outfits = outfits, Skills = skills,
-            TransferMax = s.transfer_max,
+            TransferMax = s.transfer_max, Keys = keys, PhoneShop = loc('handyladen'),
         },
         eisenach_jobs = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
@@ -179,7 +185,7 @@ local function buildConfigs(d)
             CompanySaleCooldownSec = s.company_sale_cooldown_sec, TipMax = s.tip_max,
             JobOfferRewardMax = s.job_offer_reward_max, CompanyPriceMax = s.company_price_max,
         },
-        eisenach_items = { ServerName = s.server_name },
+        eisenach_items = { ServerName = s.server_name, Keys = keys },
     }
 end
 

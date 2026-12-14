@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Eisenach RP Handy</title>
+<style>
+  /* Eisenach RP Handy (selfmade): nur auf Aufruf (Taste I), ESC schliesst.
+     Modern und schlicht in Gruen/Gold, unten rechts wie ein echtes Handy. */
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; color: #f4f7f4; }
+  #phone {
+    display: none;
+    position: fixed; right: 22px; bottom: 22px; width: 252px;
+    background: linear-gradient(165deg, #0d2a18, #07170d 70%);
+    border: 1px solid rgba(201,162,39,.65);
+    border-radius: 26px;
+    padding: 14px 14px 16px;
+    box-shadow: 0 18px 44px rgba(0,0,0,.55);
+  }
+  .notch { width: 74px; height: 5px; border-radius: 99px; background: rgba(255,255,255,.22); margin: 0 auto 10px; }
+  .brand { text-align: center; font-size: 10px; font-weight: 700; letter-spacing: 2px; color: #ffd94d; }
+  .number { text-align: center; font-size: 17px; font-weight: 700; margin: 3px 0 2px; font-variant-numeric: tabular-nums; }
+  .sub { text-align: center; font-size: 11px; color: rgba(244,247,244,.72); margin-bottom: 10px; }
+  .badges { display: flex; gap: 6px; margin-bottom: 10px; }
+  .badge { flex: 1; text-align: center; font-size: 10px; padding: 6px 2px; border-radius: 10px;
+           background: rgba(255,255,255,.07); border: 1px solid rgba(201,162,39,.3); }
+  .badge b { display: block; font-size: 14px; color: #ffd94d; }
+  .call { display: none; font-size: 11px; text-align: center; padding: 7px; border-radius: 10px;
+          background: rgba(201,162,39,.16); border: 1px solid rgba(201,162,39,.5); margin-bottom: 10px; }
+  input { width: 100%; padding: 9px 10px; margin-bottom: 7px; border-radius: 10px;
+          border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #fff; font-size: 13px; outline: none; }
+  input:focus { border-color: #c9a227; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  button { padding: 9px 4px; border-radius: 11px; border: 1px solid rgba(201,162,39,.4);
+           background: rgba(46,160,67,.18); color: #f4f7f4; font-size: 12px; font-weight: 600; cursor: pointer; }
+  button:hover { background: rgba(46,160,67,.34); }
+  button.gold { background: rgba(201,162,39,.28); }
+  button.danger { background: rgba(192,57,43,.3); border-color: rgba(231,76,60,.55); }
+  .hint { text-align: center; font-size: 10px; color: rgba(244,247,244,.55); margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="phone">
+  <div class="notch"></div>
+  <div class="brand">EISENACH RP</div>
+  <div class="number" id="number">-</div>
+  <div class="sub" id="owner">Handy</div>
+  <div class="sub" id="model" style="margin-top:-6px;color:#ffd94d;font-weight:600">-</div>
+  <div class="sub" id="sim" style="margin-top:-6px">Keine SIM</div>
+  <div class="badges">
+    <div class="badge"><b id="unread">0</b>neue SMS</div>
+    <div class="badge"><b id="missed">0</b>verpasst</div>
+    <div class="badge"><b id="balance">-</b>Konto</div>
+  </div>
+  <div class="call" id="activeCall"></div>
+  <input id="target" placeholder="Nummer oder Spieler-ID" maxlength="24">
+  <input id="text" placeholder="SMS-Text (fuer SMS an ID)" maxlength="300">
+  <div class="grid">
+    <button class="gold" data-action="call">Anrufen</button>
+    <button data-action="sms">SMS senden</button>
+    <button data-action="inbox">Posteingang</button>
+    <button data-action="calls">Anrufe</button>
+    <button data-action="apps">Apps</button>
+    <button data-action="leitstelle">Leitstelle</button>
+    <button class="danger" data-action="notruf110">Notruf 110</button>
+    <button class="danger" data-action="notruf112">Notruf 112</button>
+    <button data-action="hangup">Auflegen</button>
+    <button data-action="close">Schliessen</button>
+  </div>
+  <div class="hint">Taste I oder ESC schliesst das Handy</div>
+</div>
+<script>
+  const e = id => document.getElementById(id);
+  const resource = window.GetParentResourceName ? GetParentResourceName() : 'eisenach_player';
+  function post(action, data) {
+    fetch('https://' + resource + '/' + action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify(data || {})
+    }).catch(() => {});
+  }
+  document.querySelectorAll('button[data-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      post('phoneAction', { action: btn.dataset.action, target: e('target').value.trim(), text: e('text').value.trim() });
+    });
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') post('phoneClose', {});
+  });
+  // Eigener Klingelton je Handy-Modell, per WebAudio erzeugt (keine Audiodateien)
+  let audioCtx = null, ringTimer = null;
+  function playPattern(pattern, volume) {
+    const freqs = String(pattern || '880,0,880').split(',').map(Number);
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    let t = audioCtx.currentTime + 0.05;
+    freqs.forEach(f => {
+      if (f > 0) {
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.value = f;
+        gain.gain.setValueAtTime(Math.max(0.01, (volume || 70) / 100) * 0.22, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.36);
+      }
+      t += 0.38;
+    });
+  }
+  function startRingtone(pattern, volume, muted) {
+    stopRingtone();
+    if (muted) return;
+    playPattern(pattern, volume);
+    ringTimer = setInterval(() => playPattern(pattern, volume), 3200);
+  }
+  function stopRingtone() { if (ringTimer) { clearInterval(ringTimer); ringTimer = null; } }
+  window.addEventListener('message', ev => {
+    const m0 = ev.data || {};
+    if (m0.action === 'ringtoneStart') startRingtone(m0.pattern, m0.volume, m0.muted);
+    if (m0.action === 'ringtoneStop') stopRingtone();
+    const m = ev.data || {};
+    if (m.action === 'phoneOpen' && m.data) {
+      const d = m.data;
+      e('number').textContent = d.number || '-';
+      if (d.model) {
+        e('model').textContent = d.model.label + ' · ' + d.model.color + ' · Akku ' + d.model.battery + '%';
+        e('phone').style.borderColor = d.model.accent || '#c9a227';
+        e('model').style.color = d.model.accent || '#ffd94d';
+      }
+      if (d.sim) {
+        e('sim').textContent = d.sim.provider + ' ' + d.sim.plan + ' (' + d.sim.type + ') · '
+          + (d.sim.type === 'prepaid'
+              ? 'Guthaben ' + Number(d.sim.credit).toFixed(2) + ' €'
+              : Number(d.sim.monthlyPrice).toFixed(2) + ' €/Monat')
+          + ' · Daten ' + Math.round(d.sim.dataUsedMb) + ' MB / ' + d.sim.dataGb + ' GB'
+          + ' · Empfang ' + d.sim.networkQuality + '%';
+      } else {
+        e('sim').textContent = 'Keine SIM - im Handyladen kaufen (/handyladen). Notruf 110/112 geht immer.';
+      }
+      e('owner').textContent = d.owner || 'Handy';
+      e('unread').textContent = d.unread ?? 0;
+      e('missed').textContent = d.missed ?? 0;
+      e('balance').textContent = (Number(d.balance) || 0).toLocaleString('de-DE') + ' €';
+      if (d.activeCall) {
+        e('activeCall').style.display = 'block';
+        e('activeCall').textContent = 'Aktiver Anruf: ' + d.activeCall;
+      } else {
+        e('activeCall').style.display = 'none';
+      }
+      e('phone').style.display = 'block';
+    }
+    if (m.action === 'phoneClose') e('phone').style.display = 'none';
+  });
+</script>
+</body>
+</html>

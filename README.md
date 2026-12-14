@@ -33,6 +33,21 @@ Dazu `MANIFEST.md` mit Leitprinzipien und Ideen-/Roadmap-Liste.
 **Design (Daniels Vorgabe):** HUD viel kleiner, oben rechts, modern und
 schlicht in Grün/Gold (Bargeld, Konto, Job, Hunger/Durst/Stress als schmale
 Balken), Menüs modern und schlicht; `/hud` oder F9 blendet das HUD aus.
+Handy und Charakter nur auf Aufruf: **Handy Taste I** (ESC schließt),
+**Charakter F5** (`/charakter`), **Inventar F2** (`/inventar`), Items F6.
+Dauerhaft sichtbar ist nur das kleine HUD. Tasten in `rp_settings`
+(`key_handy`/`key_charakter`/`key_inventar`/`key_hud`/`key_items`).
+**Handy + SIM:** Echte Modelle im Handyladen Eisenach (`/handyladen`):
+Nokia G42 (Start-Handy, 179 €), Samsung Galaxy A55 (379 €), Motorola Edge 50
+(449 €), Google Pixel 9 (649 €), Xiaomi 14 (699 €), Samsung Galaxy S24
+(699 €), OnePlus 12 (699 €), Huawei Pura 70 (749 €), iPhone 15 (749 €),
+iPhone 16 (949 €) – mit Farbe, Speicher, Kamera, Akku, eigenem Klingelton
+und eigenem generischem SVG-Bild ohne Marken-Logos. SIM-Anbieter: Telekom,
+Vodafone, O2, 1&1, Aldi Talk, Lidl Connect, Congstar, Blau, Simyo, Freenet
+– Prepaid (z. B. 9,99 € mit 10 € Guthaben) und Vertrag (17,99–59,99 €/Monat),
+mit Vorwahl, Daten, Minuten/SMS und Empfang in Eisenach. Ohne SIM keine
+Anrufe/SMS, Notruf 110/112 immer; Prepaid aufladen 10/20/50 €; Vertrag
+monatliche Abbuchung, sonst Sperrung; Rufnummernmitnahme möglich.
 
 **v5: Gotha als zweite Stadt** – Eisenach bleibt Hauptstadt, Gotha kommt als
 zweite Stadt dazu (thematisch auf der GTA-Karte im Gebiet Sandy Shores/Blaine
@@ -64,7 +79,7 @@ Fahrzeug-Fahndungsflags).
 
 | Stufe | Inhalt | Resource / Datei |
 |---|---|---|
-| 1 Grund | Projektstruktur, SQL-Schema (90 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `sql/06_gotha.sql`, `sql/07_fraktionen_jobcenter.sql`, `config/custom.cfg`, `MANIFEST.md` |
+| 1 Grund | Projektstruktur, SQL-Schema (102 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `sql/06_gotha.sql`, `sql/07_fraktionen_jobcenter.sql`, `config/custom.cfg`, `MANIFEST.md` |
 | 10 Gotha (v5) | Zweite Stadt Gotha: 24 Orte/Dienstpunkte, 24 kaufbare Häuser, Bus/Taxi/Thüringerwaldbahn, Leitstelle je Stadt, `/stadt` `/gotha` `/verbindung` | `eisenach_core`, `eisenach_behoerden`, `eisenach_housing`, `eisenach_jobs`, `eisenach_vehicles`, `eisenach_db` |
 | 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `eisenach_core`, `eisenach_loadscreen` |
 | 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `eisenach_player` |
@@ -87,7 +102,9 @@ Fahrzeug-Fahndungsflags).
    - `sql/04_items_datenbank.sql` (v3: Items mit Bildern + alle Spieldaten-Tabellen)
    - `sql/05_opel_produktion.sql` (v4: Opel-Stationen/Fortschritt, MDT-Notizen/Flags, Service-Log)
    - `sql/06_gotha.sql` (v5: Gotha als zweite Stadt, 24 Gothaer Häuser, Bus/Taxi-Linien, Leitstellen-Zuständigkeit)
-   - `sql/07_fraktionen_jobcenter.sql` (v6: `join_type` an `rp_jobs`, Bewerbungen/Einladungen/Verlauf, Hilfe-Texte; bei Update von v5 nur diese Datei)
+   - `sql/07_fraktionen_jobcenter.sql` (v6: `join_type` an `rp_jobs`, Bewerbungen/Einladungen/Verlauf, Hilfe-Texte)
+   - `sql/08_design_tasten.sql` (v6: Tasten, Handy-Modelle, SIM-Anbieter/Tarife, Handyladen)
+   - `sql/09_bezahlen_schulden_schufa.sql` (v6: Bezahlmethoden, EC-Karte, PayPal/Klarna-Konten, Schulden, Schufa; bei Update: 07 + 08 + 09)
    Import z. B. mit HeidiSQL/phpMyAdmin oder:
    `mysql -u BENUTZER -p eisenach_rp < sql/01_grund.sql`
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
@@ -118,7 +135,7 @@ Fahrzeug-Fahndungsflags).
 - **QBox**: Charakter/Job werden defensiv über qbx_core-Exports synchronisiert;
   die SQL-Tabellen sind die maßgebliche Quelle für Eisenach-RP-Daten.
 
-## Tabellen-Übersicht (90)
+## Tabellen-Übersicht (94)
 
 Grund: `rp_migrations`, `rp_players`, `rp_characters`, `rp_accounts`,
 `rp_transactions`, `rp_jobs`, `rp_job_grades`, `rp_player_jobs`,
@@ -150,13 +167,15 @@ v5 (Gotha): `rp_cities`, `rp_city_services`, `rp_transport_routes`,
 `rp_house_requests`, `rp_dispatch_calls`)
 v6 (Fraktionen/Jobcenter): `rp_faction_applications`, `rp_faction_invites`,
 `rp_faction_history` (+ `join_type`/`description`/`sort_order` an `rp_jobs`)
+v6 Design/Handy/SIM: `rp_phone_models`, `rp_sim_providers`, `rp_sim_plans`,
+`rp_player_sims` (+ `phone_model`/`phone_battery` an `rp_characters`)
 
 ## Wichtigste Befehle
 
 Spieler: `/items /iteminfo /hilfe /regeln /hud /konto /einzahlen /abheben /ueberweisen /handy
 /sms /posteingang /anrufen /110 /112 /essen /trinken /fahrschule /tuev
 /lizenzen /outfit /skills /zweitjob /apps /orte /stadt /gotha /verbindung`
-Jobs: `/jobcenter /arbeitsagentur /fraktion /fraktionen /dienst /arbeit /jobhilfe /kuendigen /bossmenu /opel /produktion /opelstatus /schichtziel
+Jobs: `/jobcenter /arbeitsagentur /fraktion /fraktionen /handyladen /sim /charakter /inventar /dienst /arbeit /jobhilfe /kuendigen /bossmenu /opel /produktion /opelstatus /schichtziel
 /einstellen /entlassen /rang /busgeld /bussgeldzahlen /heilen`
 Admin: `/adminrolle /admin /adminhilfe /goto /bring /noclip /heal /revive /givemoney
 /setjobadmin /kick /ban /unban /warn /jail /unjail /car /repair /weather
@@ -174,7 +193,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 
 ## Test-Checkliste je Stufe
 
-- [ ] Stufe 1: SQL-Import ohne Fehler, 90 Tabellen, Seed sichtbar (88 Häuser inkl. 24 Gotha, Möbel, Großhandel, 50 Items, 7 Opel-Stationen, 2 Städte).
+- [ ] Stufe 1: SQL-Import ohne Fehler, 102 Tabellen, Seed sichtbar (88 Häuser inkl. 24 Gotha, Möbel, Großhandel, 64 Items, 7 Opel-Stationen, 2 Städte, 10 Handy-Modelle, 10 SIM-Anbieter).
 - [ ] Stufe 2: Login legt Spieler/Charakter/Konto/Bedürfnisse in SQL an, HUD zeigt Geld/Hunger.
 - [ ] Stufe 3: Shop-Kauf, Einzahlung, SMS, Führerschein – Einträge in SQL prüfen.
 - [ ] Stufe 4: Job annehmen, Dienst am Arbeitsort, Aufgabe, Gehalt nach 15 Min.
@@ -364,10 +383,44 @@ Welcher Job welchen Weg nutzt, steht in `rp_jobs.join_type`
 ## Update auf v6
 
 1. Server stoppen, Datenbank sichern.
-2. Nur `sql/07_fraktionen_jobcenter.sql` importieren (3 neue Tabellen,
-   90 gesamt, `join_type` an `rp_jobs`, Hilfe-Texte, Einstellungen).
+2. `sql/07_fraktionen_jobcenter.sql`, `sql/08_design_tasten.sql` und
+   `sql/09_bezahlen_schulden_schufa.sql` importieren (102 Tabellen gesamt, `join_type` an `rp_jobs`, Tasten,
+   Handy-Modelle, SIM-Anbieter/Tarife, Hilfe-Texte, Einstellungen).
 3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste und
    `MANIFEST.md` ersetzen; Snippets sind unsere eigenen Datenlisten aus SQL
    (Job-Snippet ggf. in qbx_core aktualisieren).
 4. Server starten und `/jobcenter` (nur Direkt-Jobs) sowie `/fraktion`
    (Bewerbung senden, als Leitung annehmen, Einladung testen) prüfen.
+5. Design/Handy prüfen: kleines HUD oben rechts, Handy mit Taste I öffnen
+   (Modell/SIM/Guthaben/Akku sichtbar, ESC schließt), Charakter F5,
+   Inventar F2, im Handyladen Modell + SIM kaufen, Klingelton testen.
+
+## Bezahlen, Schulden & Schufa (v6, alles Ingame/SQL)
+
+Bezahlmethoden (`rp_payment_methods`): **Bargeld, EC-Karte/Girocard,
+Kreditkarte Visa, Kreditkarte Mastercard, PayPal, Klarna Rechnung,
+Klarna Ratenkauf, SEPA-Überweisung, Handy-Bezahlen (NFC), Gutschein** –
+mit Gebühren, Limits und PIN-Regeln in SQL. Im Shop wird die Methode
+ausgewählt; EC/NFC über 50 € verlangt die PIN.
+
+- **EC-Karte**: bei der Sparkasse `/eckarte beantragen PIN` (4 Ziffern,
+  gehasht gespeichert), 10 € Gebühr, Kontaktlos 50 €, Tageslimit 1.000 €,
+  `/eckarte sperren|entsperren|ersatz PIN`, 3× falsche PIN = gesperrt,
+  Karte als Item mit Bild im Inventar.
+- **PayPal (Ingame)**: `/paypal eroeffnen NAME`, `/paypal aufladen BETRAG`
+  vom Girokonto. **Klarna (Ingame)**: `/klarna eroeffnen`, Rahmen nach
+  Schufa (1.000–5.000 €), Rechnung 30 Tage oder Ratenkauf 12 Monate mit
+  11,9 % Zinsen. **Kreditkarten**: `/kreditkarte visa|mastercard` bei der
+  Sparkasse, Limit nach Bonität, Monatsabrechnung als Schuld.
+- **Schufa**: Score 0–1000 (Start 750), Stufen sehr gut bis sehr schlecht,
+  Verlauf/Einträge in SQL, Anzeige in `/bankmenu`, `/schufa`, `/charakter`.
+  Mindest-Scores: Klarna 600, Kredit 650, Handyvertrag 550 (darunter nur
+  Prepaid), Hausfinanzierung 700. Guter Score = höherer Rahmen/niedrigere
+  Zinsen, pünktliche Raten +3 Punkte, Mahnung −25, Inkasso −60, Pfändung −40.
+- **Schulden**: `/kredit BETRAG MONATE` mit Warnung + Gesamtkosten,
+  Bestätigung mit `ja`; `/schulden` Liste, `/schulden zahlen ID` Rate
+  zahlen, `/kontoauszug` Buchungen. Monatliche Abbuchung, Mahnstufen 1–3
+  (5/15/35 €), Inkasso und Pfändung bis zur Pfändungsgrenze 1.500 €.
+- **Tipps**: EC-Karte früh holen; Klarna/Kredit nur mit sicherer Rate;
+  Score und Schulden regelmäßig prüfen; Prepaid statt Vertrag bei
+  schlechtem Score, bis er sich erholt.

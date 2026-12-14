@@ -59,3 +59,19 @@
 ['andenken_wartburg'] = { label = 'Wartburg-Andenken', weight = 200, stack = true, close = true, description = 'Erinnerung an die Wartburg-Führung in Eisenach.' },
 ['andenken_friedenstein'] = { label = 'Schloss-Friedenstein-Andenken', weight = 200, stack = true, close = true, description = 'Erinnerung an Schloss Friedenstein in Gotha.' },
 ['fahrkarte_eisenach_gotha'] = { label = 'Fahrkarte Eisenach-Gotha', weight = 20, stack = true, close = true, description = 'Gueltig fuer eine Busfahrt zwischen Eisenach und Gotha.' },
+
+-- Handy-Modelle (eigene Datenliste aus rp_phone_models/rp_items)
+['handy_nokia_g42'] = { label = 'Nokia G42', weight = 190, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_samsung_galaxy_a55'] = { label = 'Samsung Galaxy A55', weight = 195, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_motorola_edge_50'] = { label = 'Motorola Edge 50', weight = 195, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_xiaomi_14'] = { label = 'Xiaomi 14', weight = 193, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_google_pixel_9'] = { label = 'Google Pixel 9', weight = 198, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_huawei_pura_70'] = { label = 'Huawei Pura 70', weight = 199, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_oneplus_12'] = { label = 'OnePlus 12', weight = 220, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_iphone_15'] = { label = 'iPhone 15', weight = 171, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_samsung_galaxy_s24'] = { label = 'Samsung Galaxy S24', weight = 167, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },
+['handy_iphone_16'] = { label = 'iPhone 16', weight = 170, stack = false, close = true, description = 'Handy-Modell aus dem Handyladen Eisenach.' },    ['ec_karte'] = { label = 'EC-Karte', weight = 10, stack = false, close = true },
+    ['kreditkarte_visa'] = { label = 'Kreditkarte Visa', weight = 10, stack = false, close = true },
+    ['kreditkarte_mastercard'] = { label = 'Kreditkarte Mastercard', weight = 10, stack = false, close = true },
+    ['gutschein'] = { label = 'Gutschein', weight = 10, stack = true, close = true },
+}

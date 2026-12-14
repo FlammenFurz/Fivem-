@@ -62,7 +62,26 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
     und Job kompakt, Hunger/Durst/Stress als schmale Balken mit Prozent.
     Menüs sind modern und schlicht in Grün/Gold gehalten – nichts
     Überladenes, der Blick bleibt auf dem Spiel. Ein-/ausblenden mit
-    `/hud` oder F9.
+    `/hud` oder F9. **Handy und Charakter nur auf Aufruf:** Handy öffnet/
+    schließt mit **Taste I** (ESC schließt), Charakter-Menü mit **F5**
+    oder `/charakter`, Inventar mit **F2** oder `/inventar`, Items mit F6.
+    Dauerhaft sichtbar ist nur das kleine HUD. Alle Tasten stehen in
+    `rp_settings` (`key_handy`, `key_charakter`, `key_inventar`, `key_hud`,
+    `key_items`) und können von Daniel geändert werden.
+13. **Eigenes Handy + SIM wie im echten Leben.** Im Handyladen Eisenach
+    kauft man echte Handy-Modelle als Namen – Nokia G42 (Start-Handy),
+    Samsung Galaxy A55/S24, Motorola Edge 50, Xiaomi 14, Google Pixel 9,
+    Huawei Pura 70, OnePlus 12, iPhone 15/16 – mit Preis, Farbe, Speicher,
+    Kamera, Akku, eigenem Klingelton und eigenem generischem SVG-Bild
+    (keine kopierten Marken-Logos). Dazu SIM-Karten **aller Anbieter**:
+    Telekom, Vodafone, O2, 1&1, Aldi Talk, Lidl Connect, Congstar, Blau,
+    Simyo und Freenet, jeweils Prepaid und/oder Vertrag mit Daten,
+    Minuten/SMS, Laufzeit, Vorwahl und Empfang in Eisenach. Ohne SIM keine
+    Anrufe/SMS, Notruf 110/112 geht immer; Prepaid ohne Guthaben nur
+    eingehend; Vertrag wird monatlich abgebucht, sonst Mahnung/Sperrung.
+    Rufnummernmitnahme beim Anbieterwechsel ist möglich. Anzeige von
+    Modell, Anbieter, Tarif, Guthaben/Daten und Akku im Handy (Taste I)
+    und im Charakter-Menü (F5).
 
 ## Ideen und Roadmap
 
@@ -95,6 +114,9 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
 
 ### Spieler und Stadtleben
 - [x] HUD klein/modern/oben rechts, Menüs schlicht in Grün/Gold
+- [x] Handy nur auf Aufruf (Taste I, ESC schließt), Charakter F5, Inventar F2
+- [x] Handy-Modelle (Nokia/Samsung/iPhone/Pixel/Xiaomi/Huawei/OnePlus/
+      Motorola) mit Klingeltönen + SIM aller Anbieter (Prepaid/Vertrag)
 - [ ] **Handy-UI vertiefen**: Anruf-Anzeige, Apps für Bank, Kleinanzeigen,
       Stadtnews, Jobangebote, Wetter, Leitstellen-App für Fraktionen
 - [x] Häuser mit Innenraum, Lager, Kleiderschrank, Möbeln
@@ -136,3 +158,30 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
 - Keine Rückfragen: Entscheidungen werden realistisch selbst getroffen.
 - Ehrliche Grenzen werden im Feedback genannt, nichts wird als fertig
   verkauft, was nicht geprüft ist.
+
+## Bezahlen, Schulden & Schufa (Ingame, kein echtes Geld)
+
+- **Bezahlmethoden** in SQL (`rp_payment_methods`): Bargeld, EC-Karte/Girocard,
+  Kreditkarte Visa/Mastercard, PayPal, Klarna Rechnung/Ratenkauf,
+  SEPA-Überweisung, Handy-Bezahlen (NFC), Gutschein – mit Gebühren/Limits.
+- **Ingame-Konten**: Sparkassen-Girokonto, PayPal-Konto (aufladen vom
+  Girokonto), Klarna-Konto mit Kreditrahmen nach Bonität, Kreditkarten mit
+  Monatsabrechnung. Kein echtes Konto, kein echtes Geld.
+- **EC-Karte** bei der Sparkasse beantragen (`/eckarte beantragen PIN`):
+  eigene PIN (gehasht in SQL), Kontaktlos-Limit 50 €, Tageslimit 1.000 €,
+  sperren/entsperren, Ersatzkarte gegen Gebühr, Karte als Item mit Bild.
+  3× falsche PIN = Karte gesperrt.
+- **Schufa/Bonität**: Score 0–1000 pro Charakter (`rp_credit_scores`),
+  Verlauf mit Einträgen (`rp_schufa_entries`): Kredit, Raten pünktlich/
+  verspätet, Mahnung, Inkasso, Pfändung, Handyvertrag, Hausfinanzierung.
+- **Schulden** (`rp_debts`): Sparkassen-Kredit, Klarna-Rechnung/Raten,
+  Handyvertrag, Hausfinanzierung, Bußgelder. Monatliche Abbuchung,
+  Mahnstufen 1–3 mit Gebühren, Inkasso, Pfändung bis zur Pfändungsgrenze
+  (1.500 € bleiben). Warnung mit Gesamtkosten vor Kreditaufnahme.
+- **Auswirkungen**: Schlechter Score = kein Klarna (unter 600), kein Kredit
+  (unter 650), kein Handyvertrag (unter 550, nur Prepaid), keine
+  Hausfinanzierung (unter 700) bzw. höhere Zinsen. Guter Score = höherer
+  Rahmen, niedrigere Zinsen. Pünktliche Raten verbessern den Score langsam.
+- **Tipps für Spieler**: Erst EC-Karte holen, PayPal nur mit Guthaben nutzen,
+  Klarna/Kredit nur aufnehmen, wenn die Rate sicher vom Gehalt tragbar ist,
+  Schuldenstand regelmäßig mit `/schulden` und Score mit `/schufa` prüfen.

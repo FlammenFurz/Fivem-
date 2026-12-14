@@ -201,6 +201,11 @@ RegisterCommand('anrufen', function(src, args)
     local number = args[1] or ''
     if number == '110' or number == '112' then emergencyCall(src, number, '') return end
     local citizenid = cid(src); if not citizenid then return end
+    -- SIM-Regel: ohne SIM/Prepaid-Guthaben keine ausgehenden Anrufe (Notruf immer)
+    local simOk, simReason = true, nil
+    local okExport, a, b = pcall(function() return exports.eisenach_player:CanUsePhone(citizenid, 'call') end)
+    if okExport then simOk, simReason = a, b end
+    if not simOk then notify(src, simReason or 'Keine SIM-Karte.', 'error') return end
     if not cooldown(src, 'anrufen', 10) then notify(src, 'Bitte kurz warten.', 'warning') return end
     local target = MySQL.single.await('SELECT citizenid FROM rp_characters WHERE phone = ?', { number })
     if not target then notify(src, 'Nummer nicht vergeben.', 'error') return end
@@ -255,6 +260,9 @@ RegisterCommand('auflegen', function(src)
         WHERE id = ? AND status IN ('klingelt', 'verbunden')]], { call.id })
     TriggerClientEvent('eisenach_behoerden:callState', src, 'Aufgelegt.', 'ended')
     if changed and changed > 0 then
+        if not call.agency then
+            pcall(function() exports.eisenach_player:ChargeCall(call.from_citizenid, call.duration_sec or 60) end)
+        end
         local otherCitizen = call.from_citizenid == citizenid and call.to_citizenid or call.from_citizenid
         local otherSrc = otherCitizen and srcByCitizen(otherCitizen)
         if otherSrc then

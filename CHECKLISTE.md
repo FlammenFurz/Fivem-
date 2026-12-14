@@ -86,3 +86,26 @@
 - [ ] Fraktionsmitglied kann keinen Jobcenter-Job annehmen, erst `/kuendigen`
 - [ ] Verlauf in `rp_faction_history` und Bewerbungen in `rp_faction_applications` prüfen
 - [ ] Selfmade: nur `eisenach_*`-Resources + SQL + eigene Bilder/Logo im Paket; QBox/ox_lib/oxmysql/ox_inventory nur als Framework installiert
+
+
+## v6-Checks (Design, Handy-Modelle, SIM-Anbieter)
+
+- [ ] HUD klein oben rechts (Bargeld/Konto/Job, schmale Balken), `/hud`/F9 blendet aus
+- [ ] Handy nur auf Aufruf: Taste I öffnet, I/ESC schließt; Modell, Farbe, Akku, SIM, Guthaben/Daten sichtbar
+- [ ] Charakter nur auf Aufruf: F5/`/charakter` mit Job, Geld, Handy-Modell und SIM; Inventar F2/`/inventar`
+- [ ] Handyladen `/handyladen`: Nokia G42, Samsung Galaxy A55/S24, Motorola Edge 50, Xiaomi 14, Pixel 9, Huawei Pura 70, OnePlus 12, iPhone 15/16 mit Preisen/Bildern
+- [ ] Handy kaufen (Bank/Bargeld), altes wird angerechnet, Anzeige im Handy/Charakter stimmt, UI-Farbe passt zum Modell
+- [ ] SIM-Anbieter: Telekom, Vodafone, O2, 1&1, Aldi Talk, Lidl Connect, Congstar, Blau, Simyo, Freenet mit Prepaid/Vertrag, Vorwahl und Empfang
+- [ ] SIM kaufen gibt eigene Rufnummer; Anbieterwechsel mit Rufnummernmitnahme geht, neue Nummer geht auch
+- [ ] Ohne SIM: Anruf/SMS abgelehnt, Notruf 110/112 geht; Prepaid ohne Guthaben: ausgehend nein, eingehend ja; Aufladen 10/20/50 geht
+- [ ] Vertrag: monatliche Abbuchung vom Konto, bei fehlendem Geld Sperrung; `/sim kuendigen` zum Laufzeitende
+- [ ] Klingelton: eingehender Anruf spielt den Ton des eigenen Modells; Lautstärke/Stumm in `rp_settings`
+- [ ] Tasten in `rp_settings` ändern (`key_handy` usw.), `/dbreload`, neue Taste wirkt
+
+## v6 Bezahlen / Schulden / Schufa
+- [ ] SQL 09 importiert (102 Tabellen, 64 Items inkl. EC-/Kreditkarten/Gutschein mit Bildern).
+- [ ] `/eckarte beantragen PIN` bei Sparkasse: Karte + Item, Kontaktlos/Tageslimit, 3x falsche PIN sperrt.
+- [ ] Shop-Kauf mit jeder Methode: Bargeld, EC (PIN über 50 €), SEPA, PayPal, Klarna Rechnung/Raten, Visa, Mastercard, NFC, Gutschein.
+- [ ] `/paypal eroeffnen` + aufladen; `/klarna eroeffnen` Rahmen nach Score; Ablehnung unter Mindest-Score.
+- [ ] `/kredit` Warnung mit Gesamtkosten, Auszahlung, Rate in `/schulden`, `/schulden zahlen ID` verbessert Score.
+- [ ] Mahnung Stufe 1-3, Inkasso, Pfändung bis 1.500 € Grenze; Handyvertrag unter Score 550 abgelehnt (nur Prepaid).

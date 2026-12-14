@@ -46,14 +46,17 @@ RegisterCommand('hud', function()
     SendNUIMessage({ action = hudOn and 'show' or 'hide' })
     notify(hudOn and 'HUD eingeblendet.' or 'HUD ausgeblendet.')
 end, false)
-RegisterKeyMapping('hud', 'HUD ein/aus', 'keyboard', 'F9')
+CreateThread(function()
+    while not Config or not Config.Keys do Wait(100) end
+    RegisterKeyMapping('hud', 'HUD ein/aus', 'keyboard', Config.Keys.hud or 'F9')
+end)
 RegisterCommand('regeln', function()
     local r = (Config.Texts and Config.Texts.regeln) or { title = 'Regeln', body = 'Regeln stehen in der Datenbank (rp_texts).' }
     lib.alertDialog({ header = r.title, content = r.body, centered = true })
 end, false)
 RegisterCommand('hilfe', function()
     local options = {}
-    local order = { 'hilfe_staedte', 'hilfe_gotha', 'hilfe_geld', 'hilfe_handy', 'hilfe_jobs', 'hilfe_fraktionen', 'hilfe_jobcenter', 'hilfe_fahrzeuge', 'hilfe_notruf', 'hilfe_items', 'hilfe_support' }
+    local order = { 'hilfe_staedte', 'hilfe_gotha', 'hilfe_geld', 'hilfe_handy', 'hilfe_jobs', 'hilfe_fraktionen', 'hilfe_jobcenter', 'hilfe_charakter', 'hilfe_sim', 'hilfe_bezahlen', 'hilfe_schulden', 'hilfe_fahrzeuge', 'hilfe_notruf', 'hilfe_items', 'hilfe_support' }
     for _, key in ipairs(order) do
         local tx = Config.Texts and Config.Texts[key]
         if tx then options[#options + 1] = { title = tx.title, description = tx.body } end
