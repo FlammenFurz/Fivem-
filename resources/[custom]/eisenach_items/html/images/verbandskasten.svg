@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Verbandskasten">
-<rect width="256" height="256" rx="36" fill="#0e2a18"/>
-<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#c9a227" stroke-width="5"/>
-<rect x="42" y="78" width="172" height="128" rx="16" fill="#ffffff"/><path d="M92 78v-14a18 18 0 0 1 18-18h36a18 18 0 0 1 18 18v14" fill="none" stroke="#c9a227" stroke-width="12"/><path d="M116 108h24v24h24v24h-24v24h-24v-24H92v-24h24z" fill="#c0392b"/>
-</svg>
