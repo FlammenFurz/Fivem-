@@ -1,9 +1,16 @@
-# Eisenach RP – SQL-Neuaufbau v3
+# Eisenach RP – SQL-Neuaufbau v4
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
 Einstellungen, Preise und Orte. Das alte Paket (`fivem-qbox-server`) bleibt als
 Backup/Referenz bestehen und wird nicht gebraucht.
+
+**v4: Opel-Produktionskette** – 7 Stationen in SQL (Teile holen, Karosserie,
+Motor, Räder, Lack, Endkontrolle, Auslieferungsfahrt), Fortschritt/Qualität/
+Ausschuss/Schichtbonus pro Spieler in der Datenbank, Menü mit `/opel`.
+Dazu Fahrzeug-Menü (Spitzname, Garagenwechsel, Service-Historie, Werkstatt)
+und MDT-Menü (Bürger-/Fahrzeugsuche, Berichte mit Priorität/Status, Notizen,
+Fahrzeug-Fahndungsflags).
 
 **v3: ALLES per Datenbank** – alle 48 Items mit Bildern in `rp_items`, dazu Einstellungen, Orte/Blips, Texte, Ankündigungen und Kataloge in SQL; Config-Dateien enthalten nur noch Technik. Werte in SQL ändern + `/dbreload`.
 
@@ -13,10 +20,10 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 
 | Stufe | Inhalt | Resource / Datei |
 |---|---|---|
-| 1 Grund | Projektstruktur, SQL-Schema (63 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `config/custom.cfg` |
+| 1 Grund | Projektstruktur, SQL-Schema (63 Tabellen), Seed-Daten, Migrationen | `sql/01_grund.sql`, `sql/02_seed.sql`, `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql`, `sql/05_opel_produktion.sql`, `config/custom.cfg` |
 | 2 Core | Login/Charakter/Konto in SQL, Bedürfnisse, HUD, Regeln/Hilfe, Eisenach-Orte, Loadscreen + Logo | `eisenach_core`, `eisenach_loadscreen` |
 | 3 Spieler | Handy (Nummer/Kontakte/SMS), Bank/ATM, Shops/Tankstelle, Fahrschule/TÜV, Kleidung/Outfits, Skills/Zweitjob | `eisenach_player` |
-| 4 Jobs | 11 Jobs + Richter/Presse/Makler, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen | `eisenach_jobs` |
+| 4 Jobs | 11 Jobs + Richter/Presse/Makler, Dienst, Ränge, Gehälter, Aufgaben, Boss-Menü, Bußgeld, Heilen, Opel-Produktionskette mit 7 Stationen | `eisenach_jobs` |
 | 5 Admin | Rollen Owner/Admin/Mod/Support, Teleport/NoClip/Heal/Revive, Geldlimits, Kick/Ban/Warn (SQL), Jail, Reports mit Priorität, Admin-Notizen, Whitelist, Logging | `eisenach_admin` |
 | 6 Fahrzeuge & Häuser | Autohaus/Garagen/Abschlepphof/Schlüssel/Verbrauch; **alle Häuser kaufbar** (64er-Katalog + `/hauskauf` an jedem Wohnhaus), Raten/Schlüssel/Weiterverkauf, Innenraum/Lager/Kleiderschrank/Möbel | `eisenach_vehicles`, `eisenach_housing` |
 | 7 Behörden | Leitstelle 110/112 mit Handy-Anrufen an die Polizei, Leitstelle im Handy übernehmen/abgeben, Klingel-UI/Timeout/Besetzt-Schutz, Einsätze/Einheiten, MDT, Beweise/Gericht/Haft/Kaution | `eisenach_behoerden` |
@@ -31,7 +38,8 @@ Backup/Referenz bestehen und wird nicht gebraucht.
    - `sql/01_grund.sql` (53 Grundtabellen)
    - `sql/02_seed.sql` (Jobs/Ränge, 64 Häuser, 15 Fahrzeuge, Shop-Items, Rezepte)
    - `sql/03_vertiefung.sql` (v2: 10 weitere Tabellen, Seeds und Indizes)
-   - `sql/04_items_datenbank.sql` (v3: Items mit Bildern + alle Spieldaten-Tabellen; bei Update von v2 nur diese Datei)
+   - `sql/04_items_datenbank.sql` (v3: Items mit Bildern + alle Spieldaten-Tabellen)
+   - `sql/05_opel_produktion.sql` (v4: Opel-Stationen/Fortschritt, MDT-Notizen/Flags, Service-Log; bei Update von v3 nur diese Datei)
    Import z. B. mit HeidiSQL/phpMyAdmin oder:
    `mysql -u BENUTZER -p eisenach_rp < sql/01_grund.sql`
 3. **txAdmin + QBox-Rezept**: FXServer starten, txAdmin einrichten, eigenes
@@ -62,7 +70,7 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 - **QBox**: Charakter/Job werden defensiv über qbx_core-Exports synchronisiert;
   die SQL-Tabellen sind die maßgebliche Quelle für Eisenach-RP-Daten.
 
-## Tabellen-Übersicht (77)
+## Tabellen-Übersicht (83)
 
 Grund: `rp_migrations`, `rp_players`, `rp_characters`, `rp_accounts`,
 `rp_transactions`, `rp_jobs`, `rp_job_grades`, `rp_player_jobs`,
@@ -87,23 +95,25 @@ v3 (alles per Datenbank): `rp_items`, `rp_settings`, `rp_locations`,
 `rp_texts`, `rp_announcements`, `rp_job_tasks`, `rp_outfits_catalog`,
 `rp_restaurant_menu`, `rp_leases_catalog`, `rp_agencies`,
 `rp_admin_role_limits`, `rp_skills_catalog`, `rp_company_types`, `rp_fines_catalog`
+v4 (Opel/Fahrzeuge/MDT): `rp_production_stations`, `rp_production_progress`,
+`rp_production_log`, `rp_mdt_notes`, `rp_vehicle_flags`, `rp_vehicle_service_log`
 
 ## Wichtigste Befehle
 
 Spieler: `/items /iteminfo /hilfe /regeln /hud /konto /einzahlen /abheben /ueberweisen /handy
 /sms /posteingang /anrufen /110 /112 /essen /trinken /fahrschule /tuev
 /lizenzen /outfit /skills /zweitjob /apps /orte`
-Jobs: `/arbeitsagentur /dienst /arbeit /jobhilfe /kuendigen /bossmenu
+Jobs: `/arbeitsagentur /dienst /arbeit /jobhilfe /kuendigen /bossmenu /opel /produktion /opelstatus /schichtziel
 /einstellen /entlassen /rang /busgeld /bussgeldzahlen /heilen`
 Admin: `/adminrolle /admin /adminhilfe /goto /bring /noclip /heal /revive /givemoney
 /setjobadmin /kick /ban /unban /warn /jail /unjail /car /repair /weather
 /time /announce /reports /reportuebernehmen /adminnotiz /whitelist /spielerinfo /serverstatus`, Spieler: `/report`
-Fahrzeuge/Häuser: `/autohaus /fahrzeuge /tanken /abschlepphof /motor
+Fahrzeuge/Häuser: `/autohaus /fahrzeuge /fahrzeugmenu /einparken /werkstatt /tanken /abschlepphof /motor
 /haeuserliste /hauskauf /hausanfragen /hausgenehmigen /haus /hausrate
 /hausschluessel /hausverkauf /alarmanlage /hausbetreten /hausverlassen
 /hauslager /kleiderschrank /moebel`
 Behörden: `/leitstelle uebernehmen|abgeben /einsatz /annehmen /ablehnen
-/auflegen /anrufe /mdt /haftbefehl /beweis /asservaten /anklage /urteil
+/auflegen /anrufe /mdt` (Menü; auch `/mdt buerger|fahrzeug|bericht|berichte|notiz|flag|fahndung`) `/haftbefehl /beweis /asservaten /anklage /urteil
 /haft /kaution`
 Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /kleinanzeigen
 /news /speisekarte /bestellen /trinkgeld /weihnachtsmarkt /marktstand
@@ -111,7 +121,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 
 ## Test-Checkliste je Stufe
 
-- [ ] Stufe 1: SQL-Import ohne Fehler, 77 Tabellen, Seed sichtbar (64 Häuser, Möbel, Großhandel, 48 Items).
+- [ ] Stufe 1: SQL-Import ohne Fehler, 83 Tabellen, Seed sichtbar (64 Häuser, Möbel, Großhandel, 48 Items, 7 Opel-Stationen).
 - [ ] Stufe 2: Login legt Spieler/Charakter/Konto/Bedürfnisse in SQL an, HUD zeigt Geld/Hunger.
 - [ ] Stufe 3: Shop-Kauf, Einzahlung, SMS, Führerschein – Einträge in SQL prüfen.
 - [ ] Stufe 4: Job annehmen, Dienst am Arbeitsort, Aufgabe, Gehalt nach 15 Min.
@@ -120,6 +130,7 @@ Wirtschaft: `/firma /lieferkette /auftrag /pacht /marktplatz /kleinanzeige /klei
 - [ ] Stufe 7: Polizei `/leitstelle uebernehmen`, Bürger `/110`, Anruf kommt an, `/annehmen`, Einsatz annehmen.
 - [ ] Stufe 8: Firma gründen, Pacht, Marktplatz-Kauf, Weihnachtsmarkt, Haustier, Crafting.
 - [ ] Stufe 9: `/items` zeigt alle 48 Items mit Bildern, Suche/Kategorien gehen; Wert in `rp_settings` ändern, `/dbreload`, Änderung wirkt.
+- [ ] Stufe 10 (v4): Opel-Job + `/dienst` am Werk, `/opel` zeigt 7 Stationen, Kette der Reihe nach, Auslieferungsfahrt, Schichtbonus; `/fahrzeugmenu`, `/mdt` Menü.
 
 ## Ehrliche Grenzen
 
@@ -165,6 +176,10 @@ Nach einer Änderung in der Datenbank im Spiel `/dbreload` eingeben
 | Outfits, Speisekarte, Pacht, Skills, Firmentypen | `rp_outfits_catalog`, `rp_restaurant_menu`, `rp_leases_catalog`, `rp_skills_catalog`, `rp_company_types` | Preise/Mieten ändern |
 | Notruf-Nummern/Behörden, Admin-Geldlimits, Bußgeld-Katalog | `rp_agencies`, `rp_admin_role_limits`, `rp_fines_catalog` | Werte ändern |
 | Möbel, Großhandel | `rp_furniture_catalog`, `rp_supply_catalog` | Preise ändern |
+| Opel-Stationen (Reihenfolge, Ort, Rang, Dauer, Belohnung, XP, Ausschuss) | `rp_production_stations` | `reward`/`min_grade`/`duration_sec` ändern, `/dbreload` |
+| Opel Schichtziel/Bonus, Qualitätsbonus, Fahrzeug-Modell | `rp_settings` (`opel_*`) | `UPDATE rp_settings SET value='4' WHERE setting_key='opel_shift_goal_vehicles';` |
+| Opel-Fortschritt/Qualität/Schichtstände | `rp_production_progress`, `rp_production_log` | nur Anzeige/Auswertung |
+| MDT-Notizen, Fahrzeug-Fahndungen, Service-Historie | `rp_mdt_notes`, `rp_vehicle_flags`, `rp_vehicle_service_log` | über `/mdt` bzw. `/fahrzeugmenu` |
 
 Neues Item anlegen: Zeile in `rp_items` einfügen, Bild als
 `resources/[custom]/eisenach_items/html/images/<item_key>.svg` ablegen
@@ -183,3 +198,33 @@ aus `rp_items` abgeleitet; maßgeblich ist immer die Datenbank.
    48 Item-Bildern), `config/custom.cfg`, README, Checkliste ersetzen.
 4. Server starten, Konsole: `[eisenach_db] Spieldaten aus SQL geladen`.
 5. Im Spiel `/items` (oder F6) prüfen, danach `/dbreload` testen.
+
+
+## Opel-Werk: So läuft die Produktionskette
+
+1. Job **Opel-Werk Eisenach** an der Arbeitsagentur annehmen, am Werk `/dienst`.
+2. `/opel` öffnet das Produktions-Menü: alle 7 Stationen mit Reihenfolge,
+   Dauer, Belohnung und Mindest-Rang; die nächste Station bekommt einen
+   Wegpunkt. An der Station mit **[E]** oder im Menü starten.
+3. Stationen der Reihe nach: **Teile aus Lager holen → Karosserie montieren →
+   Motor einbauen (ab Facharbeiter) → Räder montieren → Lackierung prüfen
+   (ab Facharbeiter) → Endkontrolle (ab Schichtleiter) → fertiges Fahrzeug
+   selbst auf den Auslieferungsplatz fahren.**
+4. Jede Station gibt Geld aufs Konto und Handwerk-XP (Auslieferung: Fahren-XP).
+   Qualität wird gewürfelt; bei **Ausschuss** gibt es nur die halbe Belohnung
+   (Prozent in `rp_settings`). Höherer Rang senkt die Ausschuss-Chance.
+5. Pro fertigem Fahrzeug zählt die Schicht; bei **3 Fahrzeugen** (einstellbar)
+   gibt es den **Schichtbonus**. Liegt die Durchschnittsqualität hoch genug,
+   gibt es zusätzlich einen **Qualitätsbonus** pro Fahrzeug.
+6. `/opelstatus` zeigt nächste Station und Zähler, `/schichtziel` Ziel/Bonus.
+   Der **Werksleiter** sieht im `/opel`-Menü und bei `/schichtziel` die
+   Schichtstände aller Mitarbeiter.
+
+## Update auf v4
+
+1. Server stoppen, Datenbank sichern.
+2. Nur `sql/05_opel_produktion.sql` importieren (6 neue Tabellen, 83 gesamt,
+   7 Opel-Stationen, neue Einstellungen/Texte).
+3. `resources/[custom]/`, `config/custom.cfg`, README, Checkliste ersetzen.
+4. Server starten, Opel-Job testen: `/dienst` am Werk, `/opel`, erste Station.
+5. `/fahrzeugmenu` und als Polizei `/mdt` (Menü) prüfen.

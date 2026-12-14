@@ -48,6 +48,14 @@ local function buildConfigs(d)
     end
     local roleLimits = {}
     for _, r in ipairs(d.roleLimits) do roleLimits[r.role] = num(r.money_limit) end
+    local stations = {}
+    for _, st in ipairs(d.productionStations or {}) do
+        stations[#stations + 1] = { key = st.station_key, job = st.job, order = num(st.sort_order),
+            label = st.label, description = st.description, x = num(st.x), y = num(st.y), z = num(st.z),
+            heading = num(st.heading), minGrade = num(st.min_grade), duration = num(st.duration_sec),
+            reward = num(st.reward), xp = num(st.xp), skill = st.skill,
+            defectChance = num(st.defect_chance), isDelivery = st.is_delivery == 1 }
+    end
     local restaurant = loc('restaurant')
     restaurant.dishes = dishes
     local christmas = loc('weihnachtsmarkt')
@@ -83,6 +91,13 @@ local function buildConfigs(d)
             SalaryTickMinutes = s.salary_tick_minutes, TaskCooldownSec = s.task_cooldown_sec,
             JobCenter = loc('jobcenter'), CivilJobs = civilJobs, Tasks = tasks,
             FineMin = s.fine_min, FineMax = s.fine_max,
+            OpelStations = stations, OpelShiftGoal = s.opel_shift_goal_vehicles,
+            OpelShiftBonus = s.opel_shift_bonus,
+            OpelQualityThreshold = s.opel_quality_bonus_threshold,
+            OpelQualityBonus = s.opel_quality_bonus,
+            OpelDefectPenaltyPercent = s.opel_defect_penalty_percent,
+            OpelStationDistance = s.opel_station_distance,
+            OpelFinishedModel = s.opel_finished_model,
         },
         eisenach_admin = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
@@ -94,6 +109,7 @@ local function buildConfigs(d)
             StartBalance = s.start_balance, StartCash = s.start_cash,
             Dealer = loc('autohaus'), Garages = cat('garage'), Impound = impound,
             FuelPricePerLiter = s.fuel_price_per_liter, RepairPrice = s.repair_price,
+            GarageTransferFee = s.garage_transfer_fee, Workshop = loc('werkbank'),
         },
         eisenach_housing = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
@@ -108,7 +124,7 @@ local function buildConfigs(d)
         eisenach_behoerden = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
             RingSeconds = s.ring_seconds, Agencies = agencies, AgencyJobs = agencyJobs,
-            Jail = loc('gefaengnis'),
+            Jail = loc('gefaengnis'), MdtMaxNotes = s.mdt_max_notes,
         },
         eisenach_wirtschaft = {
             StartBalance = s.start_balance, StartCash = s.start_cash,
@@ -150,6 +166,10 @@ local function loadAll()
     d.agencies = MySQL.query.await('SELECT * FROM rp_agencies') or {}
     d.roleLimits = MySQL.query.await('SELECT * FROM rp_admin_role_limits') or {}
     d.items = MySQL.query.await('SELECT * FROM rp_items WHERE active = 1 ORDER BY category, label') or {}
+    local okStations, stations = pcall(function()
+        return MySQL.query.await('SELECT * FROM rp_production_stations WHERE active = 1 ORDER BY job, sort_order')
+    end)
+    d.productionStations = okStations and stations or {}
     d.configs = buildConfigs(d)
     cache = d
     ready = true
@@ -162,7 +182,7 @@ CreateThread(function()
         print(('[eisenach_db] Spieldaten aus SQL geladen: %d Items, %d Orte, %d Einstellungen. /dbreload zum Aktualisieren.')
             :format(#cache.items, #cache.locations, 47))
     else
-        print('[eisenach_db] FEHLER beim Laden (sql/04_items_datenbank.sql importiert?): ' .. tostring(err))
+        print('[eisenach_db] FEHLER beim Laden (sql/04 und sql/05 importiert?): ' .. tostring(err))
     end
 end)
 

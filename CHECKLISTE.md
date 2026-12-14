@@ -4,7 +4,7 @@
 - [ ] MariaDB 10.9+ installiert, Datenbank `eisenach_rp` + Benutzer angelegt
 - [ ] `sql/01_grund.sql` importiert (53 Tabellen)
 - [ ] `sql/02_seed.sql` importiert (Jobs, 64 Häuser, Fahrzeuge, Shops)
-- [ ] `sql/03_vertiefung.sql` und `sql/04_items_datenbank.sql` importiert (77 Tabellen, 48 Items mit Bildern)
+- [ ] `sql/03_vertiefung.sql`, `sql/04_items_datenbank.sql` und `sql/05_opel_produktion.sql` importiert (83 Tabellen, 48 Items mit Bildern, 7 Opel-Stationen)
 - [ ] txAdmin eingerichtet, eigener Cfx.re-Schlüssel eingetragen (nicht im Chat!)
 - [ ] QBox-Rezept ausgeführt (ox_lib, oxmysql, ox_inventory, qbx_core)
 - [ ] `resources/[custom]/eisenach_*` in den Server kopiert
@@ -46,3 +46,15 @@
 - [ ] Wert in `rp_settings` ändern (z. B. `fuel_price_per_liter`), `/dbreload`, Tankpreis wirkt ohne Neustart
 - [ ] Item-Preis in `rp_items` ändern, `/dbreload`, `/items` zeigt neuen Preis
 - [ ] Item-Bilder für ox_inventory nach `ox_inventory/web/images/` kopiert (optional)
+
+## v4-Checks (Opel-Produktion, Fahrzeuge, MDT)
+
+- [ ] Opel-Job annehmen, `/dienst` am Opel-Werk, `/opel` zeigt 7 Stationen + Schichtziel
+- [ ] Stationen der Reihe nach mit [E] abarbeiten; falsche Reihenfolge wird abgelehnt
+- [ ] Motor/Lack erst ab Facharbeiter, Endkontrolle erst ab Schichtleiter
+- [ ] Auslieferung: fertiges Fahrzeug selbst auf den Auslieferungsplatz fahren
+- [ ] Ausschuss/Qualität, Schichtbonus bei Ziel, `/opelstatus` und `/schichtziel` stimmen
+- [ ] Werksleiter sieht Schichtstände im `/opel`-Menü
+- [ ] `/fahrzeugmenu`: Spitzname, Garagenwechsel, Service-Historie; `/einparken KENNZEICHEN`, `/werkstatt KENNZEICHEN`
+- [ ] Polizei `/mdt` öffnet Menü: Bürger/Fahrzeug suchen, Bericht mit Priorität, Status ändern
+- [ ] `/mdt notiz NAME TEXT`, `/mdt flag KENNZEICHEN gestohlen GRUND`, Flag erscheint in der Fahrzeugsuche

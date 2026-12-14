@@ -91,3 +91,79 @@ CreateThread(function()
         end
     end
 end)
+
+
+-- Fahrzeug-Menue: eigene Fahrzeuge, Spitzname, Garagenwechsel, Historie
+RegisterNetEvent('eisenach_vehicles:waypoint', function(x, y) SetNewWaypoint(x, y) end)
+RegisterNetEvent('eisenach_vehicles:deleteCurrent', function(plate)
+    local veh = GetVehiclePedIsIn(PlayerPedId(), false)
+    if veh ~= 0 and GetVehicleNumberPlateText(veh):gsub('%s+', '') == plate then
+        TaskLeaveVehicle(PlayerPedId(), veh, 0)
+        Wait(800)
+        DeleteVehicle(veh)
+    end
+end)
+RegisterNetEvent('eisenach_vehicles:repairCurrent', function(plate)
+    local veh = GetVehiclePedIsIn(PlayerPedId(), false)
+    if veh ~= 0 and GetVehicleNumberPlateText(veh):gsub('%s+', '') == plate then
+        SetVehicleFixed(veh)
+        SetVehicleDeformationFixed(veh)
+    end
+end)
+RegisterNetEvent('eisenach_vehicles:myVehicles', function(rows, garages, transferFee, repairPrice)
+    local options = {}
+    for _, v in ipairs(rows) do
+        local title = (v.nickname and v.nickname ~= '' and (v.nickname .. ' - ') or '')
+            .. (v.label or v.model) .. ' [' .. v.plate .. ']'
+        options[#options + 1] = {
+            title = title,
+            description = 'Status ' .. v.state .. ' | Garage ' .. v.garage .. ' | Tank '
+                .. math.floor(v.fuel or 0) .. '%',
+            onSelect = function()
+                local sub = {
+                    { title = 'Spitzname geben', onSelect = function()
+                        local input = lib.inputDialog('Spitzname', {
+                            { type = 'input', label = 'Name fuer ' .. v.plate, required = true, max = 64 },
+                        })
+                        if input and input[1] then
+                            TriggerServerEvent('eisenach_vehicles:rename', v.id, input[1])
+                        end
+                    end },
+                    { title = 'Service-Historie', onSelect = function()
+                        TriggerServerEvent('eisenach_vehicles:serviceHistory', v.id)
+                    end },
+                    { title = 'Werkstatt: /werkstatt ' .. v.plate,
+                      description = 'Reparatur ' .. string.format('%.0f Euro', repairPrice) .. ' an der Werkstatt' },
+                }
+                for _, g in ipairs(garages) do
+                    if g.id ~= v.garage then
+                        sub[#sub + 1] = {
+                            title = 'Garage wechseln: ' .. g.name,
+                            description = string.format('%.0f Euro', transferFee) .. ' Gebuehr, nur eingeparkt',
+                            onSelect = function()
+                                TriggerServerEvent('eisenach_vehicles:transferGarage', v.id, g.id)
+                            end,
+                        }
+                    end
+                end
+                lib.registerContext({ id = 'fahrzeug_detail', title = title, options = sub })
+                lib.showContext('fahrzeug_detail')
+            end,
+        }
+    end
+    if #options == 0 then options[1] = { title = 'Keine eigenen Fahrzeuge', description = 'Autohaus Eisenach besuchen' } end
+    lib.registerContext({ id = 'meine_fahrzeuge', title = 'Meine Fahrzeuge', options = options })
+    lib.showContext('meine_fahrzeuge')
+end)
+RegisterNetEvent('eisenach_vehicles:history', function(veh, rows)
+    local options = {}
+    for _, r in ipairs(rows) do
+        options[#options + 1] = {
+            title = r.service .. ' - ' .. tostring(r.created_at),
+            description = (r.detail or '') .. ' | ' .. string.format('%.0f Euro', tonumber(r.cost) or 0),
+        }
+    end
+    if #options == 0 then options[1] = { title = 'Noch keine Eintraege' } end
+    lib.registerContext({ id = 'fahrzeug_historie', title = 'Historie ' .. veh.plate, options = options })
+    lib.showContext('fahrzeug_historie')
+end)

@@ -284,12 +284,18 @@ RegisterCommand('mdt', function(src, args)
         notify(src, 'Treffer: ' .. #rows)
         for _, r in ipairs(rows) do
             local warrants = MySQL.scalar.await('SELECT COUNT(*) FROM rp_warrants WHERE citizenid = ? AND active = 1', { r.citizenid }) or 0
-            notify(src, r.firstname .. ' ' .. r.lastname .. ' | ' .. r.job .. ' | Tel ' .. (r.phone or '-') .. ' | Haftbefehle: ' .. warrants)
+            local fines = MySQL.scalar.await('SELECT COUNT(*) FROM rp_fines WHERE citizenid = ? AND paid_at IS NULL', { r.citizenid }) or 0
+            notify(src, r.firstname .. ' ' .. r.lastname .. ' | ' .. r.job .. ' | Tel ' .. (r.phone or '-') .. ' | Haftbefehle: ' .. warrants .. ' | offene Bussgelder: ' .. fines)
+            local notes = MySQL.query.await('SELECT note, created_at FROM rp_mdt_notes WHERE subject_citizenid = ? ORDER BY id DESC LIMIT ?',
+                { r.citizenid, Config.MdtMaxNotes or 20 }) or {}
+            for _, n in ipairs(notes) do notify(src, 'Notiz: ' .. n.note) end
         end
     elseif args[1] == 'fahrzeug' and args[2] then
         local ok, veh = pcall(function() return exports.eisenach_vehicles:FindByPlate(args[2]:upper()) end)
         if ok and veh then
             notify(src, veh.plate .. ' ' .. veh.model .. ' | Halter: ' .. (veh.firstname or '?') .. ' ' .. (veh.lastname or '') .. ' | Status: ' .. veh.state)
+            local flags = MySQL.query.await('SELECT flag, reason FROM rp_vehicle_flags WHERE plate = ? AND active = 1', { veh.plate }) or {}
+            for _, f in ipairs(flags) do notify(src, 'FAHNDUNG: ' .. f.flag .. ' - ' .. f.reason, 'warning') end
         else notify(src, 'Kennzeichen nicht gefunden.', 'error') end
     elseif args[1] == 'bericht' then
         table.remove(args, 1)
@@ -301,8 +307,36 @@ RegisterCommand('mdt', function(src, args)
         local rows = MySQL.query.await('SELECT w.*, c.firstname, c.lastname FROM rp_warrants w LEFT JOIN rp_characters c ON c.citizenid = w.citizenid WHERE w.active = 1 LIMIT 15') or {}
         notify(src, 'Aktive Haftbefehle: ' .. #rows)
         for _, r in ipairs(rows) do notify(src, (r.firstname or '?') .. ' ' .. (r.lastname or '') .. ': ' .. r.reason) end
+    elseif args[1] == 'notiz' and args[2] then
+        local name = args[2]; table.remove(args, 1); table.remove(args, 1)
+        local target = MySQL.single.await('SELECT * FROM rp_characters WHERE lastname LIKE ? OR firstname LIKE ? LIMIT 1',
+            { '%' .. name .. '%', '%' .. name .. '%' })
+        if not target then notify(src, 'Buerger nicht gefunden.', 'error') return end
+        MySQL.insert.await('INSERT INTO rp_mdt_notes (subject_citizenid, author_citizenid, note) VALUES (?, ?, ?)',
+            { target.citizenid, cid(src), table.concat(args, ' ') })
+        notify(src, 'Notiz zur Akte ' .. target.firstname .. ' ' .. target.lastname .. ' gespeichert.', 'success')
+    elseif args[1] == 'flag' and args[2] and args[3] then
+        if job ~= 'police' then notify(src, 'Nur Polizei.', 'error') return end
+        local plate = args[2]:upper(); local flag = args[3]
+        table.remove(args, 1); table.remove(args, 1); table.remove(args, 1)
+        if flag == 'loeschen' then
+            MySQL.update.await('UPDATE rp_vehicle_flags SET active = 0, cleared_at = CURRENT_TIMESTAMP WHERE plate = ? AND active = 1', { plate })
+            notify(src, 'Fahndungsflag fuer ' .. plate .. ' geloescht.', 'success')
+        else
+            MySQL.insert.await('INSERT INTO rp_vehicle_flags (plate, flag, reason, author_citizenid) VALUES (?, ?, ?, ?)',
+                { plate, flag, table.concat(args, ' '), cid(src) })
+            notify(src, 'Flag ' .. flag .. ' fuer ' .. plate .. ' gesetzt.', 'success')
+        end
+    elseif args[1] == 'berichte' then
+        local rows = MySQL.query.await([[SELECT id, title, status, priority, plate, created_at
+            FROM rp_mdt_reports ORDER BY priority, id DESC LIMIT 15]]) or {}
+        notify(src, 'MDT-Berichte: ' .. #rows)
+        for _, r in ipairs(rows) do
+            notify(src, '#' .. r.id .. ' [P' .. r.priority .. '/' .. r.status .. '] ' .. r.title
+                .. (r.plate and (' [' .. r.plate .. ']') or ''))
+        end
     else
-        notify(src, '/mdt buerger NAME | /mdt fahrzeug KENNZEICHEN | /mdt bericht TITEL | /mdt fahndung')
+        TriggerEvent('eisenach_behoerden:mdtMenu', src)
     end
 end, false)
 RegisterCommand('haftbefehl', function(src, args)
@@ -366,3 +400,60 @@ RegisterCommand('kaution', function(src)
         notify(src, 'Kaution bezahlt, du bist frei.', 'success')
     else notify(src, 'Kaution: ' .. euro(row.bail), 'error') end
 end, false)
+
+
+-- MDT-Menue statt Chat-Befehle (Daten aus SQL)
+local function mdtAllowed(src)
+    local job = jobOf(src)
+    return job == 'police' or job == 'ambulance' or job == 'feuerwehr'
+end
+AddEventHandler('eisenach_behoerden:mdtMenu', function(src)
+    if not mdtAllowed(src) then notify(src, 'Nur Behoerden.', 'error') return end
+    local reports = MySQL.query.await([[SELECT id, title, status, priority, plate, created_at
+        FROM rp_mdt_reports ORDER BY priority, id DESC LIMIT 10]]) or {}
+    local warrants = MySQL.query.await([[SELECT w.reason, c.firstname, c.lastname FROM rp_warrants w
+        LEFT JOIN rp_characters c ON c.citizenid = w.citizenid WHERE w.active = 1 LIMIT 10]]) or {}
+    local flags = MySQL.query.await([[SELECT plate, flag, reason FROM rp_vehicle_flags
+        WHERE active = 1 ORDER BY id DESC LIMIT 10]]) or {}
+    TriggerClientEvent('eisenach_behoerden:mdtMenu', src, reports, warrants, flags)
+end)
+RegisterNetEvent('eisenach_behoerden:mdtSearch', function(kind, query)
+    local src = source
+    if not mdtAllowed(src) or not query or query == '' then return end
+    if kind == 'buerger' then
+        local rows = MySQL.query.await([[SELECT c.*, (SELECT COUNT(*) FROM rp_warrants w
+            WHERE w.citizenid = c.citizenid AND w.active = 1) AS warrants,
+            (SELECT COUNT(*) FROM rp_fines f WHERE f.citizenid = c.citizenid AND f.paid_at IS NULL) AS fines
+            FROM rp_characters c WHERE c.lastname LIKE ? OR c.firstname LIKE ? LIMIT 10]],
+            { '%' .. query .. '%', '%' .. query .. '%' }) or {}
+        for _, r in ipairs(rows) do
+            r.notes = MySQL.query.await('SELECT note FROM rp_mdt_notes WHERE subject_citizenid = ? ORDER BY id DESC LIMIT ?',
+                { r.citizenid, Config.MdtMaxNotes or 20 }) or {}
+            r.vehicles = MySQL.query.await('SELECT plate, model, state FROM rp_player_vehicles WHERE citizenid = ? LIMIT 10',
+                { r.citizenid }) or {}
+        end
+        TriggerClientEvent('eisenach_behoerden:mdtCitizens', src, rows)
+    elseif kind == 'fahrzeug' then
+        local ok, veh = pcall(function() return exports.eisenach_vehicles:FindByPlate(query:upper()) end)
+        local flags = MySQL.query.await('SELECT flag, reason FROM rp_vehicle_flags WHERE plate = ? AND active = 1',
+            { query:upper() }) or {}
+        TriggerClientEvent('eisenach_behoerden:mdtVehicle', src, ok and veh or nil, flags)
+    end
+end)
+RegisterNetEvent('eisenach_behoerden:mdtReport', function(title, body, priority, plate)
+    local src = source
+    if not mdtAllowed(src) or not title or title == '' then return end
+    local id = MySQL.insert.await([[INSERT INTO rp_mdt_reports
+        (author_citizenid, title, body, priority, plate) VALUES (?, ?, ?, ?, ?)]],
+        { cid(src), tostring(title):sub(1, 191), tostring(body or title),
+          math.max(1, math.min(3, tonumber(priority) or 2)),
+          plate and plate ~= '' and tostring(plate):upper():sub(1, 16) or nil })
+    notify(src, 'MDT-Bericht #' .. id .. ' gespeichert.', 'success')
+end)
+RegisterNetEvent('eisenach_behoerden:mdtReportStatus', function(reportId, status)
+    local src = source
+    if not mdtAllowed(src) then return end
+    if status ~= 'offen' and status ~= 'in_bearbeitung' and status ~= 'geschlossen' then return end
+    MySQL.update.await('UPDATE rp_mdt_reports SET status = ? WHERE id = ?', { status, tonumber(reportId) or 0 })
+    notify(src, 'Bericht #' .. tostring(reportId) .. ': ' .. status, 'success')
+end)

@@ -108,10 +108,18 @@ RegisterCommand('dienst', function(src)
     MySQL.insert.await('INSERT INTO rp_player_jobs (citizenid, job, grade, on_duty, duty_since) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE on_duty = VALUES(on_duty), duty_since = CURRENT_TIMESTAMP',
         { citizenid, job, grade, onDuty and 0 or 1 })
     pcall(function() exports.qbx_core:SetJobDuty(src, not onDuty) end)
-    notify(src, onDuty and 'Dienst beendet. Schoenen Feierabend!' or 'Dienst begonnen. Aufgabe mit /arbeit.', 'success')
+    if not onDuty and job == 'opel' then
+        MySQL.insert.await([[INSERT INTO rp_production_progress (citizenid, job, shift_started_at)
+            VALUES (?, 'opel', CURRENT_TIMESTAMP)
+            ON DUPLICATE KEY UPDATE shift_vehicles = 0, shift_earnings = 0,
+            shift_bonus_paid = 0, shift_started_at = CURRENT_TIMESTAMP]], { citizenid })
+    end
+    notify(src, onDuty and 'Dienst beendet. Schoenen Feierabend!'
+        or (job == 'opel' and 'Dienst begonnen. Produktionskette mit /opel.' or 'Dienst begonnen. Aufgabe mit /arbeit.'), 'success')
 end, false)
 RegisterCommand('arbeit', function(src)
     local citizenid = cid(src); local job, grade = jobOf(src)
+    if job == 'opel' then TriggerEvent('eisenach_jobs:opelMenu', src) return end
     local task = Config.Tasks[job]
     if not citizenid or not task then notify(src, 'Keine Aufgabe fuer deinen Job.', 'error') return end
     local pj = MySQL.single.await('SELECT on_duty FROM rp_player_jobs WHERE citizenid = ? AND job = ?', { citizenid, job })
@@ -126,7 +134,7 @@ end, false)
 RegisterCommand('jobhilfe', function(src)
     local job, grade = jobOf(src)
     local g = MySQL.single.await('SELECT label, salary_hour FROM rp_job_grades WHERE job = ? AND grade = ?', { job, grade })
-    notify(src, ('Job: %s | Rang: %s | Gehalt: %s/Std. | /dienst /arbeit /kuendigen'):format(job, g and g.label or '-', g and euro(g.salary_hour) or '-'))
+    notify(src, ('Job: %s | Rang: %s | Gehalt: %s/Std. | /dienst /arbeit /kuendigen' .. (job == 'opel' and ' /opel /schichtziel' or '')):format(job, g and g.label or '-', g and euro(g.salary_hour) or '-'))
 end, false)
 -- Gehalt alle 15 Minuten anteilig, nur im Dienst (SQL)
 CreateThread(function()
@@ -202,3 +210,174 @@ RegisterCommand('heilen', function(src, args)
     end
     notify(src, 'Behandlung durchgefuehrt.', 'success')
 end, false)
+
+
+-- Opel-Werk: Produktionskette (Stationen/Fortschritt komplett in SQL)
+local pendingStation = {}
+local function opelStations() return Config and Config.OpelStations or {} end
+local function stationByOrder(order)
+    for _, st in ipairs(opelStations()) do if st.order == order then return st end end
+    return nil
+end
+local function opelProgress(citizenid)
+    local row = MySQL.single.await('SELECT * FROM rp_production_progress WHERE citizenid = ? AND job = ?', { citizenid, 'opel' })
+    if not row then
+        MySQL.insert.await('INSERT INTO rp_production_progress (citizenid, job) VALUES (?, ?)', { citizenid, 'opel' })
+        row = MySQL.single.await('SELECT * FROM rp_production_progress WHERE citizenid = ? AND job = ?', { citizenid, 'opel' })
+    end
+    return row
+end
+local function opelDuty(src)
+    local citizenid = cid(src); local job, grade = jobOf(src)
+    if not citizenid or job ~= 'opel' then return nil end
+    local pj = MySQL.single.await('SELECT on_duty FROM rp_player_jobs WHERE citizenid = ? AND job = ?', { citizenid, 'opel' })
+    if not pj or pj.on_duty ~= 1 then return nil end
+    return citizenid, grade
+end
+local function sendOpelMenu(src)
+    local citizenid, grade = opelDuty(src)
+    if not citizenid then notify(src, 'Nur im Dienst im Opel-Werk: Job annehmen und /dienst am Werk.', 'error') return end
+    local prog = opelProgress(citizenid)
+    local boss = isBoss(src)
+    local team = nil
+    if boss then
+        team = MySQL.query.await([[SELECT c.firstname, c.lastname, p.shift_vehicles, p.vehicles_completed,
+            p.defects, p.current_step FROM rp_production_progress p
+            LEFT JOIN rp_characters c ON c.citizenid = p.citizenid
+            WHERE p.job = 'opel' ORDER BY p.shift_vehicles DESC LIMIT 15]]) or {}
+    end
+    TriggerClientEvent('eisenach_jobs:opelMenu', src, {
+        stations = opelStations(), step = prog.current_step, grade = grade,
+        vehicles = prog.vehicles_completed, shiftVehicles = prog.shift_vehicles,
+        shiftEarnings = tonumber(prog.shift_earnings) or 0, defects = prog.defects,
+        quality = prog.stations_completed > 0 and math.floor(prog.quality_sum / prog.stations_completed) or 100,
+        goal = Config.OpelShiftGoal or 3, bonus = Config.OpelShiftBonus or 0,
+        bonusPaid = prog.shift_bonus_paid == 1, boss = boss, team = team,
+    })
+end
+AddEventHandler('eisenach_jobs:opelMenu', sendOpelMenu)
+RegisterCommand('opel', sendOpelMenu, false)
+RegisterCommand('produktion', sendOpelMenu, false)
+RegisterCommand('opelstatus', function(src)
+    local citizenid = opelDuty(src)
+    if not citizenid then notify(src, 'Nur im Dienst im Opel-Werk.', 'error') return end
+    local prog = opelProgress(citizenid)
+    local st = stationByOrder(prog.current_step)
+    notify(src, ('Naechste Station: %s | Fahrzeuge gesamt: %d | Schicht: %d/%d | Ausschuss: %d')
+        :format(st and st.label or '-', prog.vehicles_completed, prog.shift_vehicles,
+            Config.OpelShiftGoal or 3, prog.defects))
+    if st then TriggerClientEvent('eisenach_jobs:waypoint', src, st.x, st.y, st.label) end
+end, false)
+RegisterCommand('schichtziel', function(src)
+    local citizenid = opelDuty(src)
+    if not citizenid then notify(src, 'Nur im Dienst im Opel-Werk.', 'error') return end
+    local prog = opelProgress(citizenid)
+    notify(src, ('Schichtziel: %d/%d Fahrzeuge | Bonus: %s %s | Schichtverdienst: %s')
+        :format(prog.shift_vehicles, Config.OpelShiftGoal or 3, euro(Config.OpelShiftBonus or 0),
+            prog.shift_bonus_paid == 1 and '(ausgezahlt)' or '(offen)', euro(prog.shift_earnings)))
+    if isBoss(src) then
+        local rows = MySQL.query.await([[SELECT c.firstname, c.lastname, p.shift_vehicles, p.defects
+            FROM rp_production_progress p LEFT JOIN rp_characters c ON c.citizenid = p.citizenid
+            WHERE p.job = 'opel' ORDER BY p.shift_vehicles DESC LIMIT 15]]) or {}
+        notify(src, 'Werksleiter-Ansicht, Schichtstaende: ' .. #rows)
+        for _, r in ipairs(rows) do
+            notify(src, (r.firstname or '?') .. ' ' .. (r.lastname or '') .. ': ' .. r.shift_vehicles
+                .. ' Fahrzeuge, ' .. r.defects .. ' Ausschuss')
+        end
+    end
+end, false)
+RegisterNetEvent('eisenach_jobs:stationStart', function(stationKey)
+    local src = source
+    local citizenid, grade = opelDuty(src)
+    if not citizenid then notify(src, 'Erst Dienst im Opel-Werk beginnen: /dienst', 'error') return end
+    local prog = opelProgress(citizenid)
+    local st = stationByOrder(prog.current_step)
+    if not st then notify(src, 'Keine Station gefunden (sql/05 importiert?).', 'error') return end
+    if stationKey and stationKey ~= '' and stationKey ~= st.key then
+        notify(src, 'Reihenfolge beachten! Naechste Station: ' .. st.label, 'warning')
+        TriggerClientEvent('eisenach_jobs:waypoint', src, st.x, st.y, st.label)
+        return
+    end
+    if grade < st.minGrade then
+        notify(src, st.label .. ' braucht Rangstufe ' .. st.minGrade .. ' (du: ' .. grade .. '). Schichtleiter/Werksleiter fragen.', 'error')
+        return
+    end
+    if not near(src, st.x, st.y, st.z, Config.OpelStationDistance or 5.0) then
+        notify(src, 'Du musst an der Station sein: ' .. st.label, 'error')
+        TriggerClientEvent('eisenach_jobs:waypoint', src, st.x, st.y, st.label)
+        return
+    end
+    if pendingStation[src] then notify(src, 'Station laeuft schon.', 'warning') return end
+    pendingStation[src] = { key = st.key, order = st.order, started = os.time() }
+    TriggerClientEvent('eisenach_jobs:stationWork', src, st, Config.OpelFinishedModel or 'asea')
+end)
+RegisterNetEvent('eisenach_jobs:stationDone', function(stationKey, inVehicle)
+    local src = source
+    local pend = pendingStation[src]
+    pendingStation[src] = nil
+    local citizenid, grade = opelDuty(src)
+    if not citizenid or not pend or pend.key ~= stationKey then return end
+    local prog = opelProgress(citizenid)
+    local st = stationByOrder(prog.current_step)
+    if not st or st.key ~= stationKey then notify(src, 'Station passt nicht zum Fortschritt.', 'error') return end
+    if os.time() - pend.started < math.max(0, st.duration - 2) then
+        notify(src, 'Zu schnell abgebrochen, Station nicht fertig.', 'warning') return
+    end
+    if not near(src, st.x, st.y, st.z, (Config.OpelStationDistance or 5.0) + 6.0) then
+        notify(src, 'Du bist nicht mehr an der Station: ' .. st.label, 'error') return
+    end
+    if st.isDelivery and not inVehicle then
+        notify(src, 'Fahre das fertige Fahrzeug selbst auf den Auslieferungsplatz.', 'error') return
+    end
+    local defectChance = math.max(0, st.defectChance - grade * 3)
+    local defect = math.random(1, 100) <= defectChance
+    local quality = defect and math.random(45, 70) or math.random(85, 100)
+    local reward = math.floor(st.reward * (1 + grade * 0.10) * 100) / 100
+    if defect then reward = math.floor(reward * (100 - (Config.OpelDefectPenaltyPercent or 50))) / 100 end
+    local stations = opelStations()
+    local isLast = prog.current_step >= #stations
+    local nextStep = isLast and 1 or prog.current_step + 1
+    local newStations = prog.stations_completed + 1
+    local newQualitySum = prog.quality_sum + quality
+    MySQL.update.await([[UPDATE rp_production_progress SET current_step = ?,
+        stations_completed = stations_completed + 1, quality_sum = quality_sum + ?,
+        defects = defects + ?, shift_earnings = shift_earnings + ?,
+        vehicles_completed = vehicles_completed + ?, shift_vehicles = shift_vehicles + ?
+        WHERE citizenid = ? AND job = 'opel']],
+        { nextStep, quality, defect and 1 or 0, reward, isLast and 1 or 0, isLast and 1 or 0, citizenid })
+    MySQL.insert.await('INSERT INTO rp_production_log (citizenid, station_key, quality, defect, reward) VALUES (?, ?, ?, ?, ?)',
+        { citizenid, st.key, quality, defect and 1 or 0, reward })
+    addMoney(citizenid, 'balance', reward, 'Opel: ' .. st.label)
+    pcall(function() exports.eisenach_player:AddSkillXp(citizenid, st.skill, st.xp) end)
+    if defect then
+        notify(src, st.label .. ': Ausschuss! Qualitaet ' .. quality .. '%, nur ' .. euro(reward) .. '.', 'warning')
+    else
+        notify(src, st.label .. ' fertig, Qualitaet ' .. quality .. '%: +' .. euro(reward), 'success')
+    end
+    if isLast then
+        local avg = math.floor(newQualitySum / math.max(1, newStations))
+        local after = opelProgress(citizenid)
+        notify(src, 'Fahrzeug fertig und ausgeliefert! Gesamt: ' .. after.vehicles_completed
+            .. ' | Schicht: ' .. after.shift_vehicles .. '/' .. (Config.OpelShiftGoal or 3), 'success')
+        pcall(function() exports.eisenach_wirtschaft:AddDailyProgress(citizenid, 'arbeit', 1) end)
+        if avg >= (Config.OpelQualityThreshold or 90) and (Config.OpelQualityBonus or 0) > 0 then
+            addMoney(citizenid, 'balance', Config.OpelQualityBonus, 'Opel Qualitaetsbonus')
+            MySQL.update.await("UPDATE rp_production_progress SET shift_earnings = shift_earnings + ? WHERE citizenid = ? AND job = 'opel'",
+                { Config.OpelQualityBonus, citizenid })
+            notify(src, 'Qualitaetsbonus (Durchschnitt ' .. avg .. '%): +' .. euro(Config.OpelQualityBonus), 'success')
+        end
+        if after.shift_vehicles >= (Config.OpelShiftGoal or 3) and after.shift_bonus_paid ~= 1 then
+            local changed = MySQL.update.await([[UPDATE rp_production_progress SET shift_bonus_paid = 1,
+                shift_earnings = shift_earnings + ? WHERE citizenid = ? AND job = 'opel' AND shift_bonus_paid = 0]],
+                { Config.OpelShiftBonus or 0, citizenid })
+            if changed and changed > 0 then
+                addMoney(citizenid, 'balance', Config.OpelShiftBonus or 0, 'Opel Schichtbonus')
+                notify(src, 'Schichtziel erreicht! Schichtbonus: +' .. euro(Config.OpelShiftBonus or 0), 'success')
+            end
+        end
+    end
+    local nxt = stationByOrder(nextStep)
+    if nxt then TriggerClientEvent('eisenach_jobs:waypoint', src, nxt.x, nxt.y, nxt.label) end
+    log('opel', citizenid, st.label .. ' Qualitaet ' .. quality .. (defect and ' Ausschuss' or ''))
+end)
+AddEventHandler('playerDropped', function() pendingStation[source] = nil end)

@@ -106,16 +106,32 @@ RegisterNetEvent('eisenach_vehicles:spawn', function(vehicleId, garageId)
     MySQL.update.await("UPDATE rp_player_vehicles SET state = 'draussen' WHERE id = ?", { vehicleId })
     TriggerClientEvent('eisenach_vehicles:spawnClient', src, veh.model, veh.plate, veh.fuel, g.x, g.y, g.z)
 end)
-RegisterCommand('einparken', function(src)
+RegisterCommand('einparken', function(src, args)
     local citizenid = cid(src); if not citizenid then return end
-    notify(src, 'Fahrzeug wird eingeparkt (Kennzeichen angeben: /einparken EA-1234 garage).')
+    local plate = (args[1] or ''):upper()
+    local veh = plate ~= '' and MySQL.single.await(
+        'SELECT * FROM rp_player_vehicles WHERE plate = ? AND citizenid = ?', { plate, citizenid })
+    if not veh then notify(src, '/einparken KENNZEICHEN (an einer Garage stehen)', 'error') return end
+    local garage = nil
+    for _, g in ipairs(Config.Garages) do
+        if near(src, g.x, g.y, g.z, 20.0) then garage = g end
+    end
+    if not garage then notify(src, 'Du musst an einer Garage stehen.', 'error') return end
+    MySQL.update.await("UPDATE rp_player_vehicles SET state = 'garage', garage = ? WHERE id = ?", { garage.id, veh.id })
+    MySQL.insert.await('INSERT INTO rp_vehicle_service_log (vehicle_id, plate, citizenid, service, detail) VALUES (?, ?, ?, ?, ?)',
+        { veh.id, veh.plate, citizenid, 'einparken', garage.name })
+    TriggerClientEvent('eisenach_vehicles:deleteCurrent', src, veh.plate)
+    notify(src, veh.plate .. ' eingeparkt: ' .. garage.name, 'success')
 end, false)
 RegisterCommand('fahrzeuge', function(src)
     local citizenid = cid(src); if not citizenid then return end
-    local rows = MySQL.query.await('SELECT * FROM rp_player_vehicles WHERE citizenid = ?', { citizenid }) or {}
-    notify(src, 'Deine Fahrzeuge: ' .. #rows)
-    for _, v in ipairs(rows) do notify(src, v.model .. ' [' .. v.plate .. '] ' .. v.state .. ' / ' .. v.garage) end
+    local rows = MySQL.query.await([[SELECT v.*, c.label FROM rp_player_vehicles v
+        LEFT JOIN rp_vehicles_catalog c ON c.model = v.model
+        WHERE v.citizenid = ? ORDER BY v.id]], { citizenid }) or {}
+    TriggerClientEvent('eisenach_vehicles:myVehicles', src, rows, Config.Garages,
+        Config.GarageTransferFee or 50, Config.RepairPrice or 150)
 end, false)
+RegisterCommand('fahrzeugmenu', function(src) TriggerEvent('eisenach_vehicles:menuFor', src) end, false)
 RegisterNetEvent('eisenach_vehicles:fuel', function(plate, fuel)
     local citizenid = cid(source); if not citizenid then return end
     MySQL.update.await('UPDATE rp_player_vehicles SET fuel = ? WHERE plate = ? AND citizenid = ?',
@@ -142,3 +158,74 @@ end, false)
 exports('FindByPlate', function(plate)
     return MySQL.single.await('SELECT v.*, c.firstname, c.lastname FROM rp_player_vehicles v LEFT JOIN rp_characters c ON c.citizenid = v.citizenid WHERE v.plate = ?', { plate })
 end)
+
+AddEventHandler('eisenach_vehicles:menuFor', function(src)
+    local citizenid = cid(src); if not citizenid then return end
+    local rows = MySQL.query.await([[SELECT v.*, c.label FROM rp_player_vehicles v
+        LEFT JOIN rp_vehicles_catalog c ON c.model = v.model
+        WHERE v.citizenid = ? ORDER BY v.id]], { citizenid }) or {}
+    TriggerClientEvent('eisenach_vehicles:myVehicles', src, rows, Config.Garages,
+        Config.GarageTransferFee or 50, Config.RepairPrice or 150)
+end)
+local function ownVehicle(src, vehicleId)
+    local citizenid = cid(src); if not citizenid then return nil end
+    return MySQL.single.await('SELECT * FROM rp_player_vehicles WHERE id = ? AND citizenid = ?',
+        { tonumber(vehicleId) or 0, citizenid }), citizenid
+end
+RegisterNetEvent('eisenach_vehicles:rename', function(vehicleId, nickname)
+    local src = source
+    local veh, citizenid = ownVehicle(src, vehicleId)
+    nickname = tostring(nickname or ''):sub(1, 64)
+    if not veh or nickname == '' then return end
+    MySQL.update.await('UPDATE rp_player_vehicles SET nickname = ? WHERE id = ?', { nickname, veh.id })
+    MySQL.insert.await('INSERT INTO rp_vehicle_service_log (vehicle_id, plate, citizenid, service, detail) VALUES (?, ?, ?, ?, ?)',
+        { veh.id, veh.plate, citizenid, 'umbenennen', nickname })
+    notify(src, veh.plate .. ' heisst jetzt: ' .. nickname, 'success')
+end)
+RegisterNetEvent('eisenach_vehicles:transferGarage', function(vehicleId, garageId)
+    local src = source
+    local veh, citizenid = ownVehicle(src, vehicleId)
+    if not veh then return end
+    if veh.state ~= 'garage' then notify(src, 'Nur eingeparkte Fahrzeuge koennen die Garage wechseln.', 'error') return end
+    local target = nil
+    for _, g in ipairs(Config.Garages) do if g.id == garageId then target = g end end
+    if not target or target.id == veh.garage then return end
+    local fee = Config.GarageTransferFee or 50
+    if not removeMoney(citizenid, 'balance', fee, 'Garagenwechsel ' .. veh.plate) then
+        notify(src, 'Nicht genug Guthaben: ' .. euro(fee), 'error') return
+    end
+    MySQL.update.await('UPDATE rp_player_vehicles SET garage = ? WHERE id = ?', { target.id, veh.id })
+    MySQL.insert.await('INSERT INTO rp_vehicle_service_log (vehicle_id, plate, citizenid, service, detail, cost) VALUES (?, ?, ?, ?, ?, ?)',
+        { veh.id, veh.plate, citizenid, 'garagenwechsel', target.name, fee })
+    notify(src, veh.plate .. ' steht jetzt in: ' .. target.name .. ' (' .. euro(fee) .. ')', 'success')
+end)
+RegisterNetEvent('eisenach_vehicles:serviceHistory', function(vehicleId)
+    local src = source
+    local veh = ownVehicle(src, vehicleId)
+    if not veh then return end
+    local rows = MySQL.query.await([[SELECT service, detail, cost, created_at FROM rp_vehicle_service_log
+        WHERE vehicle_id = ? ORDER BY id DESC LIMIT 15]], { veh.id }) or {}
+    TriggerClientEvent('eisenach_vehicles:history', src, veh, rows)
+end)
+RegisterCommand('werkstatt', function(src, args)
+    local citizenid = cid(src); if not citizenid then return end
+    local plate = (args[1] or ''):upper()
+    local veh = plate ~= '' and MySQL.single.await(
+        'SELECT * FROM rp_player_vehicles WHERE plate = ? AND citizenid = ?', { plate, citizenid })
+    if not veh then notify(src, '/werkstatt KENNZEICHEN (an der Werkbank/Werkstatt stehen)', 'error') return end
+    if Config.Workshop and not near(src, Config.Workshop.x, Config.Workshop.y, Config.Workshop.z, 25.0) then
+        notify(src, 'Du musst an der Werkstatt stehen.', 'error')
+        TriggerClientEvent('eisenach_vehicles:waypoint', src, Config.Workshop.x, Config.Workshop.y)
+        return
+    end
+    local price = Config.RepairPrice or 150
+    if not removeMoney(citizenid, 'balance', price, 'Werkstatt ' .. veh.plate) then
+        notify(src, 'Reparatur kostet ' .. euro(price) .. ', nicht genug Guthaben.', 'error') return
+    end
+    MySQL.update.await([[UPDATE rp_player_vehicles SET body_health = 1000, engine_health = 1000,
+        last_service_at = CURRENT_TIMESTAMP WHERE id = ?]], { veh.id })
+    MySQL.insert.await('INSERT INTO rp_vehicle_service_log (vehicle_id, plate, citizenid, service, detail, cost) VALUES (?, ?, ?, ?, ?, ?)',
+        { veh.id, veh.plate, citizenid, 'reparatur', 'Karosserie und Motor instand gesetzt', price })
+    TriggerClientEvent('eisenach_vehicles:repairCurrent', src, veh.plate)
+    notify(src, veh.plate .. ' repariert fuer ' .. euro(price) .. '.', 'success')
+end, false)
