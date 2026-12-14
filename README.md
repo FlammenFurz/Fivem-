@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v23
+# Eisenach RP – SQL-Neuaufbau v24
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,28 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v24 Umwelt Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Müllabfuhr als Job gab
+es, aber kein Umwelt-System für Spieler. Neue eigene Resource
+`umwelt_plus` (`resources/[core]/umwelt_plus`), alles SQL in der
+einen Datei `sql/eisenach_rp_komplett.sql`, Menüs
+dunkelblau-schwarz/orange:
+
+- **Umwelt** `/umwelt`: Sammelstellen, Pfandautomaten und
+  Recyclinghöfe Eisenach/Gotha, Übersicht mit allen Funktionen.
+- **Sammeln** `/sammeln`: Pfandflaschen, Altglas, Altpapier,
+  Altmetall und Elektroschrott nach Gewicht aus SQL, Pause aus SQL.
+- **Pfand** `/pfand`, **Recycling** `/recycling`: Abgabe und Verkauf
+  nur gegen Spielgeld, Grenzen und Preise aus SQL.
+- **Sperrmüll** `/sperrmuell`, `/sperrmuell buchen`,
+  `/sperrmuell absagen ID`: Termin mit Gebühr und Wartezeit aus SQL.
+- **Stadtputz** `/stadtputz`, **Umweltbilanz** `/umweltbilanz`:
+  Belohnung nur Spielgeld, Punkte und Stufe aus SQL.
+- **Müllmeldung** `/muellmelden TEXT`: illegale Ablagerung an
+  Polizei/Ordnungsamt per Leitstelle, Pause aus SQL.
 
 ## v23 Gesundheit Plus: selbst Arbeit gesucht
 

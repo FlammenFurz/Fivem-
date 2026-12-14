@@ -392,6 +392,12 @@ Unwetter/Katastrophen mit Warnstufen, Sirenen/Handy-Warnung, Einsätzen,
 Sperren, Schäden und Evakuierung als eigene Resources, alles SQL,
 Menüs dunkelblau-schwarz/orange, 100% Selfmade, ohne UE5 nur FiveM.
 
+## v24 Umwelt Plus
+Selbst gesuchte Lücke geschlossen: Pfand, Sammeln, Recyclinghof,
+Sperrmüll-Termin, Stadtputz, Umweltbilanz und Müllmeldung in
+Eisenach/Gotha, alles SQL, Menüs dunkelblau-schwarz/orange,
+Auszahlung und Gebühren nur Spielgeld.
+
 ## v23 Gesundheit Plus
 Selbst gesuchte Lücke geschlossen: Arzttermin, Untersuchung, Impfung,
 Blutspende, Rezept, Apotheke und Krankmeldung am Klinikum und in der

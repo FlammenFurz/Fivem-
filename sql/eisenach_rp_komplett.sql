@@ -5270,6 +5270,117 @@ INSERT INTO rp_migrations (`version`) VALUES ('28_v23_gesundheit_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
 
+
+-- ============================================================
+-- v24 Umwelt Plus (Migration 29_v24_umwelt_plus)
+-- Pfand, Sammeln, Recyclinghof, Sperrmuell, Stadtputz,
+-- Muellmeldung. Alles SQL, Auszahlung nur Spielgeld.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_umwelt_places (
+    place_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(48) NOT NULL DEFAULT 'eisenach',
+    place_kind VARCHAR(24) NOT NULL DEFAULT 'sammelstelle',
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    radius DOUBLE NOT NULL DEFAULT 25, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (place_key), KEY idx_umwelt_place_kind (place_kind, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_umwelt_materials (
+    material_key VARCHAR(48) NOT NULL, item_key VARCHAR(48) NOT NULL,
+    label VARCHAR(120) NOT NULL, sell_price INT NOT NULL DEFAULT 0,
+    weight INT NOT NULL DEFAULT 10, collectable TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (material_key), UNIQUE KEY uq_umwelt_material_item (item_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_umwelt_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL, item_key VARCHAR(48) NOT NULL DEFAULT '',
+    amount INT NOT NULL DEFAULT 0, earned INT NOT NULL DEFAULT 0,
+    place_label VARCHAR(160) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_umwelt_log_player (citizenid, action, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_umwelt_sperrmuell (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'gebucht',
+    fee_paid INT NOT NULL DEFAULT 0,
+    place_label VARCHAR(160) NOT NULL DEFAULT '',
+    pickup_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_umwelt_sperrmuell_player (citizenid, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_umwelt_levels (
+    level_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    min_points INT NOT NULL DEFAULT 0, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (level_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_umwelt_places (place_key,label,city_key,place_kind,x,y,z,radius,sort_order) VALUES
+('sammel_park_eisenach','Sammelstelle Stadtpark Eisenach','eisenach','sammelstelle',-545,-204,38.2,30,1),
+('sammel_bahnhof_eisenach','Sammelstelle Bahnhof Eisenach','eisenach','sammelstelle',-335,-1560,27.5,30,2),
+('sammel_markt_gotha','Sammelstelle Hauptmarkt Gotha','gotha','sammelstelle',1935,3775,32.5,30,3),
+('sammel_bahnhof_gotha','Sammelstelle Bahnhof Gotha','gotha','sammelstelle',1815,3648,34,30,4),
+('pfand_shop_eisenach','Pfandautomat Shop Eisenach','eisenach','pfandautomat',-545,-204,38.2,25,5),
+('pfand_shop_gotha','Pfandautomat Shop Gotha','gotha','pfandautomat',1935,3775,32.5,25,6),
+('recycling_eisenach','Recyclinghof Eisenach','eisenach','recyclinghof',-335,-1560,27.5,35,7),
+('recycling_gotha','Recyclinghof Gotha','gotha','recyclinghof',1815,3648,34,35,8)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),place_kind=VALUES(place_kind),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_umwelt_materials (material_key,item_key,label,sell_price,weight,collectable,sort_order) VALUES
+('pfandflasche','pfandflasche','Pfandflasche',1,40,1,1),
+('altglas','altglas','Altglas',2,25,1,2),
+('altpapier','altpapier','Altpapier',1,20,1,3),
+('altmetall','altmetall','Altmetall',3,10,1,4),
+('elektroschrott','elektroschrott','Elektroschrott',8,5,1,5)
+ON DUPLICATE KEY UPDATE item_key=VALUES(item_key),label=VALUES(label),sell_price=VALUES(sell_price),weight=VALUES(weight),collectable=VALUES(collectable),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_umwelt_levels (level_key,label,min_points,sort_order) VALUES
+('neuling','Umwelt-Neuling',0,1),
+('freund','Umwelt-Freund',50,2),
+('held','Umwelt-Held',200,3),
+('profi','Umwelt-Profi Eisenach',500,4)
+ON DUPLICATE KEY UPDATE label=VALUES(label),min_points=VALUES(min_points),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('umwelt_place_distance','25','number','Naehe zu Umwelt-Stationen in Metern'),
+('umwelt_collect_cooldown_minutes','5','number','Pause zwischen Sammeln in Minuten'),
+('umwelt_collect_max_amount','3','number','Maximal Wertstoffe je Sammeln'),
+('umwelt_deposit_value','1','number','Pfand je Flasche nur Spielgeld'),
+('umwelt_deposit_max','50','number','Maximal Pfandflaschen je Abgabe'),
+('umwelt_sperrmuell_fee','30','number','Sperrmuell Gebuehr nur Spielgeld'),
+('umwelt_sperrmuell_wait_days','3','number','Sperrmuell Wartezeit in Tagen'),
+('umwelt_sperrmuell_max_open','1','number','Maximale offene Sperrmuell-Termine'),
+('umwelt_cleanup_cooldown_minutes','60','number','Pause zwischen Stadtputz in Minuten'),
+('umwelt_cleanup_reward','45','number','Stadtputz Belohnung nur Spielgeld'),
+('umwelt_report_cooldown_minutes','30','number','Pause zwischen Muellmeldungen in Minuten')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('pfandflasche','Pfandflasche','Am Pfandautomat abgeben, /pfand.','umwelt',80,0,1,'pfandflasche.svg',1,1),
+('altglas','Altglas','Am Recyclinghof verkaufen, /recycling.','umwelt',200,0,2,'altglas.svg',1,1),
+('altpapier','Altpapier','Am Recyclinghof verkaufen, /recycling.','umwelt',150,0,1,'altpapier.svg',1,1),
+('altmetall','Altmetall','Am Recyclinghof verkaufen, /recycling.','umwelt',400,0,3,'altmetall.svg',1,1),
+('elektroschrott','Elektroschrott','Am Recyclinghof verkaufen, /recycling.','umwelt',600,0,8,'elektroschrott.svg',1,1),
+('umweltpass','Umweltpass','Deine Umweltbilanz, /umweltbilanz.','umwelt',40,0,0,'umweltpass.svg',0,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('umwelt','Umwelt','fa-solid fa-leaf','/umwelt',28),
+('umweltbilanz','Umweltbilanz','fa-solid fa-chart-simple','/umweltbilanz',29)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v24_haupt_1','haupt','Umwelt','Pfand, Recycling, Stadtputz','U','umwelt',801),
+('v24_stadt_1','stadt','Umwelt / Recyclinghof','Eisenach und Gotha','U','umwelt',801),
+('v24_stadt_2','stadt','Sammeln','Pfandflaschen und Wertstoffe','S','sammeln',802),
+('v24_stadt_3','stadt','Pfandautomat','Flaschen abgeben Spielgeld','P','pfand',803),
+('v24_stadt_4','stadt','Recyclinghof','Wertstoffe verkaufen','R','recycling',804),
+('v24_charakter_1','charakter','Umweltbilanz','Punkte und Stufe','U','umweltbilanz',801),
+('v24_handy_1','handy','Umwelt','Pfand und Recycling','U','umwelt',801),
+('v24_handy_2','handy','Sperrmuell','Termin buchen und ansehen','S','sperrmuell',802)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('core','umwelt_plus','resources/[core]/umwelt_plus',58)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('29_v24_umwelt_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

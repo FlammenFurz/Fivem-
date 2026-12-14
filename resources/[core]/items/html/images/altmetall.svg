@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Altmetall">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<circle cx="128" cy="128" r="58" fill="#16202E" stroke="#F97316" stroke-width="10"/><circle cx="128" cy="128" r="22" fill="#F97316"/><path d="M128 44v34M128 178v34M44 128h34M178 128h34" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+</svg>

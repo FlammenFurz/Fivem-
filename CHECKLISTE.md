@@ -302,6 +302,13 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] `/buergertermin reisepass`, `/buergertermin`, `/buergertermin absagen`
 - [ ] `/notfallkontakt Max Muster 0151000000` speichern und wieder ansehen
 
+## v24-Checks (Umwelt Plus)
+- [ ] `/umwelt` Menü, `/sammeln` nur an Sammelstelle Eisenach/Gotha, Pause aus SQL
+- [ ] `/pfand` nur am Pfandautomat, Spielgeld je Flasche, `/recycling` nur am Recyclinghof
+- [ ] `/sperrmuell buchen` Gebühr nur Spielgeld, `/sperrmuell`, `/sperrmuell absagen ID`
+- [ ] `/stadtputz` Belohnung nur Spielgeld, `/umweltbilanz` Punkte und Stufe
+- [ ] `/muellmelden Test` Meldung an Polizei/Ordnungsamt, Pause aus SQL
+
 ## v23-Checks (Gesundheit Plus)
 - [ ] `/gesundheit` Menü, `/arzttermin` Liste mit 6 Leistungen
 - [ ] `/arzttermin vorsorge` Gebühr nur Spielgeld, max. 3 offene Termine, `/meinetermine`, `/terminabsagen ID`
