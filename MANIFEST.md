@@ -156,6 +156,10 @@ Manifest hält die Leitprinzipien und die Ideen fest, nach denen gebaut wird.
       melden, Reparaturen/Winterdienst nur per Bauhof-Spieler im Dienst,
       Material und Items mit Bildern – alles SQL
 
+- [x] **Pflege Plus (v27)**: Pflege-Fraktion nur per /fraktion,
+      Seniorenheim Eisenach/Gotha, Anfragen und Betreuung nur per
+      Pflege-Spieler im Dienst, Material und Items mit Bildern – alles SQL
+
 ## Arbeitsweise
 
 - Entwicklung läuft 24/7 in Runden alle 6 Stunden, Feedback nur zwischen

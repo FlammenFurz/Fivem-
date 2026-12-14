@@ -199,4 +199,15 @@
             ['3'] = { name = 'Bauhof-Leiter', payment = 0, isboss = true },
         },
     },
+    ['pflege'] = {
+        label = 'Pflege Eisenach',
+        defaultDuty = false,
+        offDutyPay = false,
+        grades = {
+            ['0'] = { name = 'Pflege-Helfer', payment = 0 },
+            ['1'] = { name = 'Pflegefachkraft', payment = 0 },
+            ['2'] = { name = 'Stationsleitung Pflege', payment = 0 },
+            ['3'] = { name = 'Pflegedienst-Leitung', payment = 0, isboss = true },
+        },
+    },
 }

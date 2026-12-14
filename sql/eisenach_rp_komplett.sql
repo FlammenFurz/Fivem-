@@ -5719,6 +5719,112 @@ ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=
 INSERT INTO rp_migrations (`version`) VALUES ('33_v26_bauhof_plus')
 ON DUPLICATE KEY UPDATE version=VALUES(version);
 
+
+-- ============================================================
+-- v27 Pflege Plus (Migration 34_v27_pflege_plus)
+-- Seniorenheim/ambulanter Pflegedienst als Spieler-Fraktion
+-- (nur /fraktion), Anfragen und Betreuung per Spieler-Job.
+-- Alles SQL, nur Spielgeld, 100% Selfmade.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rp_pflege_places (
+    place_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    city_key VARCHAR(48) NOT NULL DEFAULT 'eisenach',
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    radius DOUBLE NOT NULL DEFAULT 25, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (place_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_pflege_service_types (
+    type_key VARCHAR(48) NOT NULL, label VARCHAR(120) NOT NULL,
+    fee INT NOT NULL DEFAULT 0, sort_order INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (type_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_pflege_requests (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    service_type VARCHAR(48) NOT NULL, description VARCHAR(255) NOT NULL DEFAULT '',
+    status VARCHAR(24) NOT NULL DEFAULT 'offen', fee INT NOT NULL DEFAULT 0,
+    worker_citizenid VARCHAR(64) NULL, dispatch_call_id BIGINT UNSIGNED NULL,
+    x DOUBLE NOT NULL DEFAULT 0, y DOUBLE NOT NULL DEFAULT 0, z DOUBLE NOT NULL DEFAULT 0,
+    accepted_at TIMESTAMP NULL, completed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_pflege_request_status (status, created_at),
+    KEY idx_pflege_request_player (citizenid, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_pflege_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, citizenid VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL, detail VARCHAR(160) NOT NULL DEFAULT '',
+    amount INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_pflege_log_player (citizenid, action, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS rp_pflege_balance (
+    faction_key VARCHAR(48) NOT NULL, balance BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (faction_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO rp_pflege_balance (faction_key, balance) VALUES ('pflege', 0)
+ON DUPLICATE KEY UPDATE faction_key=VALUES(faction_key);
+INSERT INTO rp_pflege_places (place_key,label,city_key,x,y,z,radius,sort_order) VALUES
+('seniorenheim_eisenach','Seniorenheim Eisenach','eisenach',-720,-820,29,30,1),
+('seniorenheim_gotha','Seniorenheim Gotha','gotha',1750,3600,32.5,30,2)
+ON DUPLICATE KEY UPDATE label=VALUES(label),city_key=VALUES(city_key),x=VALUES(x),y=VALUES(y),z=VALUES(z),radius=VALUES(radius),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_pflege_service_types (type_key,label,fee,sort_order,active) VALUES
+('betreuung','Betreuung zu Hause',60,1,1),
+('einkaufshilfe','Einkaufshilfe',45,2,1),
+('begleitung','Begleitung zum Arzt/Termin',55,3,1),
+('hausbesuch','Hausbesuch und Kontrolle',50,4,1),
+('essen','Essen bringen',40,5,1),
+('mobilitaet','Mobilitaet und Spaziergang',45,6,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),fee=VALUES(fee),sort_order=VALUES(sort_order),active=VALUES(active);
+INSERT INTO `rp_jobs` (`name`,`label`,`type`,`whitelist`,`duty_x`,`duty_y`,`duty_z`) VALUES
+('pflege','Pflege Eisenach','civil',1,-720.0,-820.0,29.0)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`duty_x`=VALUES(`duty_x`),`duty_y`=VALUES(`duty_y`),`duty_z`=VALUES(`duty_z`);
+UPDATE `rp_jobs` SET `join_type`='fraktion', `whitelist`=1, `sort_order`=70,
+    `description`='Seniorenheim und ambulanter Pflegedienst. Nur per /fraktion mit Bewerbung/Einladung, kein Jobcenter.'
+    WHERE `name`='pflege';
+INSERT INTO `rp_job_grades` (`job`,`grade`,`label`,`salary_hour`,`is_boss`) VALUES
+('pflege',0,'Pflege-Helfer',15.00,0),
+('pflege',1,'Pflegefachkraft',21.00,0),
+('pflege',2,'Stationsleitung Pflege',27.00,0),
+('pflege',3,'Pflegedienst-Leitung',34.00,1)
+ON DUPLICATE KEY UPDATE `label`=VALUES(`label`),`salary_hour`=VALUES(`salary_hour`),`is_boss`=VALUES(`is_boss`);
+INSERT INTO rp_settings (`setting_key`,`value`,`value_type`,`description`) VALUES
+('pflege_place_distance','25','number','Naehe zum Seniorenheim in Metern'),
+('pflege_request_max_open','3','number','Maximale offene Pflegeanfragen je Spieler'),
+('pflege_request_cooldown_minutes','10','number','Pause Pflegeanfrage in Minuten'),
+('pflege_material_cooldown_minutes','30','number','Pause Pflegematerial abholen in Minuten'),
+('pflege_care_distance','25','number','Betreuung nur vor Ort in Metern'),
+('pflege_worker_share_percent','50','number','Anteil Pflege-Spieler Prozent, Rest Konto')
+ON DUPLICATE KEY UPDATE value=VALUES(value),value_type=VALUES(value_type),description=VALUES(description);
+INSERT INTO rp_items (item_key,label,description,category,weight,price,sell_price,image,stackable,active) VALUES
+('pflege_ausweis','Pflege-Ausweis','Dienstausweis Pflege Eisenach.','pflege',20,0,0,'pflege_ausweis.svg',0,1),
+('pflege_anfragezettel','Pflege-Anfragezettel','Gestellte Pflegeanfrage, /pflege.','pflege',10,0,0,'pflege_anfragezettel.svg',1,1),
+('pflegeset','Pflegeset','Material fuer Betreuung, /pflegequeue.','pflege',1500,0,0,'pflegeset.svg',1,1),
+('pflege_nachweis','Pflege-Nachweis','Erledigte Betreuung Eisenach RP.','pflege',10,0,0,'pflege_nachweis.svg',1,1),
+('seniorenkarte','Seniorenkarte','Karte Seniorenheim Eisenach/Gotha.','pflege',20,0,0,'seniorenkarte.svg',0,1)
+ON DUPLICATE KEY UPDATE label=VALUES(label),description=VALUES(description),category=VALUES(category),weight=VALUES(weight),price=VALUES(price),sell_price=VALUES(sell_price),image=VALUES(image),stackable=VALUES(stackable),active=1;
+INSERT INTO rp_phone_apps (app_key,label,icon,command_hint,sort_order) VALUES
+('pflege','Pflege','fa-solid fa-hand-holding-heart','/pflege',37),
+('pflegequeue','Pflege Queue','fa-solid fa-heart-pulse','/pflegequeue',38)
+ON DUPLICATE KEY UPDATE label=VALUES(label),icon=VALUES(icon),command_hint=VALUES(command_hint),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_menu_items (menu_key, category, title, subtitle, icon, command, sort_order) VALUES
+('v27_haupt_1','haupt','Pflege','Seniorenheim und Hausbesuche','P','pflege',1201),
+('v27_stadt_1','stadt','Seniorenheim Eisenach/Gotha','Anfrage und Material','S','pflege',1201),
+('v27_stadt_2','stadt','Pflegeanfrage stellen','Betreuung Einkauf Begleitung','P','pflegeanfrage',1202),
+('v27_fraktion_1','fraktion','Pflege Queue','Annehmen und betreuen','P','pflegequeue',1201),
+('v27_job_1','job','Pflege Queue','Nur Pflege im Dienst','P','pflegequeue',1201),
+('v27_charakter_1','charakter','Meine Pflegeanfragen','Offen und erledigt','P','meinepflege',1201),
+('v27_handy_1','handy','Pflege','Anfrage stellen','P','pflege',1201),
+('v27_handy_2','handy','Pflege-Bilanz','Anfragen und Betreuungen','P','pflegebilanz',1202)
+ON DUPLICATE KEY UPDATE category=VALUES(category),title=VALUES(title),subtitle=VALUES(subtitle),icon=VALUES(icon),command=VALUES(command),sort_order=VALUES(sort_order),active=1;
+INSERT INTO rp_resource_registry (category, name, path, start_order) VALUES
+('fraktionen','pflege_plus','resources/[fraktionen]/pflege_plus',61)
+ON DUPLICATE KEY UPDATE category=VALUES(category),path=VALUES(path),start_order=VALUES(start_order);
+INSERT INTO rp_migrations (`version`) VALUES ('34_v27_pflege_plus')
+ON DUPLICATE KEY UPDATE version=VALUES(version);
+
+
 SET UNIQUE_CHECKS = 1;
 SET FOREIGN_KEY_CHECKS = 1;
 -- Fertig: Eisenach RP Datenbank komplett importiert.

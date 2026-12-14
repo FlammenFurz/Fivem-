@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Pflege-Anfragezettel">
+<rect width="256" height="256" rx="36" fill="#0B0F1A"/>
+<rect x="10" y="10" width="236" height="236" rx="30" fill="none" stroke="#F97316" stroke-width="5"/>
+<rect x="64" y="42" width="128" height="172" rx="12" fill="#fff"/><rect x="84" y="74" width="88" height="12" rx="6" fill="#16202E"/><rect x="84" y="102" width="88" height="12" rx="6" fill="#F97316"/><rect x="84" y="130" width="62" height="12" rx="6" fill="#16202E"/><path d="M128 204s-28-18-28-36c0-10 7-16 15-16 6 0 11 3 13 8 2-5 7-8 13-8 8 0 15 6 15 16 0 18-28 36-28 36z" fill="#F97316"/>
+</svg>

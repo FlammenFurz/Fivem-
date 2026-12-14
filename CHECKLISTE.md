@@ -358,3 +358,13 @@ echten Live-Test/Blender-Export braucht (siehe TODO.md).
 - [ ] Bauhof im Dienst: `/bauhofqueue`, `/bauhofannehmen ID`, `/bauhofreparieren ID` nur vor Ort, Anteil/Konto/Melder-Info stimmen
 - [ ] `/bauhofmaterial` nur am Bauhof und mit Gewichtsbeschränkung, `/winterdienst` nur im Dienst mit Pause
 - [ ] Items Bauhof-Ausweis/Meldezettel/Material, Streusalz, Verkehrshütchen in SQL, ox-Snippet und Bildern vorhanden
+
+## v27-Checks (Pflege Plus)
+
+- [ ] Pflege nur per `/fraktion` bewerben/annehmen, nicht im `/jobcenter`, `/dienst` am Seniorenheim Eisenach/Gotha, Gehalt/Ränge stimmen
+- [ ] `/pflege` Menü dunkel/orange, `/pflegeanfrage` zeigt Arten mit Gebühr aus SQL
+- [ ] `/pflegeanfrage betreuung TEXT` legt Anfrage + Leitstellen-Einsatz an, Anfragezettel im Inventar F2 mit Bild/Gewicht
+- [ ] Ohne Pflege im Dienst bleibt Anfrage in Warteschlange, kein NPC betreut, Notfall-Hinweis 112
+- [ ] Pflege im Dienst: `/pflegequeue`, `/pflegeannehmen ID`, `/pflegeerledigen ID` nur vor Ort, Gebühr/Anteil/Konto/Bürger-Info/Nachweis stimmen
+- [ ] `/pflegematerial` nur am Seniorenheim und mit Gewichtsbeschränkung
+- [ ] Items Pflege-Ausweis/Anfragezettel/Pflegeset/Pflege-Nachweis/Seniorenkarte in SQL, ox-Snippet und Bildern vorhanden

@@ -175,3 +175,8 @@
 ['zaehlerkarte'] = { label = 'Zaehlerkarte', weight = 20, stack = false, close = true, description = 'Zaehlerstand melden, /zaehlerstand.' },
 ['zeitung'] = { label = 'Zeitung', weight = 100, stack = true, close = true, description = 'Aktuelle Eisenacher Zeitung zum Austragen.' },
 ['zertifikat_bildung'] = { label = 'Bildungszertifikat', weight = 50, stack = true, close = true, description = 'Bestandener Kurs, /zertifikate.' },
+['pflege_anfragezettel'] = { label = 'Pflege-Anfragezettel', weight = 10, stack = true, close = true, description = 'Gestellte Pflegeanfrage, /pflege.' },
+['pflege_ausweis'] = { label = 'Pflege-Ausweis', weight = 20, stack = false, close = true, description = 'Dienstausweis Pflege Eisenach.' },
+['pflege_nachweis'] = { label = 'Pflege-Nachweis', weight = 10, stack = true, close = true, description = 'Erledigte Betreuung Eisenach RP.' },
+['pflegeset'] = { label = 'Pflegeset', weight = 1500, stack = true, close = true, description = 'Material fuer Betreuung, /pflegequeue.' },
+['seniorenkarte'] = { label = 'Seniorenkarte', weight = 20, stack = false, close = true, description = 'Karte Seniorenheim Eisenach/Gotha.' },

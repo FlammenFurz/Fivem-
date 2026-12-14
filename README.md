@@ -1,4 +1,4 @@
-# Eisenach RP – SQL-Neuaufbau v26
+# Eisenach RP – SQL-Neuaufbau v27
 
 Von Grund auf neu gebaut, Stufe für Stufe. **Alle Spieldaten liegen in SQL-Tabellen**
 (MariaDB + oxmysql) – keine JSON-Dateien mehr. Config-Dateien enthalten nur
@@ -9,6 +9,33 @@ Backup/Referenz bestehen und wird nicht gebraucht.
 Datenbank, Items mit Bildern, alle Häuser kaufbar, Handy-Notrufe an die
 Leitstelle, Fraktionen nur per `/fraktion`, Jobcenter-Jobs direkt,
 realistische Wirtschaft, GitHub immer aktuell, ZIP nur auf Daniels „fertig“.
+
+## v27 Pflege Plus: selbst Arbeit gesucht
+
+Daniel: „Wenn was fertig ist suche dir selbst Arbeit und baue weiter“
+(ohne UE5, nur FiveM). Selbst gefundene Lücke: Rettungsdienst und
+Gesundheit gab es, aber kein Seniorenheim/Pflegedienst. Neue eigene
+Resource `pflege_plus` (`resources/[fraktionen]/pflege_plus`), alles
+SQL in der einen Datei `sql/eisenach_rp_komplett.sql`, Menüs
+dunkelblau-schwarz/orange:
+
+- **Pflege-Fraktion** `pflege` nur per `/fraktion` (Bewerbung/
+  Einladung, kein Jobcenter), 4 Ränge 15–34 Euro/Std. aus SQL,
+  Dienst am Seniorenheim Eisenach/Gotha, qbx-Jobs-Snippet ergänzt.
+- **Pflege-Menü** `/pflege` / `/seniorenheim`: Anfrage, meine
+  Anfragen, Queue, Material und Bilanz.
+- **Pflegeanfrage** `/pflegeanfrage [ART] TEXT`: Betreuung,
+  Einkaufshilfe, Begleitung, Hausbesuch, Essen und Mobilität mit
+  Gebühr aus SQL, Leitstellen-Einsatz, Anfragezettel-Item,
+  `/meinepflege`.
+- **Betreuung per Spieler-Job:** Kein NPC. `/pflegequeue`,
+  `/pflegeannehmen ID`, `/pflegeerledigen ID` nur Pflege im Dienst
+  und nur vor Ort, Gebühr erst bei Betreuung vom Bürger, Anteil an
+  Spieler, Rest aufs Pflege-Konto, Bürger wird informiert und
+  bekommt Pflege-Nachweis, `/pflegebilanz`.
+- **Material:** `/pflegematerial` nur am Seniorenheim mit
+  Gewichtsbeschränkung, Items Pflege-Ausweis/Anfragezettel/
+  Pflegeset/Pflege-Nachweis/Seniorenkarte mit Bildern im Inventar.
 
 ## v26 Bauhof Plus: selbst Arbeit gesucht
 
